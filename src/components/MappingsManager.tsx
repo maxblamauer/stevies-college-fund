@@ -25,6 +25,12 @@ interface Props {
   onExcludeReimbursedChange: (value: boolean) => void;
   statementMonthOffset: number;
   onStatementMonthOffsetChange: (value: number) => void;
+  availableYears: string[];
+  /** '' = all years */
+  selectedYear: string;
+  onYearChange: (year: string) => void;
+  closedYears: string[];
+  onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   householdName: string;
   inviteCode: string;
   theme: 'light' | 'dark';
@@ -48,7 +54,7 @@ interface GenerateResult {
 
 type AddCardStep = 'idle' | 'label' | 'upload' | 'processing' | 'done';
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, householdName, inviteCode, theme, onThemeChange, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, theme, onThemeChange, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -97,6 +103,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     { kind: 'card'; id: string } | { kind: 'mapping'; id: string } | { kind: 'expense'; id: string } | { kind: 'income'; id: string } | { kind: 'budget'; id: string } | null
   >(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [yearBusy, setYearBusy] = useState<string | null>(null);
   const [expandedMappingGroups, setExpandedMappingGroups] = useState<Set<string>>(new Set());
 
   const categorySelectOptions = useMemo((): { value: string; label: string }[] => {
@@ -703,9 +710,76 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </label>
               </td>
             </tr>
+            {availableYears.length > 0 && (
+              <tr>
+                <td className="mapping-cell-primary"><strong>Year</strong></td>
+                <td className="mapping-cell-meta">Which year the Dashboard, Transactions and Statements pages show</td>
+                <td className="mapping-cell-actions">
+                  <FilterSelect
+                    value={selectedYear}
+                    onChange={onYearChange}
+                    options={[
+                      ...availableYears.map((y) => ({ value: y, label: closedYears.includes(y) ? `${y} (closed)` : y })),
+                      { value: '', label: 'All years' },
+                    ]}
+                  />
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+
+      {/* Year-end Section */}
+      {availableYears.length > 0 && (
+        <>
+          <h2 className="mappings-page-section-title">Year-end</h2>
+          <p className="hint">
+            Close a year once it's done. Its transactions become read-only and its statements can't be removed. You can reopen it any time.
+          </p>
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {availableYears.map((year) => {
+                  const closed = closedYears.includes(year);
+                  return (
+                    <tr key={year}>
+                      <td className="mapping-cell-primary"><strong>{year}</strong></td>
+                      <td className="mapping-cell-meta">{closed ? 'Closed' : 'Open'}</td>
+                      <td className="mapping-cell-actions">
+                        <button
+                          type="button"
+                          className="btn btn-xs"
+                          disabled={yearBusy === year}
+                          onClick={async () => {
+                            setYearBusy(year);
+                            try {
+                              await onYearClosedChange(year, !closed);
+                            } catch (err) {
+                              console.error('Failed to update year:', err);
+                            } finally {
+                              setYearBusy(null);
+                            }
+                          }}
+                        >
+                          {closed ? 'Reopen' : 'Close year'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {/* Card Profiles Section */}
       <h2 className="mappings-page-section-title">Credit Cards</h2>

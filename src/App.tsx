@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
-import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { useTheme } from './ThemeContext';
 import { Upload } from './components/Upload';
@@ -11,6 +11,7 @@ import { MappingsManager } from './components/MappingsManager';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
 import { OnboardingMappingSetup } from './components/OnboardingMappingSetup';
+import { availableStatementYears, statementYear } from './lib/statementYear';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
 import type { StevieMoodReport } from './lib/stevieMood';
 import './App.css';
@@ -30,7 +31,12 @@ function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedStatement, setSelectedStatement] = useState('');
-  const [selectedYear, setSelectedYear] = useState('');
+  // null = user hasn't picked a year this session → default to the current year
+  const [yearChoice, setYearChoice] = useState<string | null>(() => {
+    try { return sessionStorage.getItem('selectedYear'); } catch { return null; }
+  });
+  const [statementDates, setStatementDates] = useState<string[]>([]);
+  const [closedYears, setClosedYears] = useState<string[]>([]);
   const [cardholder, setCardholder] = useState('');
   const [selectedCard, setSelectedCard] = useState('');
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
@@ -40,6 +46,21 @@ function App() {
     return saved ? parseInt(saved, 10) : 0;
   });
   const { theme, setTheme } = useTheme();
+
+  const availableYears = useMemo(
+    () => availableStatementYears(statementDates.map((statementDate) => ({ statementDate })), statementMonthOffset),
+    [statementDates, statementMonthOffset],
+  );
+  const currentYear = String(new Date().getFullYear());
+  const defaultYear = availableYears.includes(currentYear) ? currentYear : (availableYears[0] ?? '');
+  const selectedYear =
+    yearChoice !== null && (yearChoice === '' || availableYears.includes(yearChoice)) ? yearChoice : defaultYear;
+
+  const changeYear = useCallback((year: string) => {
+    setYearChoice(year);
+    setSelectedStatement('');
+    try { sessionStorage.setItem('selectedYear', year); } catch { /* ignore */ }
+  }, []);
 
   const toggleBlurAmounts = (v: boolean) => {
     setBlurAmounts(v);
@@ -107,6 +128,7 @@ function App() {
             typeof hData.name === 'string' && hData.name.trim() ? hData.name.trim() : 'Household',
           );
           setInviteCode(hData.inviteCode || '');
+          setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
           // Resume onboarding if the household creator hasn't completed it yet
           if (!hData.onboardingComplete && hData.createdBy === user.uid) {
             // Check if card profiles already exist (household set up before this flag existed)
@@ -132,6 +154,29 @@ function App() {
   };
 
   const refresh = () => setRefreshKey((k) => k + 1);
+
+  // Statement dates drive the year picker in Settings
+  useEffect(() => {
+    if (!householdId) return;
+    getDocs(collection(db, 'households', householdId, 'statements'))
+      .then((snap) => {
+        setStatementDates(
+          snap.docs
+            .map((d) => d.data())
+            .filter((d) => typeof d.statementDate === 'string' && d.status !== 'in-progress')
+            .map((d) => d.statementDate as string),
+        );
+      })
+      .catch((err) => console.error('Failed to load statement years:', err));
+  }, [householdId, refreshKey]);
+
+  const setYearClosed = async (year: string, closed: boolean) => {
+    if (!householdId) return;
+    await updateDoc(doc(db, 'households', householdId), {
+      closedYears: closed ? arrayUnion(year) : arrayRemove(year),
+    });
+    setClosedYears((prev) => (closed ? Array.from(new Set([...prev, year])) : prev.filter((y) => y !== year)));
+  };
 
   const navigateToCategory = (category: string) => {
     setCategoryFilter(category);
@@ -260,7 +305,6 @@ function App() {
             selectedStatement={selectedStatement}
             onStatementChange={setSelectedStatement}
             selectedYear={selectedYear}
-            onYearChange={setSelectedYear}
             cardholder={cardholder}
             onCardholderChange={setCardholder}
             selectedCard={selectedCard}
@@ -279,8 +323,8 @@ function App() {
             initialStatement={selectedStatement}
             initialCardholder={cardholder}
             initialCard={selectedCard}
-            initialYear={selectedYear}
-            onYearChange={setSelectedYear}
+            selectedYear={selectedYear}
+            closedYears={closedYears}
             onCardChange={setSelectedCard}
             householdId={householdId}
             onStevieMood={setStevieMood}
@@ -291,15 +335,24 @@ function App() {
         )}
         {activeTab === 'upload' && (
           <Upload
-            onUploaded={(newStatementId) => {
+            onUploaded={async (newStatementId) => {
               refresh();
               if (newStatementId) {
+                // Jump to the year the new statement belongs to so it's visible
+                try {
+                  const snap = await getDoc(doc(db, 'households', householdId, 'statements', newStatementId));
+                  const date = snap.data()?.statementDate;
+                  if (typeof date === 'string') changeYear(statementYear(date, statementMonthOffset));
+                } catch { /* ignore */ }
                 setSelectedStatement(newStatementId);
                 setCategoryFilter('');
               }
               setActiveTab('transactions');
             }}
             householdId={householdId}
+            statementMonthOffset={statementMonthOffset}
+            closedYears={closedYears}
+            selectedYear={selectedYear}
           />
         )}
         {activeTab === 'settings' && (
@@ -312,6 +365,11 @@ function App() {
             onExcludeReimbursedChange={toggleExcludeReimbursed}
             statementMonthOffset={statementMonthOffset}
             onStatementMonthOffsetChange={handleStatementMonthOffsetChange}
+            availableYears={availableYears}
+            selectedYear={selectedYear}
+            onYearChange={changeYear}
+            closedYears={closedYears}
+            onYearClosedChange={setYearClosed}
             householdName={householdName}
             inviteCode={inviteCode}
             theme={theme}

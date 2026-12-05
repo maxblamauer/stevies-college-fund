@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -7,10 +8,16 @@ import type { CategoryMapping } from '../lib/categorize';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { CardProfile } from '../types';
+import { statementYear } from '../lib/statementYear';
+import { Lock } from 'lucide-react';
 
 interface Props {
   onUploaded: (newStatementId?: string) => void;
   householdId: string;
+  statementMonthOffset: number;
+  closedYears: string[];
+  /** '' = all years; decides which year group starts expanded */
+  selectedYear: string;
 }
 
 interface StatementInfo {
@@ -34,7 +41,7 @@ function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
 }
 
-export function Upload({ onUploaded, householdId }: Props) {
+export function Upload({ onUploaded, householdId, statementMonthOffset, closedYears, selectedYear }: Props) {
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [fileName, setFileName] = useState('');
@@ -46,6 +53,8 @@ export function Upload({ onUploaded, householdId }: Props) {
   const [expandedUploadGroups, setExpandedUploadGroups] = useState<Set<string>>(new Set());
   const [uploadModalCardId, setUploadModalCardId] = useState<string | null>(null);
   const uploadAccordionInitForHouseholdRef = useRef<string | null>(null);
+  /** Manual expand/collapse of year groups, keyed `${groupKey}:${year}` */
+  const [yearToggles, setYearToggles] = useState<Map<string, boolean>>(new Map());
 
   const fetchStatements = useCallback(async () => {
     const snap = await getDocs(
@@ -266,6 +275,58 @@ export function Upload({ onUploaded, householdId }: Props) {
             }
           }
 
+          const renderYearGroups = (stmts: StatementInfo[], groupKey: string) => {
+            const byYear = new Map<string, StatementInfo[]>();
+            for (const s of stmts) {
+              const y = statementYear(s.statementDate, statementMonthOffset) || 'Unknown';
+              if (!byYear.has(y)) byYear.set(y, []);
+              byYear.get(y)!.push(s);
+            }
+            const years = Array.from(byYear.keys()).sort().reverse();
+            const focusYear = selectedYear && byYear.has(selectedYear) ? selectedYear : years[0];
+            return years.map((year) => {
+              const key = `${groupKey}:${year}`;
+              const expanded = yearToggles.get(key) ?? year === focusYear;
+              const closed = closedYears.includes(year);
+              const yearStmts = byYear.get(year)!;
+              return (
+                <YearRows
+                  key={key}
+                  year={year}
+                  closed={closed}
+                  expanded={expanded}
+                  count={yearStmts.length}
+                  onToggle={() => setYearToggles((prev) => new Map(prev).set(key, !expanded))}
+                >
+                  {yearStmts.map((s) => {
+                    const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
+                    return (
+                      <tr key={s.id}>
+                        <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
+                        <td className="stmt-cell-period">{r.periodStart} to {r.periodEnd}</td>
+                        <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
+                        <td className="stmt-cell-file">{s.filename}</td>
+                        <td className="mapping-cell-actions">
+                          {closed ? (
+                            <span className="txn-locked-icon" title={`${year} is closed`}><Lock size={13} /></span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-destructive"
+                              onClick={() => setDeleteTargetId(s.id)}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </YearRows>
+              );
+            });
+          };
+
           const toggleGroup = (key: string) => {
             setExpandedUploadGroups((prev) => {
               const next = new Set(prev);
@@ -301,26 +362,7 @@ export function Upload({ onUploaded, householdId }: Props) {
                           <tr><th>Date</th><th>Period</th><th>Balance</th><th>File</th><th></th></tr>
                         </thead>
                         <tbody>
-                          {stmts.map((s) => {
-                            const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
-                            return (
-                              <tr key={s.id}>
-                                <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
-                                <td className="stmt-cell-period">{r.periodStart} to {r.periodEnd}</td>
-                                <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
-                                <td className="stmt-cell-file">{s.filename}</td>
-                                <td className="mapping-cell-actions">
-                                  <button
-                                    type="button"
-                                    className="btn btn-xs btn-destructive"
-                                    onClick={() => setDeleteTargetId(s.id)}
-                                  >
-                                    Remove
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
+                          {renderYearGroups(stmts, profile.id!)}
                           <tr>
                             <td colSpan={5} className="table-action-row">
                               <button
@@ -360,26 +402,7 @@ export function Upload({ onUploaded, householdId }: Props) {
                         <tr><th>Date</th><th>Period</th><th>Balance</th><th>File</th><th></th></tr>
                       </thead>
                       <tbody>
-                        {ungrouped.map((s) => {
-                          const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
-                          return (
-                            <tr key={s.id}>
-                              <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
-                              <td className="stmt-cell-period">{r.periodStart} to {r.periodEnd}</td>
-                              <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
-                              <td className="stmt-cell-file">{s.filename}</td>
-                              <td className="mapping-cell-actions">
-                                <button
-                                  type="button"
-                                  className="btn btn-xs btn-destructive"
-                                  onClick={() => setDeleteTargetId(s.id)}
-                                >
-                                  Remove
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        {renderYearGroups(ungrouped, '__general__')}
                       </tbody>
                     </table>
                   )}
@@ -474,5 +497,41 @@ export function Upload({ onUploaded, householdId }: Props) {
         </div>
       </Modal>
     </div>
+  );
+}
+
+function YearRows({
+  year,
+  closed,
+  expanded,
+  count,
+  onToggle,
+  children,
+}: {
+  year: string;
+  closed: boolean;
+  expanded: boolean;
+  count: number;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <tr className="stmt-year-row">
+        <td colSpan={5}>
+          <button type="button" className="stmt-year-toggle" onClick={onToggle} aria-expanded={expanded}>
+            <span className="mappings-card-group-chevron" data-expanded={expanded}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 6 15 12 9 18" />
+              </svg>
+            </span>
+            <span className="stmt-year-label">{year}</span>
+            {closed && <span className="year-closed-badge"><Lock size={11} /> Closed</span>}
+            <span className="stmt-year-count">{count} statement{count !== 1 ? 's' : ''}</span>
+          </button>
+        </td>
+      </tr>
+      {expanded && children}
+    </>
   );
 }

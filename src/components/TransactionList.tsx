@@ -9,6 +9,8 @@ import { Modal, ModalBodyPanel } from './ui/Modal';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { StevieMoodReport } from '../lib/stevieMood';
+import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
+import { Lock } from 'lucide-react';
 
 interface Transaction {
   id: string;
@@ -43,8 +45,9 @@ interface Props {
   initialStatement?: string;
   initialCardholder?: string;
   initialCard?: string;
-  initialYear?: string;
-  onYearChange?: (year: string) => void;
+  /** '' = all years */
+  selectedYear: string;
+  closedYears: string[];
   onCardChange?: (card: string) => void;
   householdId: string;
   onStevieMood?: (report: StevieMoodReport | null) => void;
@@ -85,8 +88,8 @@ export function TransactionList({
   initialStatement = '',
   initialCardholder = '',
   initialCard = '',
-  initialYear = '',
-  onYearChange,
+  selectedYear,
+  closedYears,
   onCardChange,
   householdId,
   onStevieMood,
@@ -100,27 +103,34 @@ export function TransactionList({
     card: initialCard,
     confirmed: '',
     statement: initialStatement,
-    year: initialYear,
   });
-  const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
-  const [statements, setStatements] = useState<StatementInfo[]>([]);
+  const [rawTransactions, setAllTransactions] = useState<Transaction[]>([]);
+  const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const availableYears = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          allTransactions
-            .map((t) => t.transDate.slice(0, 4))
-            .filter((y) => /^\d{4}$/.test(y))
-        )
-      )
-        .sort()
-        .reverse(),
-    [allTransactions]
+  // Scope to the globally selected year (statement year, honouring the month offset)
+  const yearByStatement = useMemo(
+    () => buildStatementYearMap(rawStatements, statementMonthOffset),
+    [rawStatements, statementMonthOffset],
   );
-  const showYearFilter = availableYears.length > 1;
+  const statements = useMemo(
+    () => selectedYear
+      ? rawStatements.filter((s) => statementYear(s.statementDate, statementMonthOffset) === selectedYear)
+      : rawStatements,
+    [rawStatements, selectedYear, statementMonthOffset],
+  );
+  const allTransactions = useMemo(
+    () => selectedYear
+      ? rawTransactions.filter((t) => transactionYear(t, yearByStatement) === selectedYear)
+      : rawTransactions,
+    [rawTransactions, selectedYear, yearByStatement],
+  );
+  const closedYearSet = useMemo(() => new Set(closedYears), [closedYears]);
+  /** Transactions in a closed year are read-only */
+  const isLocked = (t: { statementId?: string; transDate?: string }) =>
+    closedYearSet.size > 0 && closedYearSet.has(transactionYear(t, yearByStatement));
+  const selectedYearClosed = selectedYear !== '' && closedYearSet.has(selectedYear);
 
   const fetchTransactions = async () => {
     const snap = await getDocs(collection(db, 'households', householdId, 'transactions'));
@@ -155,13 +165,13 @@ export function TransactionList({
     load();
   }, []);
 
+  // Drop a statement filter that isn't part of the selected year
   useEffect(() => {
-    if (allTransactions.length === 0) return;
-    if (!showYearFilter && filter.year) {
-      setFilter((f) => ({ ...f, year: '' }));
-      onYearChange?.('');
+    if (loading || !filter.statement) return;
+    if (!statements.some((s) => s.id === filter.statement)) {
+      setFilter((f) => ({ ...f, statement: '' }));
     }
-  }, [allTransactions.length, showYearFilter, filter.year, onYearChange]);
+  }, [loading, statements, filter.statement]);
 
   const showCardFilter = cardProfiles.length > 1;
 
@@ -179,9 +189,8 @@ export function TransactionList({
     if (filter.confirmed === 'true') filtered = filtered.filter((t) => t.confirmed);
     if (filter.confirmed === 'false') filtered = filtered.filter((t) => !t.confirmed);
     if (filter.statement) filtered = filtered.filter((t) => t.statementId === filter.statement);
-    if (showYearFilter && filter.year) filtered = filtered.filter((t) => t.transDate.startsWith(filter.year));
     setTransactions(filtered);
-  }, [allTransactions, filter, showYearFilter, showCardFilter, excludeReimbursed]);
+  }, [allTransactions, filter, showCardFilter, excludeReimbursed]);
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
     const pattern = extractMerchantPattern(description);
@@ -280,7 +289,9 @@ export function TransactionList({
     );
     const snap = await getDocs(q);
     const batch = writeBatch(db);
-    snap.docs.forEach((d) => batch.update(d.ref, { confirmed: true }));
+    snap.docs
+      .filter((d) => !isLocked(d.data()))
+      .forEach((d) => batch.update(d.ref, { confirmed: true }));
     await batch.commit();
     fetchTransactions();
     onUpdate();
@@ -313,6 +324,7 @@ export function TransactionList({
     const batch = writeBatch(db);
     snap.docs.forEach((d) => {
       const data = d.data();
+      if (isLocked(data)) return;
       if (data.description.toLowerCase().includes(pattern.toLowerCase())) {
         batch.update(d.ref, { category, confirmed: true });
       }
@@ -320,7 +332,7 @@ export function TransactionList({
     await batch.commit();
   };
 
-  const unconfirmedCount = transactions.filter((t) => !t.confirmed).length;
+  const unconfirmedCount = transactions.filter((t) => !t.confirmed && !isLocked(t)).length;
   const totalAmount = transactions
     .filter((t) => !t.isCredit)
     .reduce((sum, t) => {
@@ -429,7 +441,7 @@ export function TransactionList({
   return (
     <div className="transactions-page">
       <div
-        className={`filters transactions-filters-top${!showYearFilter ? ' transactions-filters-top--no-year' : ''}${showCardFilter ? ' transactions-filters-top--with-card' : ''}`}
+        className={`filters transactions-filters-top transactions-filters-top--no-year${showCardFilter ? ' transactions-filters-top--with-card' : ''}`}
       >
         {showCardFilter && (
           <FilterSelect
@@ -481,20 +493,6 @@ export function TransactionList({
             ].sort((a, b) => a.label.localeCompare(b.label)),
           ]}
         />
-        {showYearFilter && (
-          <FilterSelect
-            className="filter-pill"
-            value={filter.year}
-            onChange={(value) => {
-              setFilter({ ...filter, year: value });
-              onYearChange?.(value);
-            }}
-            options={[
-              { value: '', label: 'All Years' },
-              ...availableYears.map((y) => ({ value: y, label: y })),
-            ]}
-          />
-        )}
         <FilterSelect
           value={filter.cardholder}
           onChange={(value) => setFilter({ ...filter, cardholder: value })}
@@ -539,6 +537,13 @@ export function TransactionList({
           </div>
         </div>
       </div>
+
+      {!loading && selectedYearClosed && (
+        <div className="year-locked-note" role="note">
+          <Lock size={14} />
+          <span>{selectedYear} is closed, so its transactions are read-only. Reopen it in Settings to make changes.</span>
+        </div>
+      )}
 
       {!loading && unconfirmedCount > 0 && (
         <div
@@ -589,8 +594,10 @@ export function TransactionList({
             </tr>
           </thead>
           <tbody>
-            {transactions.map((txn, index) => (
-              <tr key={txn.id} className={txn.isCredit ? 'credit-row' : ''}>
+            {transactions.map((txn, index) => {
+              const locked = isLocked(txn);
+              return (
+              <tr key={txn.id} className={`${txn.isCredit ? 'credit-row' : ''}${locked ? ' locked-row' : ''}`}>
                 <td className="txn-index-cell">{index + 1}</td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
@@ -616,7 +623,7 @@ export function TransactionList({
                     <span className={`category-badge clickable-badge cat-${txn.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>
                       {txn.category}
                     </span>
-                    <select
+                    {!locked && <select
                       className="category-overlay-select"
                       value=""
                       onChange={(e) => {
@@ -630,7 +637,7 @@ export function TransactionList({
                       {[...CATEGORIES].sort((a, b) => a.localeCompare(b)).map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
-                    </select>
+                    </select>}
                   </span>
                 </td>
                 <td>
@@ -638,7 +645,7 @@ export function TransactionList({
                     <span className={`${getStatusValue(txn)}-badge`}>
                       {getStatusLabel(txn)}
                     </span>
-                    <select
+                    {!locked && <select
                       className="status-overlay-select"
                       value=""
                       onChange={(e) => {
@@ -651,10 +658,13 @@ export function TransactionList({
                       <option value="unconfirmed">Unconfirmed</option>
                       <option value="reimbursed">Reimbursed</option>
                       <option value="partial">Partial pay...</option>
-                    </select>
+                    </select>}
                   </span>
                 </td>
                 <td className="txn-delete-cell">
+                  {locked ? (
+                    <span className="txn-locked-icon" title="Closed year (read-only)"><Lock size={13} /></span>
+                  ) : (
                   <button
                     type="button"
                     className="btn-icon-delete"
@@ -669,9 +679,11 @@ export function TransactionList({
                       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
                     </svg>
                   </button>
+                  )}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

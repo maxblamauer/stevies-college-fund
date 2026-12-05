@@ -11,6 +11,7 @@ import { monthlyFixedTotal } from '../lib/fixedExpenses';
 import { offsetStatementLabel, offsetStatementAxisLabel, offsetStatementFullLabel, offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { BudgetGoal, FixedExpense, IncomeSource } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
+import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
 
 const CATEGORY_COLORS: Record<string, string> = {
   'Groceries':            '#4da36a',
@@ -118,8 +119,8 @@ interface Props {
   householdId: string;
   selectedStatement: string;
   onStatementChange: (id: string) => void;
+  /** '' = all years */
   selectedYear: string;
-  onYearChange: (year: string) => void;
   cardholder: string;
   onCardholderChange: (cardholder: string) => void;
   selectedCard: string;
@@ -145,7 +146,6 @@ export function Dashboard({
   selectedStatement,
   onStatementChange,
   selectedYear,
-  onYearChange,
   cardholder,
   onCardholderChange,
   selectedCard,
@@ -156,8 +156,8 @@ export function Dashboard({
 }: Props) {
   const [byCategory, setByCategory] = useState<CategoryStat[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const [statements, setStatements] = useState<StatementInfo[]>([]);
-  const [allTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
+  const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
+  const [rawTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpense[]>([]);
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
@@ -220,6 +220,24 @@ export function Dashboard({
     load();
   }, [householdId]);
 
+  // Scope everything to the globally selected year (statement year, honouring the month offset)
+  const yearByStatement = useMemo(
+    () => buildStatementYearMap(rawStatements, statementMonthOffset),
+    [rawStatements, statementMonthOffset],
+  );
+  const statements = useMemo(
+    () => selectedYear
+      ? rawStatements.filter((s) => statementYear(s.statementDate, statementMonthOffset) === selectedYear)
+      : rawStatements,
+    [rawStatements, selectedYear, statementMonthOffset],
+  );
+  const allTransactions = useMemo(
+    () => selectedYear
+      ? rawTransactions.filter((t) => transactionYear(t, yearByStatement) === selectedYear)
+      : rawTransactions,
+    [rawTransactions, selectedYear, yearByStatement],
+  );
+
   // Apply exclude-reimbursed filter: remove fully reimbursed, credits/refunds, adjust partial pays
   const effectiveTransactions = useMemo(() => excludeReimbursed
     ? allTransactions
@@ -227,16 +245,6 @@ export function Dashboard({
         .map((t) => t.partialPayAmount != null && t.partialPayAmount > 0 ? { ...t, amount: t.partialPayAmount } : t)
     : allTransactions,
   [allTransactions, excludeReimbursed]);
-
-  // Derive available years from transaction dates
-  const availableYears = Array.from(
-    new Set(effectiveTransactions.map((t) => t.transDate.slice(0, 4)).filter((y) => /^\d{4}$/.test(y)))
-  ).sort().reverse();
-  const showYearFilter = availableYears.length > 1;
-
-  useEffect(() => {
-    if (!showYearFilter && selectedYear) onYearChange('');
-  }, [showYearFilter, selectedYear, onYearChange]);
 
   // Compute stats from loaded data with filters applied
   const showCardFilter = cardProfiles.length > 1;
@@ -246,9 +254,8 @@ export function Dashboard({
     if (cardholder && t.cardholder !== cardholder) return false;
     if (selectedCard && t.cardProfileId !== selectedCard) return false;
     if (selectedStatement && t.statementId !== selectedStatement) return false;
-    if (showYearFilter && selectedYear && !t.transDate.startsWith(selectedYear)) return false;
     return true;
-  }), [effectiveTransactions, cardholder, selectedCard, selectedStatement, selectedYear, showYearFilter]);
+  }), [effectiveTransactions, cardholder, selectedCard, selectedStatement]);
 
   // Recompute byCategory whenever filters change (card charges only, no synthetic fixed expenses)
   useEffect(() => {
@@ -287,7 +294,6 @@ export function Dashboard({
     if (cardholder && t.cardholder !== cardholder) continue;
     if (selectedCard && t.cardProfileId !== selectedCard) continue;
     if (selectedStatement && t.statementId !== selectedStatement) continue;
-    if (showYearFilter && selectedYear && !t.transDate.startsWith(selectedYear)) continue;
     pieReimbByCategory.set(t.category, (pieReimbByCategory.get(t.category) || 0) + t.amount);
   }
 
@@ -394,7 +400,6 @@ export function Dashboard({
     if (t.isCredit) return false;
     if (cardholder && t.cardholder !== cardholder) return false;
     if (selectedCard && t.cardProfileId !== selectedCard) return false;
-    if (showYearFilter && selectedYear && !t.transDate.startsWith(selectedYear)) return false;
     return true;
   };
   const chartStmts = selectedCard
@@ -466,7 +471,6 @@ export function Dashboard({
       if (cardholder && t.cardholder !== cardholder) return false;
       if (selectedCard && t.cardProfileId !== selectedCard) return false;
       if (selectedStatement && t.statementId !== selectedStatement) return false;
-      if (showYearFilter && selectedYear && !t.transDate.startsWith(selectedYear)) return false;
       return true;
     })
     .reduce((sum, t) => sum + t.amount, 0);
@@ -660,16 +664,6 @@ export function Dashboard({
                 .map((name) => ({ value: name, label: name.split(' ')[0] || name })),
             ]}
           />
-          {showYearFilter && (
-            <FilterSelect
-              value={selectedYear}
-              onChange={onYearChange}
-              options={[
-                { value: '', label: 'All Years' },
-                ...availableYears.map((y) => ({ value: y, label: y })),
-              ]}
-            />
-          )}
         </div>
       </div>
 
@@ -719,7 +713,7 @@ export function Dashboard({
 
             const statsCells: { label: string; value: string; detail?: string; detailHighlight?: string; detailHighlightColor?: string; valueColor?: string }[] = [
               {
-                label: selectedStatement ? 'Statement period' : 'Total spending',
+                label: selectedStatement ? 'Statement period' : selectedYear ? `${selectedYear} spending` : 'Total spending',
                 value: selectedStatement
                   ? focusIdx >= 0 ? fmtMoney(focusTotal) : '$0.00'
                   : fmtMoney(totalSpending),
@@ -1052,7 +1046,6 @@ export function Dashboard({
                   if (cardholder && t.cardholder !== cardholder) continue;
                   if (selectedCard && t.cardProfileId !== selectedCard) continue;
                   if (selectedStatement && t.statementId !== selectedStatement) continue;
-                  if (showYearFilter && selectedYear && !t.transDate.startsWith(selectedYear)) continue;
                   reimbursedByCategory.set(t.category, (reimbursedByCategory.get(t.category) || 0) + t.amount);
                 }
                 // Sort by net amount (total minus reimbursements/refunds)
