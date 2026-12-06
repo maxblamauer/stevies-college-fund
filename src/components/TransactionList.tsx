@@ -456,91 +456,93 @@ export function TransactionList({
 
   return (
     <div className="transactions-page">
-      <div
-        className={`filters transactions-filters-top transactions-filters-top--no-year${showCardFilter ? ' transactions-filters-top--with-card' : ''}`}
-      >
-        {showCardFilter && (
+      <div className="txn-topbar">
+        {(onBack || merchantFocus || dateFocus) && (
+          <div className="txn-focus" aria-label="Opened from the dashboard">
+            {onBack && (
+              <button type="button" className="txn-back" onClick={onBack} aria-label="Back to dashboard">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+                Dashboard
+              </button>
+            )}
+            {(merchantFocus || dateFocus) && <span className="txn-focus-label">Showing</span>}
+            {merchantFocus && (
+              <button type="button" className="txn-focus-chip" onClick={() => setMerchantFocus(null)} aria-label={`Stop filtering by ${merchantFocus.name}`}>
+                {merchantFocus.name}<span aria-hidden="true">×</span>
+              </button>
+            )}
+            {dateFocus && (
+              <button type="button" className="txn-focus-chip" onClick={() => setDateFocus('')} aria-label={`Stop filtering by ${formatTxnDisplayDate(dateFocus)}`}>
+                {formatTxnDisplayDate(dateFocus)}<span aria-hidden="true">×</span>
+              </button>
+            )}
+          </div>
+        )}
+        <div
+          className={`filters transactions-filters-top transactions-filters-top--no-year${showCardFilter ? ' transactions-filters-top--with-card' : ''}`}
+        >
+          {showCardFilter && (
+            <FilterSelect
+              value={filter.card}
+              onChange={(value) => {
+                // Clear statement if it doesn't belong to the new card
+                let newStatement = filter.statement;
+                if (value && filter.statement) {
+                  const stmt = statements.find((s) => s.id === filter.statement);
+                  if (stmt && stmt.cardProfileId !== value) newStatement = '';
+                }
+                setFilter({ ...filter, card: value, statement: newStatement });
+                onCardChange?.(value);
+              }}
+              options={[
+                { value: '', label: 'All Cards' },
+                ...cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel })),
+              ]}
+            />
+          )}
           <FilterSelect
-            value={filter.card}
-            onChange={(value) => {
-              // Clear statement if it doesn't belong to the new card
-              let newStatement = filter.statement;
-              if (value && filter.statement) {
-                const stmt = statements.find((s) => s.id === filter.statement);
-                if (stmt && stmt.cardProfileId !== value) newStatement = '';
-              }
-              setFilter({ ...filter, card: value, statement: newStatement });
-              onCardChange?.(value);
-            }}
+            value={filter.statement}
+            onChange={(value) => setFilter({ ...filter, statement: value })}
             options={[
-              { value: '', label: 'All Cards' },
-              ...cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel })),
+              { value: '', label: 'All Statements' },
+              ...statements
+                .filter((s) => !filter.card || s.cardProfileId === filter.card)
+                .map((s) => {
+                  const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
+                  const card = showCardFilter && !filter.card && s.cardProfileId
+                    ? cardProfiles.find((p) => p.id === s.cardProfileId)
+                    : null;
+                  const cardSuffix = card ? ` · ${card.cardLabel}` : '';
+                  return {
+                    value: s.id,
+                    label: `${offsetStatementDropdownLabel(s.statementDate, r.periodStart, r.periodEnd, statementMonthOffset)}${cardSuffix}`,
+                  };
+                }),
             ]}
           />
-        )}
-        <FilterSelect
-          value={filter.statement}
-          onChange={(value) => setFilter({ ...filter, statement: value })}
-          options={[
-            { value: '', label: 'All Statements' },
-            ...statements
-              .filter((s) => !filter.card || s.cardProfileId === filter.card)
-              .map((s) => {
-                const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
-                const card = showCardFilter && !filter.card && s.cardProfileId
-                  ? cardProfiles.find((p) => p.id === s.cardProfileId)
-                  : null;
-                const cardSuffix = card ? ` · ${card.cardLabel}` : '';
-                return {
-                  value: s.id,
-                  label: `${offsetStatementDropdownLabel(s.statementDate, r.periodStart, r.periodEnd, statementMonthOffset)}${cardSuffix}`,
-                };
-              }),
-          ]}
-        />
-        <FilterSelect
-          value={filter.category}
-          onChange={(value) => setFilter({ ...filter, category: value })}
-          options={[
-            { value: '', label: 'All Categories' },
-            ...[
-              ...PARENT_CATEGORY_NAMES.map((p) => ({ value: p, label: `${p} (all)` })),
-              ...allCategories().filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
-            ].sort((a, b) => a.label.localeCompare(b.label)),
-          ]}
-        />
-        <FilterSelect
-          value={filter.cardholder}
-          onChange={(value) => setFilter({ ...filter, cardholder: value })}
-          options={[
-            { value: '', label: 'All Cardholders' },
-            ...Array.from(new Set(allTransactions.map((t) => t.cardholder).filter(Boolean)))
-              .sort((a, b) => a.localeCompare(b))
-              .map((name) => ({ value: name, label: name.split(' ')[0] || name })),
-          ]}
-        />
-      </div>
-      {(onBack || merchantFocus || dateFocus) && (
-        <div className="txn-focus" aria-label="Opened from the dashboard">
-          {onBack && (
-            <button type="button" className="btn btn-sm txn-back" onClick={onBack}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-              Back to dashboard
-            </button>
-          )}
-          {(merchantFocus || dateFocus) && <span className="txn-focus-label">Showing</span>}
-          {merchantFocus && (
-            <button type="button" className="txn-focus-chip" onClick={() => setMerchantFocus(null)} aria-label={`Stop filtering by ${merchantFocus.name}`}>
-              {merchantFocus.name}<span aria-hidden="true">×</span>
-            </button>
-          )}
-          {dateFocus && (
-            <button type="button" className="txn-focus-chip" onClick={() => setDateFocus('')} aria-label={`Stop filtering by ${formatTxnDisplayDate(dateFocus)}`}>
-              {formatTxnDisplayDate(dateFocus)}<span aria-hidden="true">×</span>
-            </button>
-          )}
+          <FilterSelect
+            value={filter.category}
+            onChange={(value) => setFilter({ ...filter, category: value })}
+            options={[
+              { value: '', label: 'All Categories' },
+              ...[
+                ...PARENT_CATEGORY_NAMES.map((p) => ({ value: p, label: `${p} (all)` })),
+                ...allCategories().filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
+              ].sort((a, b) => a.label.localeCompare(b.label)),
+            ]}
+          />
+          <FilterSelect
+            value={filter.cardholder}
+            onChange={(value) => setFilter({ ...filter, cardholder: value })}
+            options={[
+              { value: '', label: 'All Cardholders' },
+              ...Array.from(new Set(allTransactions.map((t) => t.cardholder).filter(Boolean)))
+                .sort((a, b) => a.localeCompare(b))
+                .map((name) => ({ value: name, label: name.split(' ')[0] || name })),
+            ]}
+          />
         </div>
-      )}
+      </div>
       <div className="transactions-toolbar">
         <div className="monthly-summary-compact">
           <div className="monthly-summary-grid monthly-summary-grid--4">
