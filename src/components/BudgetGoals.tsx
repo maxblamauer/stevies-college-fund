@@ -146,7 +146,7 @@ export function BudgetGoals({ householdId }: Props) {
       <Modal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="Add Budget"
+        title="Add budget"
         description="Set a monthly spending limit for a category."
       >
         <ModalBodyPanel>
@@ -192,7 +192,7 @@ export function BudgetGoals({ householdId }: Props) {
       <Modal
         open={editModalGoalId !== null}
         onClose={() => setEditModalGoalId(null)}
-        title={editGoal ? `Edit ${editGoal.category}` : 'Edit Budget'}
+        title={editGoal ? `Edit ${editGoal.category}` : 'Edit budget'}
         description="Update the monthly spending limit."
       >
         <ModalBodyPanel>
@@ -223,8 +223,8 @@ export function BudgetGoals({ householdId }: Props) {
       <Modal
         open={deleteTargetId !== null}
         onClose={() => setDeleteTargetId(null)}
-        title="Remove Budget"
-        description="This action cannot be undone."
+        title="Remove budget"
+        description="This can't be undone."
       >
         <ModalBodyPanel>
           <p className="modal-confirm-detail">

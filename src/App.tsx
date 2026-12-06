@@ -15,6 +15,8 @@ import { availableStatementYears, statementYear } from './lib/statementYear';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
 import type { StevieMoodReport } from './lib/stevieMood';
 import './App.css';
+import './unslop.css';
+import './themes.css';
 
 const APP_BRAND_NAME = 'Stevies College Fund';
 

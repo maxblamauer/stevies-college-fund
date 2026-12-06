@@ -9,6 +9,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { BudgetGoal, CardProfile, FixedExpense, IncomeSource } from '../types';
 import { CATEGORIES } from '../types';
+import { ThemeSettings } from './ThemeSettings';
 
 interface Mapping {
   id: string;
@@ -33,8 +34,9 @@ interface Props {
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   householdName: string;
   inviteCode: string;
-  theme: 'light' | 'dark';
-  onThemeChange: (theme: 'light' | 'dark') => void;
+  /** Unused: mode now lives in Settings › Theme (ThemeSettings reads it from ThemeContext). */
+  theme?: 'light' | 'dark';
+  onThemeChange?: (theme: 'light' | 'dark') => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
   userName: string;
@@ -54,7 +56,13 @@ interface GenerateResult {
 
 type AddCardStep = 'idle' | 'label' | 'upload' | 'processing' | 'done';
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, theme, onThemeChange, onLogout, onDeleteAccount, userName }: Props) {
+/** 'YYYY-MM' as 'Mar 2026' */
+function monthName(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'short', year: 'numeric' });
+}
+
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -89,6 +97,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   const [editingIncomeId, setEditingIncomeId] = useState<string | null>(null);
   const [incomePerson, setIncomePerson] = useState('');
   const [incomeAmount, setIncomeAmount] = useState('');
+  const [incomeEarlier, setIncomeEarlier] = useState<{ amount: string; until: string }[]>([]);
   const [incomeError, setIncomeError] = useState('');
   const [addingIncome, setAddingIncome] = useState(false);
 
@@ -263,6 +272,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     setEditingIncomeId(null);
     setIncomePerson('');
     setIncomeAmount('');
+    setIncomeEarlier([]);
     setIncomeError('');
   };
 
@@ -271,6 +281,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     setEditingIncomeId(inc.id);
     setIncomePerson(inc.person);
     setIncomeAmount(String(inc.amount));
+    setIncomeEarlier((inc.earlier ?? []).map((e) => ({ amount: String(e.amount), until: e.until })));
     setIncomeError('');
   };
 
@@ -285,9 +296,17 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     if (!person) { setIncomeError('Name is required.'); return; }
     const amount = parseFloat(incomeAmount);
     if (!amount || amount <= 0) { setIncomeError('Enter a valid amount.'); return; }
+    const earlier = incomeEarlier
+      .filter((e) => e.amount.trim() || e.until)
+      .map((e) => ({ amount: parseFloat(e.amount), until: e.until }));
+    if (earlier.some((e) => !e.amount || e.amount <= 0 || !/^\d{4}-\d{2}$/.test(e.until))) {
+      setIncomeError('Each earlier amount needs an amount and the last month it was earned.');
+      return;
+    }
+    earlier.sort((a, b) => a.until.localeCompare(b.until));
     setIncomeError('');
 
-    const data: Omit<IncomeSource, 'id'> = { person, amount };
+    const data: Omit<IncomeSource, 'id'> = { person, amount, earlier };
 
     try {
       if (editingIncomeId) {
@@ -657,9 +676,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
 
   return (
     <div className="mappings-page">
+      <ThemeSettings />
+
       {/* Display Section */}
       <h2 className="mappings-page-section-title">Display</h2>
-      <p className="hint">Appearance and display preferences.</p>
+      <p className="hint">How amounts and statements show across the app.</p>
       <div className="table-wrapper">
         <table className="transactions-table fixed-expenses-table">
           <thead>
@@ -670,16 +691,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Dark mode</strong></td>
-              <td className="mapping-cell-meta">Switch between light and dark theme</td>
-              <td className="mapping-cell-actions">
-                <label className="fixed-expense-toggle">
-                  <input type="checkbox" checked={theme === 'dark'} onChange={(e) => onThemeChange(e.target.checked ? 'dark' : 'light')} />
-                  <span className="fixed-expense-toggle-track" />
-                </label>
-              </td>
-            </tr>
             <tr>
               <td className="mapping-cell-primary"><strong>Blur amounts</strong></td>
               <td className="mapping-cell-meta">Hide dollar values throughout the app for privacy</td>
@@ -782,10 +793,22 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       )}
 
       {/* Card Profiles Section */}
-      <h2 className="mappings-page-section-title">Credit Cards</h2>
-      <p className="hint">
-        Card profiles tell the parser how to read each credit card's statement format.
-      </p>
+      <div className="section-head">
+        <div className="section-head-text">
+          <h2 className="mappings-page-section-title">Credit cards</h2>
+          <p className="hint">
+            Card profiles tell the parser how to read each credit card's statement format.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-sm section-head-action"
+          onClick={startAddCard}
+          disabled={addCardStep !== 'idle'}
+        >
+          Add card
+        </button>
+      </div>
 
       <div className="table-wrapper">
         <table className="transactions-table mappings-cards-table">
@@ -819,18 +842,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </td>
               </tr>
             ))}
-            <tr>
-              <td colSpan={4} className="table-action-row">
-                <button
-                  type="button"
-                  className="btn btn-xs btn-save"
-                  onClick={startAddCard}
-                  disabled={addCardStep !== 'idle'}
-                >
-                  + Add Card
-                </button>
-              </td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -948,10 +959,17 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       </Modal>
 
       {/* Fixed Expenses Section */}
-      <h2 className="mappings-page-section-title">Fixed Expenses</h2>
-      <p className="hint">
-        Recurring expenses outside of credit cards (rent, utilities, insurance, etc.) that are included in your spending totals.
-      </p>
+      <div className="section-head">
+        <div className="section-head-text">
+          <h2 className="mappings-page-section-title">Fixed expenses</h2>
+          <p className="hint">
+            Recurring expenses outside of credit cards (rent, utilities, insurance, etc.) that are included in your spending totals.
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm section-head-action" onClick={openAddExpense}>
+          Add expense
+        </button>
+      </div>
 
       <div className="table-wrapper">
         <table className="transactions-table fixed-expenses-table">
@@ -999,13 +1017,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </td>
               </tr>
             )}
-            <tr>
-              <td colSpan={4} className="table-action-row">
-                <button type="button" className="btn btn-xs btn-save" onClick={openAddExpense}>
-                  + Add Expense
-                </button>
-              </td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -1059,7 +1070,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
               />
             </label>
             <label className="edit-card-field">
-              <span className="edit-card-field-label">End date <span className="edit-card-field-hint">(optional — leave blank if ongoing)</span></span>
+              <span className="edit-card-field-label">End date <span className="edit-card-field-hint">(optional, leave blank if ongoing)</span></span>
               <input
                 type="date"
                 className="household-input"
@@ -1081,17 +1092,29 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       </Modal>
 
       {/* Budget Section */}
-      <h2 className="mappings-page-section-title">Budget</h2>
-      <p className="hint">
-        Monthly spending limits per category. These show as markers on the Dashboard category breakdown when viewing a single statement.
-      </p>
+      <div className="section-head">
+        <div className="section-head-text">
+          <h2 className="mappings-page-section-title">Budget</h2>
+          <p className="hint">
+            Monthly spending limits per category. These show as markers on the Dashboard category breakdown when viewing a single statement.
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm section-head-action" onClick={() => {
+          setAddingBudget(true);
+          setBudgetCategory('');
+          setBudgetAmount('');
+          setBudgetError('');
+        }}>
+          Add budget
+        </button>
+      </div>
 
       <div className="table-wrapper">
         <table className="transactions-table fixed-expenses-table">
           <thead>
             <tr>
               <th>Category</th>
-              <th>Monthly Limit</th>
+              <th>Monthly limit</th>
               <th></th>
             </tr>
           </thead>
@@ -1130,18 +1153,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </td>
               </tr>
             )}
-            <tr>
-              <td colSpan={3} className="table-action-row">
-                <button type="button" className="btn btn-xs" onClick={() => {
-                  setAddingBudget(true);
-                  setBudgetCategory('');
-                  setBudgetAmount('');
-                  setBudgetError('');
-                }}>
-                  + Budget
-                </button>
-              </td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -1208,17 +1219,24 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       </Modal>
 
       {/* Income Section */}
-      <h2 className="mappings-page-section-title">Income</h2>
-      <p className="hint">
-        Monthly income per person. Used to calculate your household surplus on the dashboard.
-      </p>
+      <div className="section-head">
+        <div className="section-head-text">
+          <h2 className="mappings-page-section-title">Income</h2>
+          <p className="hint">
+            Monthly income per person. Used to calculate your household surplus on the dashboard.
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm section-head-action" onClick={openAddIncome}>
+          Add income
+        </button>
+      </div>
 
       <div className="table-wrapper">
         <table className="transactions-table mappings-income-table">
           <thead>
             <tr>
               <th>Person</th>
-              <th>Monthly Income</th>
+              <th>Monthly income</th>
               <th></th>
             </tr>
           </thead>
@@ -1230,6 +1248,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </td>
                 <td className="mapping-cell-meta income-amount">
                   ${inc.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
+                  {(inc.earlier ?? []).map((e) => (
+                    <span key={e.until} className="income-earlier">
+                      ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo until {monthName(e.until)}
+                    </span>
+                  ))}
                 </td>
                 <td className="mapping-cell-actions">
                   <button type="button" className="btn btn-xs" onClick={() => openEditIncome(inc)}>
@@ -1252,13 +1275,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </td>
               </tr>
             )}
-            <tr>
-              <td colSpan={3} className="table-action-row">
-                <button type="button" className="btn btn-xs btn-save" onClick={openAddIncome}>
-                  + Add Income
-                </button>
-              </td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -1267,7 +1283,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         open={addingIncome || editingIncomeId !== null}
         onClose={closeIncomeModal}
         title={editingIncomeId ? 'Edit income' : 'Add income source'}
-        description="Monthly take-home income for this person."
+        description="Monthly take-home income for this person. Add earlier amounts after a raise, so yearly totals use what was earned each month."
       >
         <ModalBodyPanel>
           <div className="edit-card-panel-fields">
@@ -1293,6 +1309,52 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 onChange={(e) => setIncomeAmount(e.target.value)}
               />
             </label>
+            {incomeEarlier.length > 0 && (
+              <div className="income-earlier-list">
+                <span className="edit-card-field-label">Earlier amounts</span>
+                {incomeEarlier.map((e, i) => (
+                  <div key={i} className="income-earlier-row">
+                    <label className="edit-card-field">
+                      <span className="sr-only">Monthly amount before</span>
+                      <input
+                        type="number"
+                        className="household-input"
+                        placeholder="Monthly amount"
+                        min="0"
+                        step="0.01"
+                        value={e.amount}
+                        onChange={(ev) => setIncomeEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, amount: ev.target.value } : x)))}
+                      />
+                    </label>
+                    <label className="edit-card-field">
+                      <span className="income-earlier-until">until</span>
+                      <input
+                        type="month"
+                        className="household-input"
+                        aria-label="Last month at this amount"
+                        value={e.until}
+                        onChange={(ev) => setIncomeEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, until: ev.target.value } : x)))}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      aria-label="Remove this earlier amount"
+                      onClick={() => setIncomeEarlier((xs) => xs.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn btn-xs income-earlier-add"
+              onClick={() => setIncomeEarlier((xs) => [...xs, { amount: '', until: '' }])}
+            >
+              Add an earlier amount
+            </button>
           </div>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
@@ -1307,7 +1369,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       </Modal>
 
       {/* Mappings Section */}
-      <h2 className="mappings-page-section-title">Category Mappings</h2>
+      <h2 className="mappings-page-section-title">Category mappings</h2>
       <p className="hint">
         These are merchant-to-category rules. When you confirm or edit
         a transaction's category, the merchant pattern is saved here. Future uploads will
@@ -1490,8 +1552,8 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       <Modal
         open={deleteTarget !== null}
         onClose={() => !deleteBusy && setDeleteTarget(null)}
-        title="Are you sure?"
-        description="This action cannot be undone."
+        title={deleteTarget ? { card: 'Remove card', expense: 'Remove fixed expense', income: 'Remove income', budget: 'Remove budget', mapping: 'Remove mapping' }[deleteTarget.kind] : 'Remove'}
+        description="This can't be undone."
         closeOnBackdropClick={!deleteBusy}
         showCloseButton={!deleteBusy}
       >
@@ -1607,13 +1669,13 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
 
       {/* Delete Account — always at the very bottom */}
       <div className="danger-card">
-        <h3 className="danger-card-title">Delete Account</h3>
+        <h3 className="danger-card-title">Delete account</h3>
         <p className="danger-card-desc">
           Permanently remove your account and all of its data. This action is not reversible, so please continue with caution.
         </p>
         <div className="danger-card-actions">
           <button type="button" className="btn btn-xs btn-destructive" onClick={() => setShowDeleteConfirm(true)}>
-            Delete Account
+            Delete account
           </button>
         </div>
       </div>

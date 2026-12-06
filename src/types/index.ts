@@ -58,7 +58,9 @@ export interface FixedExpense {
 export interface IncomeSource {
   id?: string;
   person: string;
-  amount: number;        // monthly amount
+  amount: number;        // monthly amount now
+  /** What this person earned before, each up to and including a month ('YYYY-MM'), oldest first. */
+  earlier?: { until: string; amount: number }[];
 }
 
 export interface BudgetGoal {

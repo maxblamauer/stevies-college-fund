@@ -12,39 +12,13 @@ import { offsetStatementLabel, offsetStatementAxisLabel, offsetStatementFullLabe
 import type { BudgetGoal, FixedExpense, IncomeSource } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
-
-const CATEGORY_COLORS: Record<string, string> = {
-  'Groceries':            '#4da36a',
-  'Restaurants & Dining': '#d48a3a',
-  'Shopping - Clothing':  '#9b7ed8',
-  'Rides & Transit':       '#d4b43a',
-  'Gas & Fuel':           '#4a9ec4',
-  'Travel':               '#d46a6a',
-  'Shopping - Online':    '#3ab5a5',
-  'Utilities':            '#b76ad4',
-  'Shopping - General':   '#7a8ee0',
-  'Subscriptions':        '#5aa0d4',
-  'Health':               '#d4709a',
-  'Alcohol & Liquor':     '#88b44a',
-  'Fees & Charges':       '#8899aa',
-  'Payment':              '#4abf8a',
-  'Cashback':             '#5fb87a',
-  'Convenience Store':    '#cc7a3a',
-  'Entertainment':        '#aa80cc',
-  'Shopping - Home':      '#c48a5a',
-  'Pets':                 '#6bc4a0',
-  'Auto & Maintenance':   '#8a9ec2',
-  'Other':                '#99a5b0',
-  // Parent group colors
-  'Shopping':             '#7a8ee0',
-  'Transportation':       '#4a9ec4',
-  'Food & Dining':        '#d48a3a',
-  'Lifestyle':            '#aa80cc',
-};
-
-function getColor(category: string): string {
-  return CATEGORY_COLORS[category] || '#99a5b0';
-}
+import { THEMES, categoryColor } from '../lib/appearance';
+import { useTheme } from '../ThemeContext';
+import type { Period, ViewData, ViewTxn } from './views/data';
+import { MONTHS, MONTHS_LONG } from './views/data';
+import { TrendsView } from './views/TrendsView';
+import { CashFlowView } from './views/CashFlowView';
+import { CalendarView } from './views/CalendarView';
 
 /* ── Build grouped category rows ── */
 interface GroupedCategory {
@@ -56,7 +30,7 @@ interface GroupedCategory {
   children?: CategoryStat[];
 }
 
-function buildGroupedCategories(byCategory: CategoryStat[]): GroupedCategory[] {
+function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: string) => string): GroupedCategory[] {
   const parentMap = new Map<string, { total: number; count: number; children: CategoryStat[] }>();
   const standalone: GroupedCategory[] = [];
 
@@ -73,7 +47,7 @@ function buildGroupedCategories(byCategory: CategoryStat[]): GroupedCategory[] {
         name: cat.category,
         total: cat.total,
         count: cat.count,
-        color: getColor(cat.category),
+        color: colorOf(cat.category),
         isParent: false,
       });
     }
@@ -87,7 +61,7 @@ function buildGroupedCategories(byCategory: CategoryStat[]): GroupedCategory[] {
         name: data.children[0].category,
         total: data.children[0].total,
         count: data.children[0].count,
-        color: getColor(data.children[0].category),
+        color: colorOf(data.children[0].category),
         isParent: false,
       });
     } else {
@@ -96,7 +70,7 @@ function buildGroupedCategories(byCategory: CategoryStat[]): GroupedCategory[] {
         name: parent,
         total: data.total,
         count: data.count,
-        color: getColor(parent),
+        color: colorOf(parent),
         isParent: true,
         children: data.children,
       });
@@ -109,7 +83,7 @@ function buildGroupedCategories(byCategory: CategoryStat[]): GroupedCategory[] {
 
 interface CategoryStat { category: string; total: number; count: number; }
 interface StatementInfo { id: string; statementDate: string; periodStart: string; periodEnd: string; totalBalance: number; filename: string; cardProfileId?: string; status?: string; }
-interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; }
+interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; }
 
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
@@ -154,6 +128,8 @@ export function Dashboard({
   statementMonthOffset,
   excludeReimbursed,
 }: Props) {
+  const { appearance, themeId, setThemeId } = useTheme();
+  const colorOf = (category: string) => categoryColor(category);
   const [byCategory, setByCategory] = useState<CategoryStat[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
@@ -275,7 +251,7 @@ export function Dashboard({
   const totalSpending = byCategory.reduce((sum, c) => sum + c.total, 0);
 
   // Pie data — use parent-grouped totals; show top spenders as individual slices, merge the tail
-  const groupedForPie = buildGroupedCategories(byCategory);
+  const groupedForPie = buildGroupedCategories(byCategory, colorOf);
   const sortedPieGroups = [...groupedForPie].sort((a, b) => b.total - a.total);
 
   // Compute per-category reimbursed amounts for pie (reimbursed + credits)
@@ -333,7 +309,7 @@ export function Dashboard({
       id: '__grouped__',
       label,
       value: Math.round(otherTotal * 100) / 100,
-      color: getColor('Other'),
+      color: colorOf('Other'),
       reimbPct: otherTotal > 0 ? otherReimb / otherTotal : 0,
     });
   }
@@ -519,26 +495,28 @@ export function Dashboard({
     : [];
 
   const isDark = theme === 'dark';
+  /** The palette's chart color: the one accent in every single-series chart. */
+  const chartAccent = appearance.chart[theme];
 
   const nivoTheme = {
-    text: { fill: isDark ? '#dcdcdc' : '#475569' },
+    text: { fill: isDark ? '#ededed' : '#1f1f1d' },
     tooltip: {
       container: {
-        background: isDark ? '#2a2a2a' : '#ffffff',
-        border: `1px solid ${isDark ? '#3a3a3a' : '#d6d3cd'}`,
+        background: isDark ? '#262627' : '#fbfbf8',
+        border: `1px solid ${isDark ? '#333334' : '#dcdcd5'}`,
         borderRadius: '8px',
-        color: isDark ? '#dcdcdc' : '#2c2c2c',
+        color: isDark ? '#ededed' : '#1f1f1d',
         fontSize: '13px',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+        fontFamily: 'var(--font-ui)',
         boxShadow: isDark ? '0 4px 12px rgba(0,0,0,0.4)' : '0 4px 12px rgba(0,0,0,0.08)',
       },
     },
-    grid: { line: { stroke: isDark ? '#363636' : '#e5e2dc' } },
+    grid: { line: { stroke: isDark ? '#2e2e2f' : '#e4e4de' } },
     axis: {
-      ticks: { text: { fill: isDark ? '#999999' : '#6b7280', fontSize: 11, fontFamily: "'Inter', sans-serif" } },
-      legend: { text: { fill: isDark ? '#999999' : '#6b7280', fontSize: 11, fontFamily: "'Inter', sans-serif" } },
+      ticks: { text: { fill: isDark ? '#8a8a8a' : '#6b6e67', fontSize: 11, fontFamily: 'var(--font-figures)' } },
+      legend: { text: { fill: isDark ? '#8a8a8a' : '#6b6e67', fontSize: 11, fontFamily: 'var(--font-ui)' } },
     },
-    labels: { text: { fill: '#ffffff', fontSize: 11, fontWeight: 700, fontFamily: "'Inter', sans-serif" } },
+    labels: { text: { fill: '#ffffff', fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-ui)' } },
     crosshair: {
       line: {
         stroke: 'transparent',
@@ -561,6 +539,82 @@ export function Dashboard({
     const interval = allLabels.length > 20 ? 3 : allLabels.length > 10 ? 2 : 1;
     return allLabels.filter((_, i) => i % interval === 0);
   })();
+
+  /* ── Data for the theme dashboards (Trends, Cash flow, Calendar): statements grouped by month ── */
+  // Card charges, plus each refund or reimbursement as a negative amount in the same category,
+  // so totals are net (what was really spent) while purchases stay countable on their own
+  const viewTxns: ViewTxn[] = [];
+  for (const t of effectiveTransactions) {
+    if (cardholder && t.cardholder !== cardholder) continue;
+    if (selectedCard && t.cardProfileId !== selectedCard) continue;
+    const base = { statementId: t.statementId, transDate: t.transDate, category: t.category, cardholder: t.cardholder, description: t.description };
+    if (t.isCredit) {
+      if (t.category !== 'Payment') viewTxns.push({ ...base, amount: -Math.abs(t.amount), refund: true });
+      continue;
+    }
+    if (t.category === 'Payment') continue;
+    viewTxns.push({ ...base, amount: t.amount });
+    const back = t.reimbursed ? t.amount : t.partialPayAmount != null && t.partialPayAmount > 0 ? t.amount - t.partialPayAmount : 0;
+    if (back > 0) viewTxns.push({ ...base, amount: -back, refund: true });
+  }
+  const netByStatement = new Map<string, { net: number; refunds: number }>();
+  for (const t of viewTxns) {
+    const e = netByStatement.get(t.statementId) ?? { net: 0, refunds: 0 };
+    e.net += t.amount;
+    if (t.refund) e.refunds -= t.amount;
+    netByStatement.set(t.statementId, e);
+  }
+  const periods: Period[] = (() => {
+    const byKey = new Map<string, Period>();
+    for (const s of chartStmts) {
+      const d = new Date(s.statementDate + 'T00:00:00');
+      d.setMonth(d.getMonth() + statementMonthOffset);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
+      const total = netByStatement.get(s.id)?.net ?? 0;
+      const refunds = netByStatement.get(s.id)?.refunds ?? 0;
+      const p = byKey.get(key);
+      if (p) {
+        p.statementIds.push(s.id);
+        p.start = r.periodStart < p.start ? r.periodStart : p.start;
+        p.end = r.periodEnd > p.end ? r.periodEnd : p.end;
+        p.total += total;
+        p.refunds += refunds;
+      } else {
+        byKey.set(key, {
+          key,
+          label: `${MONTHS[d.getMonth()]} '${String(d.getFullYear()).slice(-2)}`,
+          // With no month offset the statement date is the closing date, so name the statement instead of a month
+          longLabel: statementMonthOffset === 0
+            ? `${MONTHS[d.getMonth()]} ${parseInt(s.statementDate.slice(8), 10)} statement`
+            : `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`,
+          statementIds: [s.id],
+          start: r.periodStart,
+          end: r.periodEnd,
+          total,
+          refunds,
+        });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+  })();
+  const selectedPeriodIdx = selectedStatement ? periods.findIndex((p) => p.statementIds.includes(selectedStatement)) : -1;
+  const viewData: ViewData = {
+    txns: viewTxns,
+    periods,
+    selectedStatement,
+    focusIndex: selectedPeriodIdx >= 0 ? selectedPeriodIdx : periods.length - 1,
+    fixedExpenses,
+    incomeSources,
+    budgetGoals,
+    mode: theme,
+    fmt: fmtMoney,
+    onCategoryClick,
+    yearLabel: selectedYear || (periods.length ? `${periods[0].label} to ${periods[periods.length - 1].label}` : ''),
+    // Picking a month in a chart moves the statement filter too, so the two always agree
+    onPick: (i) => onStatementChange(i === null ? '' : periods[i]?.statementIds[0] ?? ''),
+  };
+  const themeView = themeId === 'classic' || periods.length === 0 ? null : themeId;
 
   useEffect(() => {
     if (!onStevieMood) return;
@@ -616,7 +670,22 @@ export function Dashboard({
 
   return (
     <div className="dashboard">
-      <div className="dashboard-top-bar">
+      <div className="dashboard-top-bar dashboard-top-bar--views">
+        <div className="theme-seg view-switch" role="radiogroup" aria-label="Dashboard view">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={themeId === t.id}
+              className={themeId === t.id ? 'is-on' : undefined}
+              title={t.question}
+              onClick={() => setThemeId(t.id)}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
         <div className="filters dashboard-filters">
           {showCardFilter && (
             <FilterSelect
@@ -638,7 +707,7 @@ export function Dashboard({
             value={selectedStatement}
             onChange={onStatementChange}
             options={[
-              { value: '', label: 'All Statements' },
+              { value: '', label: themeView === 'trends' ? (statementMonthOffset ? 'Latest month' : 'Latest statement') : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All Statements' },
               ...statements
                 .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
                 .map((s) => {
@@ -698,6 +767,12 @@ export function Dashboard({
       ) : byCategory.length === 0 ? (
         <div className="empty-state">
           <p>No data yet. Upload a statement to see your spending dashboard.</p>
+        </div>
+      ) : themeView ? (
+        <div key={`${themeView}-${selectedStatement}`}>
+          {themeView === 'trends' && <TrendsView data={viewData} />}
+          {themeView === 'cashflow' && <CashFlowView data={viewData} />}
+          {themeView === 'calendar' && <CalendarView data={viewData} />}
         </div>
       ) : (
         <>
@@ -823,7 +898,7 @@ export function Dashboard({
 
               if (cardSpending.length === 0) return (
                 <div className="chart-card">
-                  <h3>Spending by Card</h3>
+                  <h3>Spending by card</h3>
                   <div className="chart-placeholder">
                     <p>No spending data yet.</p>
                   </div>
@@ -832,7 +907,7 @@ export function Dashboard({
 
               return (
                 <div className="chart-card">
-                  <h3>Spending by Card</h3>
+                  <h3>Spending by card</h3>
                   <div style={{ height: 340 }}>
                     <ResponsiveBar
                       data={cardSpending}
@@ -840,7 +915,7 @@ export function Dashboard({
                       indexBy="card"
                       margin={{ top: 10, right: 10, bottom: 55, left: 65 }}
                       padding={0.4}
-                      colors={[isDark ? '#8b7fd4' : '#7b6fc4']}
+                      colors={[chartAccent]}
                       theme={nivoTheme}
                       axisLeft={{ format: (v) => `$${Number(v).toLocaleString()}`, tickSize: 0, tickPadding: 8, tickValues: 5 }}
                       axisBottom={{ tickSize: 0, tickPadding: 12 }}
@@ -861,7 +936,7 @@ export function Dashboard({
 
             {!selectedStatement && (!showCardFilter || selectedCard) && stmtTotals.length < 2 && (
               <div className="chart-card">
-                <h3>Spending Trend</h3>
+                <h3>Spending trend</h3>
                 <div className="chart-placeholder">
                   <p>Upload more statements to see your spending trend over time.</p>
                 </div>
@@ -870,7 +945,7 @@ export function Dashboard({
 
             {!selectedStatement && (!showCardFilter || selectedCard) && stmtTotals.length >= 2 && (
               <div className="chart-card chart-card--overflow-visible">
-                <h3>Spending Trend</h3>
+                <h3>Spending trend</h3>
                 <div
                   className="trend-chart-wrap"
                   style={{ height: 340 }}
@@ -889,7 +964,7 @@ export function Dashboard({
                     xScale={{ type: 'point' }}
                     yScale={{ type: 'linear', min: 0, max: 'auto' }}
                     curve="monotoneX"
-                    colors={[isDark ? '#8b7fd4' : '#7b6fc4']}
+                    colors={[chartAccent]}
                     lineWidth={2.5}
                     theme={nivoTheme}
                     axisLeft={{
@@ -917,8 +992,8 @@ export function Dashboard({
                       id: 'areaGradient',
                       type: 'linearGradient',
                       colors: [
-                        { offset: 0, color: isDark ? '#8b7fd4' : '#7b6fc4', opacity: 0.3 },
-                        { offset: 100, color: isDark ? '#8b7fd4' : '#7b6fc4', opacity: 0.02 },
+                        { offset: 0, color: chartAccent, opacity: 0.16 },
+                        { offset: 100, color: chartAccent, opacity: 0 },
                       ],
                     }]}
                     fill={[{ match: '*', id: 'areaGradient' }]}
@@ -942,7 +1017,7 @@ export function Dashboard({
 
             {selectedStatement && dailySpending.length > 0 && (
               <div className="chart-card">
-                <h3>Daily Spending</h3>
+                <h3>Daily spending</h3>
                 <div style={{ height: 340 }}>
                   <ResponsiveBar
                     data={dailySpending.map((d) => ({
@@ -953,7 +1028,7 @@ export function Dashboard({
                     indexBy="day"
                     margin={{ top: 10, right: 10, bottom: isMobile ? 48 : 40, left: isMobile ? 48 : 55 }}
                     padding={0.35}
-                    colors={[isDark ? '#8b7fd4' : '#7b6fc4']}
+                    colors={[chartAccent]}
                     theme={nivoTheme}
                     axisLeft={{ format: (v) => `$${Number(v).toLocaleString()}`, tickSize: 0, tickPadding: 6, tickValues: 5 }}
                     axisBottom={{
@@ -977,7 +1052,7 @@ export function Dashboard({
             )}
 
             <div className="chart-card">
-              <h3>{selectedStatement ? 'Category Split' : 'Spending by Category'}</h3>
+              <h3>{selectedStatement ? 'Category split' : 'Spending by category'}</h3>
               <div className="pie-chart-wrap">
                 <ResponsivePie
                   data={mainSlices}
@@ -1025,10 +1100,10 @@ export function Dashboard({
           </div>
 
           <div className="category-breakdown">
-            <h3>Category Breakdown</h3>
+            <h3>Category breakdown</h3>
             <div className="category-bars">
               {(() => {
-                const grouped = buildGroupedCategories(byCategory);
+                const grouped = buildGroupedCategories(byCategory, colorOf);
                 // Compute per-category reimbursed amounts (fully reimbursed + partial pay difference + credits)
                 const reimbursedByCategory = new Map<string, number>();
                 for (const t of filteredCardTxns) {
@@ -1151,7 +1226,7 @@ export function Dashboard({
                         <div className="category-children">
                           {group.children.map((child) => {
                             const childPct = (child.total / totalSpending) * 100;
-                            const childColor = getColor(child.category);
+                            const childColor = colorOf(child.category);
                             const childReimb = reimbursedByCategory.get(child.category) || 0;
                             const childReimbPct = child.total > 0 ? (childReimb / child.total) * 100 : 0;
                             const childBudget = selectedStatement ? budgetGoals.get(child.category) : undefined;

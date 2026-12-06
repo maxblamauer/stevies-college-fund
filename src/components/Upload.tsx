@@ -34,7 +34,14 @@ interface StatementInfo {
 function formatStmtDate(dateStr: string): string {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const [, m, d] = dateStr.split('-');
-  return `${months[parseInt(m, 10) - 1]} ${d}`;
+  return `${months[parseInt(m, 10) - 1]} ${parseInt(d, 10)}`;
+}
+
+/** "Nov 4 to Dec 3, 2026", or "Dec 4, 2025 to Jan 3, 2026" across a year */
+function formatPeriod(start: string, end: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(start) || !/^\d{4}-\d{2}-\d{2}/.test(end)) return `${start} to ${end}`;
+  const sy = start.slice(0, 4), ey = end.slice(0, 4);
+  return sy === ey ? `${formatStmtDate(start)} to ${formatStmtDate(end)}, ${ey}` : `${formatStmtDate(start)}, ${sy} to ${formatStmtDate(end)}, ${ey}`;
 }
 
 function fmtMoney(n: number): string {
@@ -212,7 +219,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
     const s = statements.find((x) => x.id === deleteTargetId);
     if (!s) return 'This statement and all of its transactions will be permanently removed.';
     const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
-    return `"${s.filename}" (${formatStmtDate(s.statementDate)} · ${r.periodStart} to ${r.periodEnd}) and all of its transactions will be permanently removed.`;
+    return `"${s.filename}" (${formatPeriod(r.periodStart, r.periodEnd)}) and all of its transactions will be permanently removed.`;
   }, [deleteTargetId, statements]);
 
   const confirmDeleteStatement = async () => {
@@ -259,6 +266,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
   return (
     <div className="upload-page">
       <h2>Statements</h2>
+      <p className="hint">Each card's statements by year. Upload a new one from its card.</p>
 
       {cardProfiles.length === 0 ? (
         <p className="empty-state">No cards set up yet. Add a card from the Settings tab to start uploading statements.</p>
@@ -303,7 +311,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
                     return (
                       <tr key={s.id}>
                         <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
-                        <td className="stmt-cell-period">{r.periodStart} to {r.periodEnd}</td>
+                        <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
                         <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
                         <td className="stmt-cell-file">{s.filename}</td>
                         <td className="mapping-cell-actions">
@@ -342,6 +350,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
                 const isExpanded = expandedUploadGroups.has(profile.id!);
                 return (
                   <div key={profile.id} className="mappings-card-group">
+                    <div className="mappings-card-group-head">
                     <button
                       type="button"
                       className="mappings-card-group-header"
@@ -356,6 +365,14 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
                       <span className="mappings-card-group-label">{profile.cardLabel} ({profile.bankName})</span>
                       <span className="mappings-card-group-count">{stmts.length} statement{stmts.length !== 1 ? 's' : ''}</span>
                     </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm mappings-card-group-action"
+                      onClick={() => openUploadModal(profile.id!)}
+                    >
+                      Upload
+                    </button>
+                    </div>
                     {isExpanded && (
                       <table className="statements-table">
                         <thead>
@@ -363,17 +380,6 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
                         </thead>
                         <tbody>
                           {renderYearGroups(stmts, profile.id!)}
-                          <tr>
-                            <td colSpan={5} className="table-action-row">
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-save"
-                                onClick={() => openUploadModal(profile.id!)}
-                              >
-                                + Upload
-                              </button>
-                            </td>
-                          </tr>
                         </tbody>
                       </table>
                     )}
@@ -416,7 +422,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
       <Modal
         open={uploadModalCardId !== null}
         onClose={closeUploadModal}
-        title={uploadModalCard ? `Upload to ${uploadModalCard.cardLabel}` : 'Upload Statement'}
+        title={uploadModalCard ? `Upload to ${uploadModalCard.cardLabel}` : 'Upload statement'}
         description="Drop or select a credit card statement PDF."
         closeOnBackdropClick={status !== 'uploading'}
         showCloseButton={status !== 'uploading'}
@@ -474,8 +480,8 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
       <Modal
         open={deleteTargetId !== null}
         onClose={() => !deleteBusy && setDeleteTargetId(null)}
-        title="Are you sure?"
-        description="This action cannot be undone."
+        title="Remove statement"
+        description="This can't be undone."
         closeOnBackdropClick={!deleteBusy}
         showCloseButton={!deleteBusy}
       >

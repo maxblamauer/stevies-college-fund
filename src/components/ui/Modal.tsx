@@ -44,10 +44,9 @@ export function Modal({
     previouslyFocused.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel) {
-      const focusable = panel.querySelector<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      (focusable ?? panel).focus();
+      // Start in the first field; a confirm with no fields starts on the panel, so Enter can't trigger an action by accident
+      const field = panel.querySelector<HTMLElement>('.modal-body input:not([disabled]):not([type=hidden]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])');
+      (field ?? panel).focus();
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current();
@@ -93,7 +92,9 @@ export function Modal({
             </div>
             {showCloseButton && (
               <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
-                ×
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
             )}
           </header>

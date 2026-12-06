@@ -556,7 +556,7 @@ export function TransactionList({
             {' '}
             {unconfirmedCount === 1 ? 'row is' : 'rows are'} still unconfirmed.
           </p>
-          <button type="button" className="btn btn-sm btn-confirm transactions-confirm-all-btn" onClick={confirmAll}>
+          <button type="button" className="btn btn-sm btn-save transactions-confirm-all-btn" onClick={confirmAll}>
             Confirm all
           </button>
         </div>
@@ -587,7 +587,7 @@ export function TransactionList({
               <th>Date</th>
               <th>Description</th>
               <th>Cardholder</th>
-              <th style={{ textAlign: 'center' }}>Amount</th>
+              <th className="amount-col">Amount</th>
               <th>Category</th>
               <th>Status</th>
               <th className="txn-delete-col"></th>

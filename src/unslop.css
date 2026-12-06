@@ -1,0 +1,764 @@
+/*
+ * Unslop polish layer — loaded after App.css, overrides only.
+ *
+ * Direction
+ *   Product    A household's shared card-spending tracker, named after the dog.
+ *   Character  calm, exact, a little warm.
+ *   World      Stevie's lake: forest green ring, graphite evenings.
+ *   Moments    The spending trend and the category split carry the color; chrome stays grey.
+ *   Signature  Stevie's mood note in the header (already in the app).
+ *
+ * Kept in its own file so it can be dropped (remove the import in App.tsx)
+ * and so it doesn't collide with in-flight edits to App.css.
+ */
+
+/* ---------- 1. Color: one graphite ramp, one accent from Stevie's ring ---------- */
+:root {
+  --bg: #1c1c1d;
+  --bg-card: #222223;
+  --bg-hover: #2a2a2b;
+  --text: #ededed;
+  --text-muted: #a3a3a3;
+  --border: #333334;
+  --accent: #8fbf7a;
+  --accent-hover: #a3cc90;
+  --on-accent: #1c1c1d;
+  --green: #8fbf7a;
+  --red: #d58a7c;
+  --yellow: #c9a75a;
+  --radius: 8px;
+  --radius-card: 12px;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+  --bar-track: #2a2a2b;
+  --grid-line: #2e2e2f;
+  --axis-text: #8a8a8a;
+  --tooltip-bg: #262627;
+  --tooltip-border: #333334;
+  /* Fallbacks only: ThemeContext writes the chosen palette and font over these (src/lib/appearance.ts) */
+  --chart-accent: #8fbf7a;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-features: 'cv01', 'cv02', 'ss01';
+  --font-figures: var(--font-ui);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-theme="light"] {
+  --bg: #f4f4f0;
+  --bg-card: #fbfbf8;
+  --bg-hover: #ecece7;
+  --text: #1f1f1d;
+  --text-muted: #5f625c;
+  --border: #dcdcd5;
+  --accent: #4f7a3a;
+  --accent-hover: #42682f;
+  --on-accent: #ffffff;
+  --green: #4f8a4a;
+  --red: #b5523f;
+  --yellow: #9a7a2e;
+  --shadow: 0 2px 8px rgba(30, 30, 25, 0.06);
+  --bar-track: #e7e7e1;
+  --grid-line: #e4e4de;
+  --axis-text: #6b6e67;
+  --tooltip-bg: #fbfbf8;
+  --tooltip-border: #dcdcd5;
+}
+
+/* No color washes behind the login card */
+[data-theme="light"] .login-container,
+[data-theme="dark"] .login-container {
+  background: var(--bg);
+}
+
+/* ---------- 5. Type: 400/500/600 only, sentence case, tabular figures ---------- */
+h1, h2, h3, h4,
+.app-header-brand h1,
+.danger-card-title,
+.household-title,
+.stmt-year-label,
+.transactions-pending-count {
+  font-weight: 600;
+}
+
+.edit-card-field-label,
+.manual-entry-field label,
+.screenshot-status-badge,
+.stmt-status-badge {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.monthly-summary-label,
+.spark-card-label,
+.stevie-mood-popover--thought .stevie-mood-quip {
+  letter-spacing: 0;
+}
+
+.monthly-summary-value,
+.spark-card-value,
+.category-bar-amount,
+.category-bar-pct,
+.pie-legend-pct {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+}
+
+.monthly-summary-value,
+.spark-card-value {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.monthly-summary-grid--4 .monthly-summary-value,
+.spark-card-value {
+  font-size: 24px;
+}
+
+.monthly-summary-label,
+.spark-card-label {
+  font-size: 13px;
+}
+
+.chart-card h3,
+.category-breakdown h3 {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* ---------- 6–7. Details: quiet tabs, cards without rainbow edges ---------- */
+.tab.active {
+  background: var(--bg-hover);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.chart-card,
+.category-breakdown,
+.spark-card,
+.monthly-summary-cell,
+.household-card,
+.login-card {
+  border-radius: var(--radius-card);
+}
+
+.chart-card,
+.category-breakdown {
+  padding: 24px;
+}
+
+/* Summary row: the four stats are numbers, not four colored tiles */
+.monthly-summary-cell {
+  --cell-accent: var(--border) !important;
+  border-left-width: 1px !important;
+  padding: 16px 20px;
+  gap: 4px;
+}
+
+.monthly-summary-cell:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--bg-card);
+}
+
+.spark-card {
+  padding: 16px 20px;
+}
+
+/* Category bars: thinner, so the numbers lead */
+.category-bar-track {
+  height: 12px;
+  border-radius: 4px;
+}
+
+.category-bar-fill {
+  border-radius: 4px;
+}
+
+.category-bar-row {
+  padding: 4px 0;
+}
+
+/* Controls: 8px radius, on the 4px grid */
+.filter-pill {
+  padding: 8px 32px 8px 12px;
+  border-radius: var(--radius);
+  background-position: right 12px center;
+}
+
+.theme-toggle {
+  padding: 8px 12px;
+}
+
+.view-toggle button {
+  padding: 8px 16px;
+}
+
+.has-tooltip .tooltip {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+}
+
+.chart-placeholder {
+  border-radius: var(--radius);
+}
+
+/* Visible focus for keyboard users */
+.tab:focus-visible,
+.btn:focus-visible,
+.filter-pill:focus-visible,
+.theme-toggle:focus-visible,
+.upload-section-tab:focus-visible,
+.household-option:focus-visible,
+.user-menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 9. Motion: named properties, one curve ---------- */
+.tab,
+.theme-toggle,
+.btn,
+.filter-pill,
+.dropzone,
+.user-menu-btn,
+.household-option,
+.upload-section-tab {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: 0.15s;
+  transition-timing-function: var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- Mobile: same quiet cells ---------- */
+@media (max-width: 640px) {
+  .monthly-summary-grid--4 .monthly-summary-cell {
+    padding: 12px;
+  }
+
+  .monthly-summary-grid--4 .monthly-summary-value {
+    font-size: 18px;
+    font-weight: 500;
+  }
+
+  .monthly-summary-grid:not(.monthly-summary-grid--4) .monthly-summary-cell {
+    padding: 12px 16px;
+  }
+
+  /* Restate App.css's phone values, which this later file would otherwise beat */
+  .spark-card {
+    padding: 12px;
+  }
+
+  .spark-card-value {
+    font-size: 18px;
+  }
+
+  .spark-card-label {
+    font-size: 12px;
+  }
+
+  .chart-card {
+    padding: 16px;
+  }
+
+  .category-breakdown {
+    padding: 16px;
+  }
+
+  .category-bar-row {
+    padding: 12px 4px;
+  }
+
+  .category-bar-track {
+    display: none;
+  }
+}
+
+/* ---------- Font choice (Settings › Theme) ---------- */
+body,
+button,
+input,
+select,
+textarea,
+.tab,
+.btn,
+.filter-pill,
+.google-signin-btn,
+.user-menu-btn,
+.user-menu-item,
+.upload-section-tab,
+.manual-entry-field select {
+  font-family: var(--font-ui);
+}
+
+body {
+  font-feature-settings: var(--font-features);
+}
+
+.amount-cell,
+.category-bar-amount {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Settings › Dashboard theme ---------- */
+
+.theme-settings {
+  margin-bottom: 32px;
+}
+
+.theme-settings h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.theme-settings-lead {
+  margin: 4px 0 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.theme-display {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 12px);
+  background: var(--bg-card);
+}
+
+.theme-display-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.theme-display-row + .theme-display-row {
+  border-top: 1px solid var(--border);
+}
+
+.theme-display-label {
+  font-weight: 500;
+}
+
+.theme-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bar-track);
+}
+
+.theme-seg button {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.theme-seg button.is-on {
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.theme-seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .theme-display-row {
+    padding: 14px 16px;
+  }
+
+  .theme-seg {
+    width: 100%;
+  }
+
+  .theme-seg button {
+    flex: 1 0 auto;
+    min-height: 40px;
+  }
+}
+
+/* Statements on phones: year headers and the upload row run edge to edge, not as cards inside the card */
+@media (max-width: 640px) {
+  .statements-table tbody tr.stmt-year-row {
+    display: block;
+    padding: 0;
+  }
+  .statements-table tr.stmt-year-row td {
+    display: block;
+  }
+  .statements-table .stmt-year-toggle {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+  .statements-table tbody tr:has(> td.table-action-row) {
+    display: block;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .statements-table td.table-action-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .statements-table td.stmt-cell-period {
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+  }
+}
+
+/* Action buttons follow the colour scheme (ThemeContext sets --primary) */
+[data-theme] .btn-save {
+  background: var(--primary, var(--text));
+  border-color: var(--primary, var(--text));
+  color: var(--on-primary, var(--bg));
+}
+[data-theme] .btn-save:hover:not(:disabled) {
+  background: var(--primary-hover, var(--text));
+  border-color: var(--primary-hover, var(--text));
+  color: var(--on-primary, var(--bg));
+}
+
+/* Colour scheme picker */
+.scheme-title { margin: 8px 0 4px; font-size: 16px; font-weight: 500; }
+.scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.scheme-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 12px);
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.scheme-option:hover { background: var(--bg-hover); }
+.scheme-option.is-on { box-shadow: 0 0 0 2px var(--text); border-color: transparent; }
+.scheme-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scheme-preview {
+  display: flex;
+  align-items: flex-end;
+  height: 64px;
+  margin-bottom: 6px;
+  padding: 10px 10px 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.scheme-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  border: 1px solid;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.scheme-preview-line { display: block; width: 60%; height: 5px; border-radius: 3px; }
+.scheme-preview-line--short { width: 38%; opacity: 0.8; }
+.scheme-preview-btn { display: block; width: 34px; height: 12px; margin-top: auto; margin-bottom: 8px; border-radius: 4px; }
+.scheme-name { padding: 0 4px; font-size: 14px; font-weight: 500; }
+.scheme-desc { padding: 0 4px; font-size: 12px; color: var(--text-muted); }
+@media (max-width: 760px) {
+  .scheme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .scheme-desc { display: none; }
+}
+
+.scheme-preview { height: 84px; }
+.scheme-preview-card { position: relative; }
+.scheme-preview-bars {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 36px;
+}
+.scheme-preview-bars span { display: block; width: 7px; border-radius: 2px 2px 0 0; }
+
+/* Income: earlier amounts, before a raise */
+.income-earlier { display: block; margin-top: 2px; color: var(--text-muted); font-size: 12px; }
+.income-earlier-list { display: flex; flex-direction: column; gap: 8px; }
+.income-earlier-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.income-earlier-row .edit-card-field { display: flex; align-items: center; gap: 8px; margin: 0; }
+.income-earlier-until { color: var(--text-muted); font-size: 13px; }
+.income-earlier-add { align-self: flex-start; }
+@media (max-width: 480px) {
+  .income-earlier-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .income-earlier-row .edit-card-field:first-child { grid-column: 1 / -1; }
+}
+
+/* Button shape (Settings › Appearance): every control shares one corner, groups one step rounder */
+.btn,
+.filter-pill,
+.theme-seg button,
+.view-toggle button,
+.theme-toggle { border-radius: var(--radius-ctl, var(--radius)); }
+.theme-seg,
+.view-toggle { border-radius: var(--radius-group, 10px); }
+[data-buttons='pill'] .theme-seg button.is-on { box-shadow: 0 0 0 1px var(--border); }
+[data-buttons='pill'] .filter-pill { padding-left: 16px; }
+
+/* Settings › Appearance: one panel, a row per choice, labels in one column and controls in the next */
+.theme-settings .mappings-page-section-title { margin-top: 0; }
+.ap-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 12px);
+  background: var(--bg-card);
+}
+.ap-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 16px 20px;
+}
+.ap-row + .ap-row { border-top: 1px solid var(--border); }
+.ap-row--wide { align-items: start; }
+.ap-row-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ap-row-label { font-size: 14px; font-weight: 500; }
+.ap-row-hint { color: var(--text-muted); font-size: 13px; }
+.ap-row .theme-seg { justify-self: start; }
+
+.theme-settings .scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.theme-settings .scheme-option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary, var(--text));
+  text-align: left;
+  cursor: pointer;
+}
+.theme-settings .scheme-option:hover { background: transparent; }
+.theme-settings .scheme-option:hover .scheme-preview { box-shadow: 0 0 0 1px var(--text-muted); }
+.theme-settings .scheme-option.is-on { box-shadow: none; color: var(--text); }
+.theme-settings .scheme-option.is-on .scheme-preview { box-shadow: 0 0 0 2px var(--text); }
+.theme-settings .scheme-option:focus-visible { outline: none; }
+.theme-settings .scheme-option:focus-visible .scheme-preview { outline: 2px solid var(--accent); outline-offset: 3px; }
+.theme-settings .scheme-preview {
+  position: relative;
+  display: block;
+  height: 64px;
+  padding: 8px 0 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: box-shadow 0.15s var(--ease, ease);
+}
+.theme-settings .scheme-preview-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+  border: 1px solid;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 6px 0 0 0;
+}
+.theme-settings .scheme-preview-line { display: block; width: 60%; height: 4px; border-radius: 2px; }
+.theme-settings .scheme-preview-btn { display: block; width: 24px; height: 8px; margin: 0; border-radius: 3px; }
+.theme-settings .scheme-preview-bars { right: 8px; bottom: 0; height: 28px; gap: 2px; }
+.theme-settings .scheme-preview-bars span { width: 5px; }
+.theme-settings .scheme-name { padding: 0 2px; font-size: 13px; font-weight: 500; }
+
+@media (max-width: 1100px) {
+  .theme-settings .scheme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .ap-row { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .ap-row .theme-seg { justify-self: stretch; }
+  .theme-settings .scheme-grid { gap: 12px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .theme-settings .scheme-preview { transition: none; } }
+.theme-settings .scheme-preview { margin: 0; }
+
+/* Settings sections: the add button sits beside the section title, not in a row under the table */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.section-head-text { min-width: 0; }
+.section-head .hint { margin-bottom: 20px; }
+.section-head-action { flex: none; margin-bottom: 20px; }
+@media (max-width: 480px) {
+  .section-head { flex-wrap: wrap; align-items: flex-start; gap: 0 16px; }
+  .section-head-action { margin: -8px 0 16px; }
+}
+
+/* ============ One set of rules across the app ============
+   Headers: title and a line of context on the left, the section's action on the right.
+   Buttons: one primary style (the scheme's), quiet row actions, solid red only on the final confirm.
+   Numbers right-aligned. Modals share one layout and become bottom sheets on phones. */
+
+/* Appearance uses the same section heading as the rest of Settings */
+.theme-settings h2.mappings-page-section-title { font-size: inherit; font-weight: inherit; }
+.theme-settings { margin-bottom: 0; }
+
+/* Row actions: Remove is quiet until you mean it; the confirm in the modal is the solid red one */
+td .btn-destructive,
+.mapping-cell-actions .btn-destructive {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--red);
+}
+td .btn-destructive:hover:not(:disabled),
+.mapping-cell-actions .btn-destructive:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border-color: color-mix(in srgb, var(--red) 40%, transparent);
+  color: var(--red);
+}
+
+/* Amounts line up on the right */
+.transactions-table th.amount-col,
+.transactions-table td.amount-cell { text-align: right; }
+
+/* Statements: each card's header carries its Upload button */
+.mappings-card-group-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.mappings-card-group-head .mappings-card-group-header { flex: 1 1 auto; min-width: 0; }
+.mappings-card-group-action { flex: none; }
+.upload-page > h2 { margin-bottom: 4px; }
+
+/* ---- Modals ---- */
+.modal-panel {
+  max-width: 480px;
+  border-radius: 16px;
+}
+.modal-header {
+  gap: 16px;
+  padding: 20px 24px 0;
+  border-bottom: 0;
+}
+.modal-title { font-size: 18px; font-weight: 500; letter-spacing: 0; }
+.modal-description { margin-top: 4px; font-size: 14px; line-height: 1.45; }
+.modal-close { width: 32px; height: 32px; margin: -4px -8px 0 0; border-radius: var(--radius-ctl, 8px); }
+.modal-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.modal-body { padding: 20px 24px 24px; }
+/* No box inside the box: fields sit straight on the modal */
+.modal-body-panel,
+[data-theme='dark'] .modal-body-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.edit-card-panel-fields { gap: 16px; }
+.edit-card-field { gap: 6px; }
+.edit-card-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-secondary, var(--text));
+}
+.edit-card-field .household-input,
+.modal-body .household-input,
+.modal-body select { min-height: 40px; padding: 8px 12px; font-size: 14px; border-radius: var(--radius-ctl, 8px); }
+.modal-confirm-detail { margin: 0; font-size: 14px; color: var(--text-secondary, var(--text)); }
+.edit-card-panel-actions,
+.modal-body > .modal-body-panel + .edit-card-panel-actions { gap: 8px; margin-top: 24px; }
+.edit-card-panel-actions > .btn { min-height: 36px; padding: 8px 16px; font-size: 14px; }
+.edit-card-panel-error { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  /* Phones: a sheet from the bottom, thumb-height buttons across the width */
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-panel {
+    max-width: none;
+    max-height: 92dvh;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .modal-header { padding: 20px 16px 0; }
+  .modal-body { padding: 16px 16px 20px; }
+  .edit-card-panel-actions { flex-direction: column-reverse; }
+  .edit-card-panel-actions > .btn { width: 100%; min-height: 44px; }
+  .modal-body .household-input,
+  .modal-body select { min-height: 44px; font-size: 16px; } /* 16px stops iOS zooming into the field */
+}
+
+/* ---- Settings tables on phones: one panel with dividers, controls on the right ---- */
+@media (max-width: 640px) {
+  .mappings-page .table-wrapper {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, 12px);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+  .mappings-page .transactions-table tbody { gap: 0; }
+  .mappings-page .transactions-table tbody tr,
+  .transactions-table.mappings-rules-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    margin: 0;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .mappings-page .transactions-table tbody tr + tr { border-top: 1px solid var(--border); }
+  .mappings-page .transactions-table tbody td { grid-column: 1; }
+  .mappings-page .transactions-table tbody td.mapping-cell-actions {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+    margin-top: 0;
+  }
+  .mappings-page .transactions-table tbody td.mapping-cell-actions .btn { min-height: 36px; padding: 6px 12px; }
+  .mappings-page .transactions-table tbody td.empty-state { grid-column: 1 / -1; }
+}
+.income-earlier-row .edit-card-field { flex-direction: row; }
+.income-earlier-row .btn { min-height: 40px; }
+
+/* Statement balances line up on the right, like every other money column */
+.statements-table td.stmt-cell-balance,
+.statements-table th:nth-child(3) { text-align: right; padding-right: 32px; }
+@media (max-width: 640px) { .statements-table td.stmt-cell-balance { text-align: left; padding-right: 0; } }
