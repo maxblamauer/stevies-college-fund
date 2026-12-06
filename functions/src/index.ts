@@ -1,10 +1,8 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
-import { initializeApp } from 'firebase-admin/app';
+import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-
-initializeApp();
 
 /**
  * Only people in a household may use these (they spend the household's Anthropic credits).
@@ -13,6 +11,8 @@ initializeApp();
  */
 async function requireMember(uid: string | undefined): Promise<string> {
   if (!uid) throw new HttpsError('unauthenticated', 'Must be signed in');
+  // Started on first call, not at load: the deploy tool loads this file to read the function list
+  if (getApps().length === 0) initializeApp();
   const db = getFirestore();
   const user = await db.doc(`users/${uid}`).get();
   const householdId = user.get('householdId');
