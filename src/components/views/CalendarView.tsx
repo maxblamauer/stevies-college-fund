@@ -213,7 +213,7 @@ export function CalendarView({ data }: { data: ViewData }) {
       <div className="vz-card-head">
         <div>
           <h3>{prevPeriod ? `${focus.label} against ${prevPeriod.label}` : `${focus.label} day by day`}</h3>
-          <p className="vz-sub">Running total through the statement. {runNote}</p>
+          <p className="vz-sub">Running total through the statement. <span className="vz-money">{runNote}</span></p>
         </div>
         {runLines.length > 1 && <Legend items={runLines} />}
       </div>
@@ -368,7 +368,7 @@ export function CalendarView({ data }: { data: ViewData }) {
               })}
             </div>
           </div>
-          <HeatLegend><span>Busiest day {biggest ? `${longDate(biggest.iso)}, ${fmt(biggest.total)}` : '–'}</span></HeatLegend>
+          <HeatLegend><span className="vz-money">Busiest day {biggest ? `${longDate(biggest.iso)}, ${fmt(biggest.total)}` : '–'}</span></HeatLegend>
         </section>
       )}
 

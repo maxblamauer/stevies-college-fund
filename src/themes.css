@@ -1207,3 +1207,43 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 /* More than usual reads as the scheme's red, less as its green; the percent stays quiet */
 .vz-diff-val.is-up { color: var(--red); }
 .vz-diff-val.is-down { color: var(--green); }
+
+/* Blur amounts (Settings › Display) covers every view, not just Classic: figures, notes with dollars, chart labels and tooltips */
+.blur-amounts .vz-view :is(
+  .vz-stat-value, .vz-stat-sub, .vz-num, .vz-value, .vz-tick--money, .vz-node-sub, .vz-node-tag-sub,
+  .vz-tip-row, .vz-tip-head, .vz-diff-amt, .vz-rank-note, .vz-foot, .vz-mirror-val, .vz-cat-grid-total,
+  .vz-ref-value, .vz-month-amt, .vz-budget-amt, .vz-budget-sub, .vz-money, .vz-figure-value, .vz-tag,
+  .vz-cat-grid td
+) {
+  filter: blur(6px);
+  user-select: none;
+}
+/* Classic blurs every chart label; in the views only the amounts are blurred, names and months stay readable */
+.blur-amounts .vz-view .chart-card svg text:not(.vz-tick--money):not(.vz-value):not(.vz-node-sub) { filter: none; }
+
+/* Phones: the four headline figures sit in one panel split by hairlines, not four separate boxes */
+@media (max-width: 640px) {
+  .vz-stats,
+  .monthly-summary-grid--4 {
+    gap: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, 12px);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+  .vz-stats > .vz-stat,
+  .monthly-summary-grid--4 > .monthly-summary-cell {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 12px 16px;
+  }
+  .vz-stats > .vz-stat:nth-child(even),
+  .monthly-summary-grid--4 > .monthly-summary-cell:nth-child(even) { border-left: 1px solid var(--border); }
+  .vz-stats > .vz-stat:nth-child(n + 3),
+  .monthly-summary-grid--4 > .monthly-summary-cell:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .vz-stat-label { font-size: 12px; }
+  .vz-stat-sub { font-size: 12px; }
+}

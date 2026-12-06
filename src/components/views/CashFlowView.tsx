@@ -155,7 +155,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
         <div className={income > 0 ? 'vz-only-narrow vz-stack' : 'vz-stack'}>
           {income > 0 && (
             <div>
-              <h4 className="vz-h4">Income of {money0(income)}</h4>
+              <h4 className="vz-h4">Income of <span className="vz-money">{money0(income)}</span></h4>
               <SegmentBar
                 total={Math.max(income, fixed + card)}
                 parts={[
@@ -168,7 +168,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
             </div>
           )}
           <div>
-            <h4 className="vz-h4">Card spending of {money0(card)}</h4>
+            <h4 className="vz-h4">Card spending of <span className="vz-money">{money0(card)}</span></h4>
             <SegmentBar total={card} parts={cardParts} fmt={fmt} />
           </div>
         </div>
@@ -179,7 +179,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
           <section key="recurring" className="chart-card vz-card">
             <h3>Recurring charges</h3>
             <p className="vz-sub">
-              {recurring.length} charges that come back every month, about {money0(recurringMonthly)} a month together
+              {recurring.length} charges that come back every month, about <span className="vz-money">{money0(recurringMonthly)}</span> a month together
             </p>
             <ul className="vz-rows vz-rows--lined vz-rows--wide">
               {recurring.slice(0, 8).map((r) => (

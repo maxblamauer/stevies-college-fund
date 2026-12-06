@@ -107,7 +107,7 @@ export function StackedColumns({
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
             <g key={f}>
               <line x1={L} x2={width - R} y1={y(max * f)} y2={y(max * f)} className="vz-grid" />
-              <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="vz-tick">{fmtTick(max * f)}</text>
+              <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="vz-tick vz-tick--money">{fmtTick(max * f)}</text>
             </g>
           ))}
           {labels.map((label, i) => {
@@ -134,7 +134,8 @@ export function StackedColumns({
                     <rect key={p.s.name} x={x} y={base - h} width={bw} height={Math.max(h - gap, 0)} fill={p.s.color} />
                   );
                 })}
-                {(!narrow || i % 2 === labels.length % 2 || i === labels.length - 1) && (
+                {/* Phones: every other month counting back from the latest, plus the selected one, never two side by side */}
+                {(!narrow || i === selected || (i % 2 === (labels.length - 1) % 2 && (selected < 0 || Math.abs(i - selected) > 1))) && (
                   <text x={x + bw / 2} y={height - 8} textAnchor="middle" className={i === selected ? 'vz-tick vz-tick--on' : 'vz-tick'}>{narrow ? label.split(' ')[0] : label}</text>
                 )}
               </g>
@@ -208,7 +209,7 @@ export function SignedColumns({
           {ticks.map((t) => (
             <g key={t}>
               <line x1={L} x2={width - R} y1={y(t)} y2={y(t)} className={t === 0 ? 'vz-axis' : 'vz-grid'} />
-              <text x={L - 8} y={y(t) + 4} textAnchor="end" className="vz-tick">{(t < 0 ? '−' : '') + fmtTick(Math.abs(t))}</text>
+              <text x={L - 8} y={y(t) + 4} textAnchor="end" className="vz-tick vz-tick--money">{(t < 0 ? '−' : '') + fmtTick(Math.abs(t))}</text>
             </g>
           ))}
           {values.map((v, i) => {
@@ -627,7 +628,7 @@ export function RunningLines({ lines, height = 240, fmt }: { lines: RunLine[]; h
           {Array.from({ length: steps + 1 }, (_, k) => k / steps).map((f) => (
             <g key={f}>
               <line x1={L} x2={width - R} y1={y(max * f)} y2={y(max * f)} className={f === 0 ? 'vz-axis' : 'vz-grid'} />
-              <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="vz-tick">{fmtTick(max * f)}</text>
+              <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="vz-tick vz-tick--money">{fmtTick(max * f)}</text>
             </g>
           ))}
           {tickDays.map((d) => (

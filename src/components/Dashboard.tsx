@@ -7,7 +7,6 @@ import { db } from '../firebase';
 import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
-import { monthlyFixedTotal } from '../lib/fixedExpenses';
 import { offsetStatementLabel, offsetStatementAxisLabel, offsetStatementFullLabel, offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { BudgetGoal, FixedExpense, IncomeSource } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
@@ -15,7 +14,7 @@ import { buildStatementYearMap, statementYear, transactionYear } from '../lib/st
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
-import { MONTHS, MONTHS_LONG } from './views/data';
+import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
 import { TrendsView } from './views/TrendsView';
 import { CashFlowView } from './views/CashFlowView';
 import { CalendarView } from './views/CalendarView';
@@ -822,7 +821,9 @@ export function Dashboard({
             // Build monthly rows if applicable
             let monthlyRows: { label: string; value: string; valueColor?: string; detail?: string; detailHighlight?: string; detailHighlightColor?: string }[] | null = null;
             if (selectedStatement && fixedExpenses.length > 0) {
-              const fixedMonthly = monthlyFixedTotal(fixedExpenses);
+              // The month this statement counts as, so income and fixed bills are the ones that applied then
+              const monthKey = periods.find((p) => p.statementIds.includes(selectedStatement))?.key ?? new Date().toISOString().slice(0, 7);
+              const fixedMonthly = fixedForMonth(fixedExpenses, monthKey).reduce((sum, e) => sum + e.amount, 0);
               const selectedStmtInfo = focusStmt;
               const selectedMonthLabel = selectedStmtInfo
                 ? offsetStatementLabel(selectedStmtInfo.statementDate, statementMonthOffset)
@@ -837,7 +838,8 @@ export function Dashboard({
                 .reduce((sum, t) => sum + t.amount, 0);
               const cardPortion = selectedMonthLabel ? allCardsMonthlySpending : (focusIdx >= 0 ? focusTotal : 0);
               const totalMonthly = cardPortion + fixedMonthly;
-              const totalIncome = incomeSources.reduce((sum, s) => sum + s.amount, 0);
+              // Everyone's pay in that month, including earlier amounts from before a raise
+              const totalIncome = incomeSources.reduce((sum, s) => sum + incomeInMonth(s, monthKey), 0);
               const reimbursedAmount = effectiveTransactions
                 .filter((t) => !t.isCredit && sameMonthStmtIds.has(t.statementId) && (t.reimbursed || (t.partialPayAmount != null && t.partialPayAmount > 0)))
                 .reduce((sum, t) => {

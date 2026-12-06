@@ -634,8 +634,6 @@ body {
    Buttons: one primary style (the scheme's), quiet row actions, solid red only on the final confirm.
    Numbers right-aligned. Modals share one layout and become bottom sheets on phones. */
 
-/* Appearance uses the same section heading as the rest of Settings */
-.theme-settings h2.mappings-page-section-title { font-size: inherit; font-weight: inherit; }
 .theme-settings { margin-bottom: 0; }
 
 /* Row actions: Remove is quiet until you mean it; the confirm in the modal is the solid red one */
@@ -756,9 +754,36 @@ td .btn-destructive:hover:not(:disabled),
   .mappings-page .transactions-table tbody td.empty-state { grid-column: 1 / -1; }
 }
 .income-earlier-row .edit-card-field { flex-direction: row; }
-.income-earlier-row .btn { min-height: 40px; }
+/* Earlier amounts: both fields shrink to fit, and remove is a small quiet x at the end of the row */
+.income-earlier-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 40px; }
+.income-earlier-row .edit-card-field { min-width: 0; }
+.income-earlier-row input { width: 100%; min-width: 0; }
+.income-earlier-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--radius-ctl, 8px);
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.income-earlier-remove:hover { background: var(--bar-track); color: var(--red); }
+.income-earlier-remove:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .income-earlier-row { grid-template-columns: minmax(0, 1fr) 40px; }
+  .income-earlier-row .edit-card-field:first-child { grid-column: 1 / -1; }
+}
 
 /* Statement balances line up on the right, like every other money column */
 .statements-table td.stmt-cell-balance,
 .statements-table th:nth-child(3) { text-align: right; padding-right: 32px; }
 @media (max-width: 640px) { .statements-table td.stmt-cell-balance { text-align: left; padding-right: 0; } }
+
+/* Income: today's amount with a Current badge, earlier amounts as quieter lines below */
+.income-now { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
+.income-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bar-track);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}

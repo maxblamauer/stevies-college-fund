@@ -62,6 +62,19 @@ function monthName(key: string): string {
   return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'short', year: 'numeric' });
 }
 
+/** The month after 'YYYY-MM' */
+function nextMonth(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/** 'Aug to Oct 2026', 'Dec 2025 to Mar 2026', or 'Aug 2026' for one month */
+function monthRange(from: string, to: string): string {
+  if (from === to) return monthName(to);
+  const short = (k: string) => new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, 1).toLocaleDateString('en-CA', { month: 'short' });
+  return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
+}
+
 export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
@@ -1247,10 +1260,16 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                   <strong>{inc.person}</strong>
                 </td>
                 <td className="mapping-cell-meta income-amount">
-                  ${inc.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
-                  {(inc.earlier ?? []).map((e) => (
+                  <span className="income-now">
+                    ${inc.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
+                    {(inc.earlier ?? []).length > 0 && (
+                      <span className="income-badge">Current, since {monthName(nextMonth(inc.earlier![inc.earlier!.length - 1].until))}</span>
+                    )}
+                  </span>
+                  {/* Earlier amounts, newest first, each with the months it covered */}
+                  {[...(inc.earlier ?? [])].map((e, i, all) => ({ e, from: i > 0 ? nextMonth(all[i - 1].until) : null })).reverse().map(({ e, from }) => (
                     <span key={e.until} className="income-earlier">
-                      ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo until {monthName(e.until)}
+                      ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo, {from ? monthRange(from, e.until) : `until ${monthName(e.until)}`}
                     </span>
                   ))}
                 </td>
@@ -1338,11 +1357,12 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                     </label>
                     <button
                       type="button"
-                      className="btn btn-xs"
+                      className="income-earlier-remove"
                       aria-label="Remove this earlier amount"
+                      title="Remove"
                       onClick={() => setIncomeEarlier((xs) => xs.filter((_, j) => j !== i))}
                     >
-                      Remove
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                     </button>
                   </div>
                 ))}
