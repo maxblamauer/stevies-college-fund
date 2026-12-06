@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
-import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { withTimeout } from './lib/withTimeout';
 import type { CustomCategory, TxnFocus } from './types';
@@ -157,6 +157,13 @@ function App() {
             typeof hData.name === 'string' && hData.name.trim() ? hData.name.trim() : 'Household',
           );
           setInviteCode(hData.inviteCode || '');
+          // Households made before invites/ existed: register the code so others can still join with it
+          if (typeof hData.inviteCode === 'string' && hData.inviteCode) {
+            const code = hData.inviteCode;
+            getDoc(doc(db, 'invites', code))
+              .then((inv) => (inv.exists() ? undefined : setDoc(doc(db, 'invites', code), { householdId: data.householdId })))
+              .catch((err) => console.warn('Could not register invite code:', err));
+          }
           setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
           setCustomCats(Array.isArray(hData.customCategories)
             ? hData.customCategories.filter((c: unknown): c is CustomCategory => !!c && typeof (c as CustomCategory).name === 'string')
@@ -253,13 +260,22 @@ function App() {
 
       // Delete all Firestore data
       if (householdId) {
+        // members last, and your own membership very last: the security rules check it for every delete before it
         const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals', 'members'];
         for (const sub of subcollections) {
+          if (sub === 'members') {
+            // Delete the invite code and the household document while still a member
+            if (inviteCode) await deleteDoc(doc(db, 'invites', inviteCode)).catch(() => undefined);
+            await deleteDoc(doc(db, 'households', householdId));
+          }
           const snap = await getDocs(collection(db, 'households', householdId, sub));
+          const docs = sub === 'members'
+            ? [...snap.docs.filter((d) => d.id !== currentUser.uid), ...snap.docs.filter((d) => d.id === currentUser.uid)]
+            : snap.docs;
           // Batch delete in groups of 500 (Firestore limit)
           let batch = writeBatch(db);
           let count = 0;
-          for (const d of snap.docs) {
+          for (const d of docs) {
             batch.delete(d.ref);
             count++;
             if (count >= 500) {
@@ -270,8 +286,7 @@ function App() {
           }
           if (count > 0) await batch.commit();
         }
-        // Delete the household document
-        await deleteDoc(doc(db, 'households', householdId));
+
       }
 
       // Delete the user document

@@ -1325,7 +1325,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
               <input
                 type="text"
                 className="household-input"
-                placeholder="e.g. Max, Sam"
+                placeholder="e.g. Alex, Sam"
                 value={incomePerson}
                 onChange={(e) => setIncomePerson(e.target.value)}
               />

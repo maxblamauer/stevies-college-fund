@@ -1,0 +1,50 @@
+rules_version = '2';
+// Only people in a household can see or change anything in it.
+// Joining needs the household's actual invite code; nobody can list households or invite codes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function householdDoc(hid) { return get(/databases/$(database)/documents/households/$(hid)); }
+    function isMember(hid) {
+      return signedIn() && exists(/databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid));
+    }
+
+    // Each person's own pointer to their household
+    match /users/{userId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Invite code -> household. Can be looked up by exact code only, never listed.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if isMember(request.resource.data.householdId)
+                            && householdDoc(request.resource.data.householdId).data.inviteCode == code;
+      allow delete: if isMember(resource.data.householdId);
+    }
+
+    match /households/{hid} {
+      allow read: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if signedIn()
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.inviteCode is string
+                    && request.resource.data.inviteCode.size() >= 6;
+      allow update: if isMember(hid) && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
+
+      // Members: you can add yourself only as the creator, or with the household's invite code
+      match /members/{memberId} {
+        allow read: if isMember(hid);
+        allow create: if signedIn() && request.auth.uid == memberId
+                      && (householdDoc(hid).data.createdBy == request.auth.uid
+                          || request.resource.data.joinCode == householdDoc(hid).data.inviteCode);
+        allow update, delete: if isMember(hid);
+      }
+
+      // Everything else (transactions, statements, budgets, income...): members only
+      match /{sub}/{docId} {
+        allow read, write: if sub != 'members' && isMember(hid);
+      }
+    }
+  }
+}

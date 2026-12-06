@@ -1,6 +1,27 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+
+initializeApp();
+
+/**
+ * Only people in a household may use these (they spend the household's Anthropic credits).
+ * Signing in with Google is not enough: the caller needs a users/{uid} doc pointing at a household
+ * that lists them as a member.
+ */
+async function requireMember(uid: string | undefined): Promise<string> {
+  if (!uid) throw new HttpsError('unauthenticated', 'Must be signed in');
+  const db = getFirestore();
+  const user = await db.doc(`users/${uid}`).get();
+  const householdId = user.get('householdId');
+  if (typeof householdId !== 'string' || !householdId) throw new HttpsError('permission-denied', 'Join a household first');
+  const member = await db.doc(`households/${householdId}/members/${uid}`).get();
+  const household = await db.doc(`households/${householdId}`).get();
+  if (!member.exists && household.get('createdBy') !== uid) throw new HttpsError('permission-denied', 'Not a member of this household');
+  return householdId;
+}
 
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
@@ -15,9 +36,7 @@ const CATEGORIES = [
 export const generateMappings = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'Must be signed in');
-    }
+    await requireMember(request.auth?.uid);
 
     const { descriptions, pdfText, jointCardholders, customCategories } = request.data as {
       descriptions: string[];
@@ -135,9 +154,7 @@ Return ONLY this JSON structure. No markdown fences, no explanation:
 export const extractScreenshot = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'Must be signed in');
-    }
+    await requireMember(request.auth?.uid);
 
     const { imageBase64, mediaType, existingTransactions } = request.data as {
       imageBase64: string;
@@ -148,12 +165,19 @@ export const extractScreenshot = onCall(
     if (!imageBase64 || !mediaType) {
       throw new HttpsError('invalid-argument', 'imageBase64 and mediaType are required');
     }
+    // Screenshots only, and not huge ones: about 7 MB of image at most
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(mediaType)) {
+      throw new HttpsError('invalid-argument', 'Unsupported image type');
+    }
+    if (typeof imageBase64 !== 'string' || imageBase64.length > 10_000_000) {
+      throw new HttpsError('invalid-argument', 'Image is too large');
+    }
 
     let dedupeInstructions = '';
     if (existingTransactions && existingTransactions.length > 0) {
       dedupeInstructions = `\n\nIMPORTANT: The user already has these transactions recorded. Do NOT include any transaction that matches one below (same date, similar description, same amount). Mark any you skip in a "skipped" array with the reason.
 Existing transactions:
-${existingTransactions.map((t) => `- ${t.date} | ${t.description} | $${t.amount}`).join('\n')}`;
+${existingTransactions.slice(0, 500).map((t) => `- ${t.date} | ${t.description} | $${t.amount}`).join('\n')}`;
     }
 
     const client = new Anthropic({ apiKey: anthropicKey.value() });

@@ -27,3 +27,15 @@ dist-ssr
 # Local tooling and ops files
 .claude/
 cors.json
+
+# Never commit: secrets, statements, browser snapshots
+.env
+.env.*
+*.pem
+*-service-account*.json
+serviceAccount*.json
+*.pdf
+.playwright-mcp/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*

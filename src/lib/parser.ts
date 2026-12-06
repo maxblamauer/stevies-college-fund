@@ -168,8 +168,24 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
   const dateP = '([A-Z][a-z]+\\.?\\s+\\d{1,2})';
   const amtP = '([\\d,]+\\.\\d{2})\\s*(CR)?';
 
-  const maxSection = fullText.match(/MR ALEX MORGAN([\s\S]*?)(?:Subtotal for MR ALEX MORGAN|Card number:\s*XXXX XXXX XXXX 0000)/);
-  const kathSection = fullText.match(/MS SAM LEE([\s\S]*?)Subtotal for MS SAM LEE/);
+  // Each cardholder's charges sit under a heading like "MR FIRST LAST" and end at "Subtotal for MR FIRST LAST"
+  // (or where the next card starts). Found from the statement itself, so no names live in the code.
+  const heads: { title: string; name: string; at: number; from: number }[] = [];
+  const headingRe = /\b(MR|MRS|MS|MISS|MX|DR)\.?\s+([A-Z][A-Z'-]+(?:\s+[A-Z][A-Z'-]+){1,3})\b(?=[\s\S]*?Subtotal for \1\.?\s+\2)/g;
+  let h: RegExpExecArray | null;
+  while ((h = headingRe.exec(fullText)) !== null) {
+    const name = h[2].replace(/\s+/g, ' ');
+    if (heads.some((x) => x.name === name)) continue;
+    heads.push({ title: h[1], name, at: h.index, from: h.index + h[0].length });
+  }
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sections = heads.map((x, i) => {
+    const sub = new RegExp(`Subtotal for ${x.title}\\.?\\s+${esc(x.name).replace(/ /g, '\\s+')}`).exec(fullText.slice(x.from));
+    const next = heads[i + 1]?.at ?? fullText.length;
+    const stop = sub ? Math.min(x.from + sub.index, next > x.from ? next : Infinity) : next;
+    return { name: x.name, text: fullText.slice(x.from, stop) };
+  });
+  const titleCase = (n: string) => n.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase());
 
   function parseSection(sectionText: string, cardholder: string) {
     const regex = new RegExp(
@@ -195,8 +211,7 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
     }
   }
 
-  if (maxSection) parseSection(maxSection[1], 'Alex Morgan');
-  if (kathSection) parseSection(kathSection[1], 'Sam Lee');
+  for (const s of sections) parseSection(s.text, titleCase(s.name));
 
   if (transactions.length === 0) {
     const txnArea = fullText.match(/Transactions since your last statement([\s\S]*?)(?:Trade-marks|Page\s+\d+\s+of)/);

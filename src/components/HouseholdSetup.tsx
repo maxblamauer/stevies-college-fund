@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { signOut } from 'firebase/auth';
-import { doc, setDoc, addDoc, collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import stevieLogoWithText from '../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../assets/stevie-logo-login-note-open.png';
@@ -13,13 +13,11 @@ interface Props {
   onComplete: (justCreated?: boolean) => void;
 }
 
+/** 10 characters from a cryptographic source: about 10^15 possibilities, so codes can't be guessed. */
 function generateInviteCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
 }
 
 export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) {
@@ -51,6 +49,9 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
         name: userName,
         joinedAt: Timestamp.now(),
       });
+
+      // The code can only be looked up exactly, never listed (see firestore.rules)
+      await setDoc(doc(db, 'invites', code), { householdId: householdRef.id });
 
       await setDoc(doc(db, 'users', uid), {
         householdId: householdRef.id,
@@ -84,25 +85,25 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
     setLoading(true);
     setError('');
     try {
-      const q = query(collection(db, 'households'), where('inviteCode', '==', code));
-      const snap = await getDocs(q);
+      const invite = await getDoc(doc(db, 'invites', code));
+      const householdId = invite.exists() ? invite.get('householdId') : null;
 
-      if (snap.empty) {
-        setError('Invalid invite code');
+      if (typeof householdId !== 'string' || !householdId) {
+        setError("That code doesn't match a household. Check it with whoever invited you.");
         setLoading(false);
         return;
       }
 
-      const householdDoc = snap.docs[0];
-
-      await setDoc(doc(db, 'households', householdDoc.id, 'members', uid), {
+      // joinCode is what the security rules check against the household's code
+      await setDoc(doc(db, 'households', householdId, 'members', uid), {
         email: userEmail,
         name: userName,
         joinedAt: Timestamp.now(),
+        joinCode: code,
       });
 
       await setDoc(doc(db, 'users', uid), {
-        householdId: householdDoc.id,
+        householdId,
         email: userEmail,
         name: userName,
       });
