@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -16,5 +16,16 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-export const db = getFirestore(app);
+// Keep a copy of the household's data on this device, so the app opens with the last data straight
+// away and still has it when Safari drops the connection after sleep. Falls back to memory if the
+// browser can't store it (private browsing).
+// Safari (including every browser on iPhone) often stalls Firestore's streaming connection, which Chrome
+// handles fine. Plain long polling is slower to set up but reliable there.
+const isSafari = typeof navigator !== 'undefined'
+  && /^((?!chrome|chromium|crios|android|edg|fxios|firefox).)*safari/i.test(navigator.userAgent);
+
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  ...(isSafari ? { experimentalForceLongPolling: true } : {}),
+});
 export const functions = getFunctions(app);

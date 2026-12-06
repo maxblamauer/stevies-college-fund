@@ -787,3 +787,8 @@ td .btn-destructive:hover:not(:disabled),
   font-weight: 500;
   line-height: 1.5;
 }
+
+/* Loading failed: a plain message and one way forward */
+.load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 64px 24px; text-align: center; color: var(--text-muted); }
+.load-error p { margin: 0; max-width: 40ch; }
+

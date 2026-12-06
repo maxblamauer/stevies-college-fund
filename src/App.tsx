@@ -3,6 +3,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { withTimeout } from './lib/withTimeout';
 import { useTheme } from './ThemeContext';
 import { Upload } from './components/Upload';
 import { TransactionList } from './components/TransactionList';
@@ -25,6 +26,8 @@ type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [householdError, setHouseholdError] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [householdName, setHouseholdName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -108,6 +111,13 @@ function App() {
     document.title = APP_BRAND_NAME;
   }, []);
 
+  // Safari sometimes never finishes restoring the sign-in; after 10s offer a reload instead of a blank wait
+  useEffect(() => {
+    if (!authLoading) return;
+    const t = setTimeout(() => setSlowStart(true), 10000);
+    return () => clearTimeout(t);
+  }, [authLoading]);
+
   useEffect(() => {
     if (activeTab !== 'dashboard' && activeTab !== 'transactions' && activeTab !== 'settings') {
       setStevieMood(null);
@@ -117,13 +127,14 @@ function App() {
   const loadHousehold = async () => {
     if (!user) return;
     setHouseholdLoading(true);
+    setHouseholdError(false);
     try {
-      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      const userDoc = await withTimeout(getDoc(doc(db, 'users', user.uid)));
       if (userDoc.exists()) {
         const data = userDoc.data();
         setHouseholdId(data.householdId);
         // Load household info
-        const householdDoc = await getDoc(doc(db, 'households', data.householdId));
+        const householdDoc = await withTimeout(getDoc(doc(db, 'households', data.householdId)));
         if (householdDoc.exists()) {
           const hData = householdDoc.data();
           setHouseholdName(
@@ -147,9 +158,9 @@ function App() {
         setHouseholdName('');
       }
     } catch (err) {
+      // A dropped connection is not "no household": show a retry instead of the setup screen
       console.error('Failed to load household:', err);
-      setHouseholdId(null);
-      setHouseholdName('');
+      setHouseholdError(true);
     } finally {
       setHouseholdLoading(false);
     }
@@ -178,6 +189,12 @@ function App() {
       closedYears: closed ? arrayUnion(year) : arrayRemove(year),
     });
     setClosedYears((prev) => (closed ? Array.from(new Set([...prev, year])) : prev.filter((y) => y !== year)));
+  };
+
+  const goToTab = (tab: Tab) => {
+    setActiveTab(tab);
+    if (tab !== 'transactions') setCategoryFilter('');
+    window.scrollTo({ top: 0 });
   };
 
   const navigateToCategory = (category: string) => {
@@ -235,7 +252,19 @@ function App() {
   const stevieStatHighlight: 'good' | 'bad' | null = null;
 
   if (authLoading) {
-    return <div className="app"><div className="auth-loading">Loading...</div></div>;
+    return (
+      <div className="app">
+        <div className="auth-loading load-error">
+          <p>Loading...</p>
+          {slowStart && (
+            <>
+              <p>This is taking longer than usual.</p>
+              <button type="button" className="btn btn-save" onClick={() => window.location.reload()}>Reload</button>
+            </>
+          )}
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
@@ -244,6 +273,17 @@ function App() {
 
   if (householdLoading) {
     return <div className="app"><div className="auth-loading">Loading...</div></div>;
+  }
+
+  if (householdError) {
+    return (
+      <div className="app">
+        <div className="auth-loading load-error" role="alert">
+          <p>Couldn't load your household. Check your connection and try again.</p>
+          <button type="button" className="btn btn-save" onClick={loadHousehold}>Try again</button>
+        </div>
+      </div>
+    );
   }
 
   if (!householdId) {
@@ -282,17 +322,15 @@ function App() {
           </div>
           <h1>{householdName}</h1>
         </div>
-        <nav className="tabs">
-          {(['dashboard', 'transactions', 'upload', 'settings'] as Tab[]).map((tab) => (
+        <nav className="tabs" aria-label="Sections">
+          {(['dashboard', 'transactions', 'upload', 'settings'] as Tab[]).map((id) => (
             <button
-              key={tab}
-              className={`tab ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab(tab);
-                if (tab !== 'transactions') setCategoryFilter('');
-              }}
+              key={id}
+              className={`tab ${activeTab === id ? 'active' : ''}`}
+              aria-current={activeTab === id ? 'page' : undefined}
+              onClick={() => goToTab(id)}
             >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {id.charAt(0).toUpperCase() + id.slice(1)}
             </button>
           ))}
         </nav>

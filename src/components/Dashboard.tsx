@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ResponsivePie } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
+import { withTimeout } from '../lib/withTimeout';
 import { db } from '../firebase';
 import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
@@ -140,60 +141,63 @@ export function Dashboard({
   const [loading, setLoading] = useState(true);
   const [trendHoverX, setTrendHoverX] = useState<number | null>(null);
 
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      // Load statements
-      const stmtSnap = await getDocs(
-        query(collection(db, 'households', householdId, 'statements'), orderBy('statementDate', 'desc'))
+    let alive = true;
+    const col = (name: string) => collection(db, 'households', householdId, name);
+    const stmtQuery = query(col('statements'), orderBy('statementDate', 'desc'));
+
+    // Everything the dashboard needs, fetched together. From the device's copy first (instant), then the server.
+    const fetchAll = (fromCache: boolean) => {
+      const get = fromCache ? getDocsFromCache : getDocs;
+      const optional = (name: string) => get(col(name)).catch(() => null);
+      return Promise.all([
+        get(stmtQuery), get(col('transactions')), get(col('cardProfiles')),
+        optional('fixedExpenses'), optional('incomeSources'), optional('budgetGoals'),
+      ]);
+    };
+
+    const apply = ([stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap]: Awaited<ReturnType<typeof fetchAll>>) => {
+      if (!alive) return;
+      setStatements(
+        stmtSnap.docs
+          .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
+          .filter((s) => s.periodStart && s.periodEnd && s.status !== 'in-progress'),
       );
-      const stmts = stmtSnap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
-        .filter((s) => s.periodStart && s.periodEnd && s.status !== 'in-progress');
-      setStatements(stmts);
-
-      // Load all transactions
-      const txnSnap = await getDocs(collection(db, 'households', householdId, 'transactions'));
-      const txns = txnSnap.docs.map((d) => d.data() as TransactionDoc);
-      setAllTransactions(txns);
-
-      // Load card profiles
-      const cpSnap = await getDocs(collection(db, 'households', householdId, 'cardProfiles'));
+      setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc));
       setCardProfiles(cpSnap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
-
-      // Load fixed expenses
-      try {
-        const feSnap = await getDocs(collection(db, 'households', householdId, 'fixedExpenses'));
-        setFixedExpenses(feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)));
-      } catch {
-        setFixedExpenses([]);
+      setFixedExpenses(feSnap ? feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)) : []);
+      setIncomeSources(incSnap ? incSnap.docs.map((d) => ({ id: d.id, ...d.data() } as IncomeSource)) : []);
+      const goals = new Map<string, number>();
+      for (const d of bgSnap?.docs ?? []) {
+        const data = d.data() as BudgetGoal;
+        goals.set(data.category, data.monthlyAmount);
       }
-
-      // Load income sources
-      try {
-        const incSnap = await getDocs(collection(db, 'households', householdId, 'incomeSources'));
-        setIncomeSources(incSnap.docs.map((d) => ({ id: d.id, ...d.data() } as IncomeSource)));
-      } catch {
-        setIncomeSources([]);
-      }
-
-      // Load budget goals
-      try {
-        const bgSnap = await getDocs(collection(db, 'households', householdId, 'budgetGoals'));
-        const map = new Map<string, number>();
-        for (const d of bgSnap.docs) {
-          const data = d.data() as BudgetGoal;
-          map.set(data.category, data.monthlyAmount);
-        }
-        setBudgetGoals(map);
-      } catch {
-        setBudgetGoals(new Map());
-      }
-
+      setBudgetGoals(goals);
       setLoading(false);
     };
+
+    const load = async () => {
+      setLoading(true);
+      setLoadError(false);
+      let shown = false;
+      try {
+        const cached = await fetchAll(true);
+        if (cached[0].size > 0) { apply(cached); shown = true; }
+      } catch { /* nothing on this device yet */ }
+      try {
+        apply(await withTimeout(fetchAll(false)));
+      } catch (err) {
+        console.error('Failed to load dashboard:', err);
+        // Keep showing the device's copy if there is one; otherwise say so and offer a retry
+        if (alive && !shown) { setLoading(false); setLoadError(true); }
+      }
+    };
     load();
-  }, [householdId]);
+    return () => { alive = false; };
+  }, [householdId, loadAttempt]);
 
   // Scope everything to the globally selected year (statement year, honouring the month offset)
   const yearByStatement = useMemo(
@@ -735,7 +739,12 @@ export function Dashboard({
         </div>
       </div>
 
-      {loading ? (
+      {loadError ? (
+        <div className="load-error" role="alert">
+          <p>Couldn't load your data. Check your connection and try again.</p>
+          <button type="button" className="btn btn-save" onClick={() => setLoadAttempt((n) => n + 1)}>Try again</button>
+        </div>
+      ) : loading ? (
         <div className="dashboard-skeleton">
           <div className="stats-summary">
             {[1, 2, 3, 4].map((i) => (
