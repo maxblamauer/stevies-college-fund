@@ -3,6 +3,7 @@
  * Income − fixed bills − card spending = left over, drawn as one flow, then month by month.
  */
 import { categoryColor } from '../../lib/appearance';
+import stevieMark from '../../assets/stevie-logo-mark-sm.png';
 import { CardRows, FlowList, Sankey, SignedColumns, type FlowLink, type FlowNode } from './charts';
 import { findRecurring, fixedForMonth, incomeInMonth, groupOf, groupTotals, money0, shortDate, type ViewData, merchantFocus, merchantNamer } from './data';
 
@@ -88,6 +89,11 @@ export function CashFlowView({ data }: { data: ViewData }) {
     nodes.push({ id: `c:${i}`, label: p.name, column: 2, color: p.color, onSelect: 'onSelect' in p ? p.onSelect : undefined });
     links.push({ from: 'card', to: `c:${i}`, value: p.value });
   });
+  // What's left over flows into Stevie's college fund
+  if (left > 0) {
+    nodes.push({ id: 'stevie', label: "Stevie's college fund", column: 2, color: LEFT_COLOR, badge: stevieMark });
+    links.push({ from: 'left', to: 'stevie', value: left });
+  }
   const flowTotal = Math.max(income, fixed + card);
 
   // Charges that come back every month on the card, like subscriptions and phone bills

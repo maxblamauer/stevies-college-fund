@@ -53,6 +53,8 @@ export interface FixedExpense {
   frequency: 'monthly';
   startDate: string;   // YYYY-MM-DD
   endDate?: string;     // YYYY-MM-DD, optional — ongoing if not set
+  /** What it cost before, each up to and including a month ('YYYY-MM'), oldest first. Like IncomeSource.earlier. */
+  earlier?: { until: string; amount: number }[];
 }
 
 export interface IncomeSource {

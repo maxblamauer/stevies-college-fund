@@ -1306,12 +1306,15 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .vz-flowlist-row--btn:hover .vz-flowlist-name { text-decoration: underline; text-underline-offset: 3px; }
 .vz-flowlist-row--btn:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; border-radius: 4px; }
 
-/* Money flow: middle labels are one plain line sitting just above their node */
+/* Money flow: middle labels are two lines above their node, ending at its left edge, where the
+   incoming band runs level, so bands fanning out to the right never cross them */
 .vz-sankey .vz-node-tag {
-  flex-direction: row; align-items: baseline; gap: 6px;
-  padding: 0; border: 0; border-radius: 0; background: none;
-  transform: translateY(-100%);
+  flex-direction: column; align-items: flex-end; gap: 0;
+  padding: 2px 0 2px 6px; border: 0; border-radius: 4px; background: var(--bg-card);
+  transform: translate(-100%, -100%);
+  text-align: right;
 }
+.vz-sankey .vz-node--strong { font-weight: 500; }
 
 /* Money flow tooltip follows the pointer, a little below it */
 .vz-tip--flow { transform: translateY(12px); margin-top: 0; min-width: 200px; }

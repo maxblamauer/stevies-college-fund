@@ -951,3 +951,7 @@ td .btn-destructive:hover:not(:disabled),
   /* On phones only statuses that need attention show */
   .txn-table .status-quiet { display: none; }
 }
+
+/* Month picker: month and year dropdowns side by side */
+.month-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; flex: 1 1 auto; min-width: 0; }
+.month-input select { min-width: 0; }

@@ -131,17 +131,25 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-/** Fixed expenses that apply in a YYYY-MM month. */
 /** A person's monthly income in a month ('YYYY-MM'): the earlier amount that covers it, otherwise today's. */
 export function incomeInMonth(source: IncomeSource, key: string): number {
   const covering = (source.earlier ?? []).filter((e) => e.until >= key).sort((a, b) => a.until.localeCompare(b.until));
   return covering.length ? covering[0].amount : source.amount;
 }
 
+/** What a fixed expense cost in a month ('YYYY-MM'): the earlier amount that covers it, otherwise today's. */
+export function fixedAmountInMonth(expense: FixedExpense, key: string): number {
+  const covering = (expense.earlier ?? []).filter((e) => e.until >= key).sort((a, b) => a.until.localeCompare(b.until));
+  return covering.length ? covering[0].amount : expense.amount;
+}
+
+/** Fixed expenses that apply in a YYYY-MM month, each with the amount it cost that month. */
 export function fixedForMonth(expenses: FixedExpense[], key: string): FixedExpense[] {
   const start = `${key}-01`;
   const end = `${key}-31`;
-  return expenses.filter((e) => e.startDate <= end && (!e.endDate || e.endDate >= start));
+  return expenses
+    .filter((e) => e.startDate <= end && (!e.endDate || e.endDate >= start))
+    .map((e) => (e.earlier?.length ? { ...e, amount: fixedAmountInMonth(e, key) } : e));
 }
 
 /* ── Day shading: five steps of the chart color ── */

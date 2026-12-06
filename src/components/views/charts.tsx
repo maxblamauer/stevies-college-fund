@@ -503,6 +503,8 @@ export interface FlowNode {
   strong?: boolean;
   /** Clicking the node opens its transactions */
   onSelect?: () => void;
+  /** Last column only: draw the node as this round picture, with its band narrowing into it */
+  badge?: string;
 }
 export interface FlowLink {
   from: string;
@@ -527,10 +529,13 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
   // Room each node needs: the last column a label row, the middle column a label line above the node.
   // A dollar stays the same height in every column; the scale shrinks until the tallest column fits.
   const gap = 10;
-  const tagH = 26;
+  // Middle labels are two lines (name, then amount) above the node, ending at its left edge
+  const tagH = 42;
   const isMid = (c: number) => c > 0 && c < cols - 1;
+  const badgeD = 72;
   const room = (n: FlowNode, k: number) => {
     const h = Math.max(value(n.id) * k, 3);
+    if (n.badge) return badgeD;
     if (n.column === cols - 1) return Math.max(h, 22);
     return isMid(n.column) ? h + tagH : h;
   };
@@ -538,16 +543,24 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
     const col = nodes.filter((n) => n.column === c);
     return col.reduce((s, n) => s + room(n, k), 0) + gap * Math.max(col.length - 1, 0);
   }));
+  // The money scale comes from the columns that are mostly band (income and the middle).
+  // The last column is mostly fixed-height label rows: it makes the chart taller instead of thinning every band.
   let k = height / Math.max(total, 1);
-  for (let i = 0; i < 8 && extent(k) > height; i++) k *= Math.max(0.5, (height - 40) / extent(k));
+  for (let c = 0; c < cols - 1; c++) {
+    const col = nodes.filter((n) => n.column === c);
+    const sum = col.reduce((s, n) => s + value(n.id), 0);
+    const overhead = col.reduce((s, n) => s + room(n, 0) - 3, 0) + gap * Math.max(col.length - 1, 0);
+    if (sum > 0) k = Math.min(k, Math.max(height - overhead, height * 0.4) / sum);
+  }
   const h0 = Math.max(height, extent(k));
   const pos = new Map<string, { x: number; y: number; h: number; out: number; inn: number }>();
   const place = (n: FlowNode, top: number) => {
-    const h = Math.max(value(n.id) * k, 3);
+    const h = n.badge ? badgeD : Math.max(value(n.id) * k, 3);
     const r = room(n, k);
     // Middle nodes sit under their label line; last-column nodes centre in their label row
     const y = isMid(n.column) ? top + tagH : top + (r - h) / 2;
-    pos.set(n.id, { x: colX(n.column), y, h, out: 0, inn: 0 });
+    // A badge is centred on its column line, so its label has room on the right
+    pos.set(n.id, { x: n.badge ? colX(n.column) + nodeW / 2 - badgeD / 2 : colX(n.column), y, h, out: 0, inn: 0 });
   };
   for (let c = 0; c < cols - 1; c++) {
     const col = nodes.filter((n) => n.column === c);
@@ -580,6 +593,8 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
     let yy = b.top;
     for (const n of b.items) { place(n, yy); yy += room(n, k) + gap; }
   }
+  // Blocks pushed apart can run past the planned height: grow the chart to fit (plus the badge ring)
+  const svgH = Math.max(h0, ...[...pos.values()].map((p) => p.y + p.h + 4));
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const touches = (l: FlowLink) => !lit || l.from === lit || l.to === lit;
 
@@ -587,7 +602,7 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
     <div className="vz-chart vz-sankey" ref={ref} onMouseLeave={() => { setLit(null); setTip(null); }}>
       {width > 0 && (
         <>
-          <svg width={width} height={h0} role="img" aria-label={`Where ${fmt(total)} went`}>
+          <svg width={width} height={svgH} role="img" aria-label={`Where ${fmt(total)} went`}>
             {links.map((l) => {
               const a = pos.get(l.from);
               const b = pos.get(l.to);
@@ -595,17 +610,19 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               if (!a || !b || !to || l.value <= 0) return null;
               const h = l.value * k;
               const y0 = a.y + a.out;
-              const y1 = b.y + b.inn;
               a.out += h;
-              b.inn += h;
+              // Into a badge the band narrows to fit the circle; otherwise it keeps its width
+              const h1 = to.badge ? Math.min(h, badgeD * 0.6) : h;
+              const y1 = to.badge ? b.y + (badgeD - h1) / 2 : b.y + b.inn;
+              b.inn += h1;
               const x0 = a.x + nodeW;
-              const x1 = b.x;
+              const x1 = to.badge ? b.x + badgeD / 2 : b.x;
               const mx = (x0 + x1) / 2;
               return (
                 <path
                   key={`${l.from}-${l.to}`}
                   className={`vz-flow${tip?.link === l ? ' is-lit' : lit ? (touches(l) ? ' is-lit' : ' is-dim') : ''}`}
-                  d={`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}V${y1 + h}C${mx},${y1 + h} ${mx},${y0 + h} ${x0},${y0 + h}Z`}
+                  d={`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}V${y1 + h1}C${mx},${y1 + h1} ${mx},${y0 + h} ${x0},${y0 + h}Z`}
                   style={{ fill: to.color }}
                   onMouseMove={(e) => {
                     const r = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
@@ -633,7 +650,13 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
                 >
                   {/* A generous invisible target: the node and its label row */}
                   <rect className="vz-hit" x={p.x - (first ? leftPad : 4)} y={cy - 12} width={last ? width - p.x : nodeW + (first ? leftPad + 4 : 8)} height={24} />
-                  <rect x={p.x} y={p.y} width={nodeW} height={p.h} rx={3} style={{ fill: n.color }} />
+                  {n.badge ? (
+                    <>
+                      <image href={n.badge} x={p.x} y={p.y} width={badgeD} height={badgeD} style={{ clipPath: 'circle(50%)' }} />
+                    </>
+                  ) : (
+                    <rect x={p.x} y={p.y} width={nodeW} height={p.h} rx={3} style={{ fill: n.color }} />
+                  )}
                   {first && (
                     <>
                       <text x={p.x - 8} y={cy - 2} textAnchor="end" className="vz-node">{n.label}</text>
@@ -642,8 +665,17 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
                   )}
                   {last && (
                     <>
-                      <text x={p.x + nodeW + 8} y={cy + 4} className="vz-node">{n.label}</text>
-                      <text x={width - 2} y={cy + 4} textAnchor="end" className="vz-node-sub">{money0(v)}</text>
+                      {n.badge ? (
+                        <>
+                          <text x={p.x + badgeD + 10} y={cy - 2} className="vz-node vz-node--strong">{n.label}</text>
+                          <text x={p.x + badgeD + 10} y={cy + 14} className="vz-node-sub">{money0(v)}</text>
+                        </>
+                      ) : (
+                        <>
+                          <text x={p.x + nodeW + 8} y={cy + 4} className="vz-node">{n.label}</text>
+                          <text x={width - 2} y={cy + 4} textAnchor="end" className="vz-node-sub">{money0(v)}</text>
+                        </>
+                      )}
                     </>
                   )}
                 </g>
@@ -675,7 +707,7 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               <span
                 key={n.id}
                 className={`vz-node-tag${n.strong ? ' vz-node-tag--strong' : ''}`}
-                style={{ left: p.x, top: p.y - 6 }}
+                style={{ left: p.x - 8, top: p.y - 6 }}
                 onMouseEnter={() => setLit(n.id)}
               >
                 <span className="vz-node-tag-label">{n.label}</span>
