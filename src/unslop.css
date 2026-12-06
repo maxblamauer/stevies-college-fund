@@ -916,3 +916,38 @@ td .btn-destructive:hover:not(:disabled),
 @media (max-width: 640px) {
   .txn-topbar { flex-direction: column; align-items: stretch; gap: 8px; }
 }
+
+/* Transactions: summary columns match how many figures are shown */
+.txn-summary--1 { grid-template-columns: minmax(0, 1fr); }
+.txn-summary--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.txn-summary--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Confirmed is the normal state: quiet text. Unconfirmed, reimbursed and partial keep their badges */
+.status-quiet { color: var(--text-muted); font-size: 13px; }
+
+@media (max-width: 640px) {
+  /* Two figures share a row; an odd one out takes the full width */
+  .txn-summary--1, .txn-summary--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .txn-summary--1 > .monthly-summary-cell:first-child,
+  .txn-summary--3 > .monthly-summary-cell:first-child { grid-column: 1 / -1; }
+  .txn-summary--3 > .monthly-summary-cell:nth-child(2) { border-left: 0; border-top: 1px solid var(--border); }
+  .txn-summary--3 > .monthly-summary-cell:nth-child(3) { border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
+
+  /* Filters: the statement gets a full row, category and cardholder share the next */
+  .txn-topbar .transactions-filters-top--no-year .filter-pill { grid-column: auto; }
+  .txn-topbar .transactions-filters-top--no-year:not(.transactions-filters-top--with-card) .filter-pill:first-child,
+  .txn-topbar .transactions-filters-top--with-card .filter-pill:nth-child(-n + 2) { grid-column: 1 / -1; }
+
+  /* The list: one panel with a line between transactions, not a box per transaction */
+  .txn-table tbody {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card, 12px);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+  .txn-table tbody tr { margin: 0; border: 0; border-radius: 0; padding: 12px 16px; background: transparent; }
+  .txn-table tbody tr + tr { border-top: 1px solid var(--border); }
+  .txn-table tbody tr:hover { background: var(--bg-hover); }
+  /* On phones only statuses that need attention show */
+  .txn-table .status-quiet { display: none; }
+}

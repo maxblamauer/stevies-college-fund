@@ -58,5 +58,10 @@ export function offsetStatementDropdownLabel(
   offset: number,
 ): string {
   const prefix = offsetStatementLabel(statementDate, offset);
-  return `${prefix} (${periodStart} to ${periodEnd})`;
+  const short = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    if (!y || !m || !d) return iso;
+    return new Date(y, m - 1, d).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+  };
+  return `${prefix} (${short(periodStart)} to ${short(periodEnd)})`;
 }

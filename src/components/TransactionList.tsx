@@ -545,35 +545,48 @@ export function TransactionList({
       </div>
       <div className="transactions-toolbar">
         <div className="monthly-summary-compact">
-          <div className="monthly-summary-grid monthly-summary-grid--4">
-            <div className="monthly-summary-cell">
-              <span className="monthly-summary-label">{primaryLabel}</span>
-              <span className="monthly-summary-value">{fmtMoney(currentStatementSpending)}</span>
-              {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: {fmtMoney(currentStatementSpending - totalRefunds)}</span>}
-              {!totalRefunds && primarySubtitle && <span className="monthly-summary-detail">{primarySubtitle}</span>}
-            </div>
-            <div className="monthly-summary-cell">
-              <span className="monthly-summary-label">{previousLabel}</span>
-              <span className="monthly-summary-value">{prevStatementSpending !== null ? fmtMoney(prevStatementSpending) : '$0.00'}</span>
-              {filter.statement && prevStatementSpending !== null && trendPct !== undefined && (
-                <span className="monthly-summary-detail" style={{ color: trendPct <= 0 ? 'var(--green)' : 'var(--red)' }}>
-                  {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}%
-                </span>
-              )}
-            </div>
-            <div className="monthly-summary-cell">
-              <span className="monthly-summary-label">Avg charge</span>
-              <span className="monthly-summary-value">{chargeCount > 0 ? fmtMoney(avgCharge) : '$0.00'}</span>
-              <span className="monthly-summary-detail">{chargeCount > 0 ? `Across ${chargeCount} charge${chargeCount !== 1 ? 's' : ''}` : 'No charges in view'}</span>
-            </div>
-            <div className="monthly-summary-cell">
-              <span className="monthly-summary-label">Refunds</span>
-              <span className="monthly-summary-value" style={totalRefunds > 0 ? { color: 'var(--green)' } : undefined}>
-                {totalRefunds > 0 ? `-${fmtMoney(totalRefunds)}` : '$0.00'}
-              </span>
-              <span className="monthly-summary-detail">Includes cashback & reimbursements</span>
-            </div>
-          </div>
+          {(() => {
+            // Only the figures that say something: no "Previous $0.00" or "Refunds $0.00" filler
+            const showPrev = Boolean(filter.statement) && prevStatementSpending !== null && prevStatementSpending > 0;
+            const showAvg = chargeCount > 1;
+            const showRefunds = totalRefunds > 0;
+            const cells = 1 + Number(showPrev) + Number(showAvg) + Number(showRefunds);
+            return (
+              <div className={`monthly-summary-grid monthly-summary-grid--4 txn-summary txn-summary--${cells}`}>
+                <div className="monthly-summary-cell">
+                  <span className="monthly-summary-label">{primaryLabel}</span>
+                  <span className="monthly-summary-value">{fmtMoney(currentStatementSpending)}</span>
+                  {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: {fmtMoney(currentStatementSpending - totalRefunds)}</span>}
+                  {!totalRefunds && <span className="monthly-summary-detail">{chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}{primarySubtitle ? `, ${primarySubtitle.replace(/ · /g, ', ')}` : ''}</span>}
+                </div>
+                {showPrev && (
+                  <div className="monthly-summary-cell">
+                    <span className="monthly-summary-label">{previousLabel}</span>
+                    <span className="monthly-summary-value">{fmtMoney(prevStatementSpending!)}</span>
+                    {trendPct !== undefined && (
+                      <span className="monthly-summary-detail" style={{ color: trendPct <= 0 ? 'var(--green)' : 'var(--red)' }}>
+                        {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}% this statement
+                      </span>
+                    )}
+                  </div>
+                )}
+                {showAvg && (
+                  <div className="monthly-summary-cell">
+                    <span className="monthly-summary-label">Avg charge</span>
+                    <span className="monthly-summary-value">{fmtMoney(avgCharge)}</span>
+                    <span className="monthly-summary-detail">Across {chargeCount} charges</span>
+                  </div>
+                )}
+                {showRefunds && (
+                  <div className="monthly-summary-cell">
+                    <span className="monthly-summary-label">Refunds</span>
+                    <span className="monthly-summary-value" style={{ color: 'var(--green)' }}>-{fmtMoney(totalRefunds)}</span>
+                    <span className="monthly-summary-detail">Cashback and reimbursements</span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
@@ -619,7 +632,7 @@ export function TransactionList({
         </div>
       ) : (
       <div className="table-wrapper">
-        <table className="transactions-table">
+        <table className="transactions-table txn-table">
           <thead>
             <tr>
               <th className="txn-index-col">#</th>
@@ -681,7 +694,7 @@ export function TransactionList({
                 </td>
                 <td>
                   <span className="status-cell-wrapper">
-                    <span className={`${getStatusValue(txn)}-badge`}>
+                    <span className={getStatusValue(txn) === 'confirmed' ? 'status-quiet' : `${getStatusValue(txn)}-badge`}>
                       {getStatusLabel(txn)}
                     </span>
                     {!locked && <select
