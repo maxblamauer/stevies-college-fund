@@ -4,6 +4,8 @@ import type { User } from 'firebase/auth';
 import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { withTimeout } from './lib/withTimeout';
+import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut } from 'lucide-react';
+import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
 import { Upload } from './components/Upload';
 import { TransactionList } from './components/TransactionList';
@@ -22,6 +24,13 @@ import './themes.css';
 const APP_BRAND_NAME = 'Stevies College Fund';
 
 type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
+
+const TABS: { id: Tab; Icon: typeof LayoutDashboard }[] = [
+  { id: 'dashboard', Icon: LayoutDashboard },
+  { id: 'transactions', Icon: ReceiptText },
+  { id: 'upload', Icon: UploadIcon },
+  { id: 'settings', Icon: SettingsIcon },
+];
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -255,7 +264,7 @@ function App() {
     return (
       <div className="app">
         <div className="auth-loading load-error">
-          <p>Loading...</p>
+          <StevieLoader />
           {slowStart && (
             <>
               <p>This is taking longer than usual.</p>
@@ -272,7 +281,7 @@ function App() {
   }
 
   if (householdLoading) {
-    return <div className="app"><div className="auth-loading">Loading...</div></div>;
+    return <div className="app"><div className="auth-loading"><StevieLoader /></div></div>;
   }
 
   if (householdError) {
@@ -322,8 +331,13 @@ function App() {
           </div>
           <h1>{householdName}</h1>
         </div>
+        {/* Phones: sign out sits top right (on desktop it lives in Settings › Account) */}
+        <button type="button" className="header-signout" onClick={handleLogout}>
+          <LogOut size={18} strokeWidth={1.5} aria-hidden />
+          <span>Sign out</span>
+        </button>
         <nav className="tabs" aria-label="Sections">
-          {(['dashboard', 'transactions', 'upload', 'settings'] as Tab[]).map((id) => (
+          {TABS.map(({ id }) => (
             <button
               key={id}
               className={`tab ${activeTab === id ? 'active' : ''}`}
@@ -335,6 +349,21 @@ function App() {
           ))}
         </nav>
       </header>
+      {/* Phones: the same sections as a tab bar along the bottom, within thumb reach */}
+      <nav className="tabbar" aria-label="Sections">
+        {TABS.map(({ id, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`tabbar-item${activeTab === id ? ' is-on' : ''}`}
+            aria-current={activeTab === id ? 'page' : undefined}
+            onClick={() => goToTab(id)}
+          >
+            <Icon size={22} strokeWidth={activeTab === id ? 2 : 1.5} aria-hidden />
+            <span>{id.charAt(0).toUpperCase() + id.slice(1)}</span>
+          </button>
+        ))}
+      </nav>
       <main className={`app-main${blurAmounts ? ' blur-amounts' : ''}`}>
         {activeTab === 'dashboard' && (
           <Dashboard

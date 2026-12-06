@@ -792,3 +792,89 @@ td .btn-destructive:hover:not(:disabled),
 .load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 64px 24px; text-align: center; color: var(--text-muted); }
 .load-error p { margin: 0; max-width: 40ch; }
 
+/* Stevie's loader: the ring spins, Stevie bobs, the line under him changes */
+.stevie-loader { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.stevie-loader-badge { position: relative; width: 120px; height: 120px; }
+.stevie-loader--sm { gap: 12px; }
+.stevie-loader--sm .stevie-loader-badge { width: 72px; height: 72px; }
+.stevie-loader-ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: stevie-spin 1.1s linear infinite; }
+.stevie-loader-track, .stevie-loader-arc { fill: none; stroke-width: 4; }
+.stevie-loader-track { stroke: var(--border); }
+.stevie-loader-arc { stroke: var(--primary, var(--accent)); stroke-linecap: round; stroke-dasharray: 28 72; }
+.stevie-loader-img {
+  position: absolute; inset: 12%; width: 76%; height: 76%;
+  border-radius: 50%; object-fit: cover;
+  animation: stevie-bob 1.2s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.stevie-loader-text { margin: 0; color: var(--text-muted); font-size: 14px; animation: stevie-line 2.4s ease-in-out; }
+.stevie-loader--sm .stevie-loader-text { font-size: 13px; }
+
+@keyframes stevie-spin { to { transform: rotate(360deg); } }
+@keyframes stevie-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-4px) rotate(-6deg); }
+  50% { transform: translateY(0) rotate(0deg); }
+  75% { transform: translateY(-4px) rotate(6deg); }
+}
+@keyframes stevie-line { 0% { opacity: 0; transform: translateY(4px); } 15%, 85% { opacity: 1; transform: none; } 100% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stevie-loader-ring { animation-duration: 3s; }
+  .stevie-loader-img, .stevie-loader-text { animation: none; }
+}
+
+/* In the dashboard skeleton Stevie sits in the middle of the first chart placeholder */
+.skeleton-chart--stevie { display: flex; align-items: center; justify-content: center; }
+.dashboard-skeleton .stevie-loader-text {
+  padding: 4px 12px; border-radius: 999px; background: var(--bg-card); color: var(--text-secondary, var(--text-muted));
+}
+
+/* Bottom tab bar: phones only. Desktop keeps the tabs in the header. */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  .app-header .tabs { display: none; }
+  .app-header { justify-content: flex-start; padding-top: max(8px, env(safe-area-inset-top, 0px)); padding-bottom: 8px; }
+  .app-header-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .app-header-brand h1 {
+    position: static; width: auto; height: auto; margin: 0; clip: auto; clip-path: none; overflow: hidden;
+    font-size: 17px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .tabbar-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 52px; padding: 4px 0;
+    border: 0; background: transparent; color: var(--text-muted);
+    font: inherit; font-size: 11px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar-item.is-on { color: var(--text); font-weight: 500; }
+  .tabbar-item:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: -4px; border-radius: 12px; }
+
+  /* Room for the bar under the last content, and toasts sit above it */
+  .app-main { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Phones: a quiet sign out at the right of the top bar */
+.header-signout { display: none; }
+@media (max-width: 640px) {
+  .header-signout {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-left: auto; min-height: 44px; padding: 0 12px;
+    border: 0; border-radius: var(--radius-ctl, 8px);
+    background: transparent; color: var(--text-muted);
+    font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .header-signout:hover, .header-signout:active { background: var(--bg-hover); color: var(--text); }
+  .header-signout:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; }
+}

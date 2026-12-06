@@ -4,6 +4,7 @@ import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
 import { collection, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
 import { withTimeout } from '../lib/withTimeout';
+import { StevieLoader } from './ui/StevieLoader';
 import { db } from '../firebase';
 import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
@@ -758,7 +759,7 @@ export function Dashboard({
           <div className="charts-grid">
             <div className="chart-card skeleton-card">
               <div className="skeleton-line skeleton-label" />
-              <div className="skeleton-chart" />
+              <div className="skeleton-chart skeleton-chart--stevie"><StevieLoader size="sm" /></div>
             </div>
             <div className="chart-card skeleton-card">
               <div className="skeleton-line skeleton-label" />
