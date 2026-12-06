@@ -10,7 +10,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import { offsetStatementLabel, offsetStatementAxisLabel, offsetStatementFullLabel, offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
-import type { BudgetGoal, FixedExpense, IncomeSource } from '../types';
+import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
 import { THEMES, categoryColor } from '../lib/appearance';
@@ -90,6 +90,10 @@ interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
 interface Props {
   onCategoryClick: (category: string) => void;
+  onOpenTransactions: (focus: TxnFocus) => void;
+  /** Coming back from Transactions: scroll to where the dashboard was */
+  restoreScroll?: number | null;
+  onScrollRestored?: () => void;
   theme: 'dark' | 'light';
   householdId: string;
   selectedStatement: string;
@@ -116,6 +120,9 @@ const PIE_MAX_INDIVIDUAL_SLICES = 9;
 
 export function Dashboard({
   onCategoryClick,
+  onOpenTransactions,
+  restoreScroll,
+  onScrollRestored,
   theme,
   householdId,
   selectedStatement,
@@ -143,6 +150,13 @@ export function Dashboard({
   const [trendHoverX, setTrendHoverX] = useState<number | null>(null);
 
   const [loadError, setLoadError] = useState(false);
+
+  // Back from Transactions: once the charts are drawn, return to the same spot
+  useEffect(() => {
+    if (loading || restoreScroll == null) return;
+    requestAnimationFrame(() => window.scrollTo({ top: restoreScroll }));
+    onScrollRestored?.();
+  }, [loading, restoreScroll, onScrollRestored]);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -614,6 +628,7 @@ export function Dashboard({
     mode: theme,
     fmt: fmtMoney,
     onCategoryClick,
+    onOpen: onOpenTransactions,
     yearLabel: selectedYear || (periods.length ? `${periods[0].label} to ${periods[periods.length - 1].label}` : ''),
     // Picking a month in a chart moves the statement filter too, so the two always agree
     onPick: (i) => onStatementChange(i === null ? '' : periods[i]?.statementIds[0] ?? ''),

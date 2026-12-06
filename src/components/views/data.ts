@@ -4,7 +4,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CHILD_TO_PARENT } from '../../lib/categoryGroups';
-import type { FixedExpense, IncomeSource } from '../../types';
+import type { FixedExpense, IncomeSource, TxnFocus } from '../../types';
 
 export interface ViewTxn {
   statementId: string;
@@ -46,6 +46,8 @@ export interface ViewData {
   mode: 'dark' | 'light';
   fmt: (n: number) => string;
   onCategoryClick: (category: string) => void;
+  /** Open Transactions filtered to a thing: the one click rule for every chart */
+  onOpen: (focus: TxnFocus) => void;
   /** The whole range when all statements are shown, like "2026" or "Jan '26 to Dec '26". */
   yearLabel: string;
   /** Focus a month (null for the default), which also sets the statement filter. */
@@ -204,6 +206,13 @@ function merchantWords(raw: string): string[] | string {
 const titleCase = (words: string[]) => words.map((w) => (w.length <= 3 && !/[AEIOU]/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(' ');
 
 export type MerchantNamer = (raw: string | undefined, fallback: string) => string;
+
+/** A merchant for Transactions: its name plus every raw statement line the namer folds into it. */
+export function merchantFocus(txns: ViewTxn[], nameOf: MerchantNamer, name: string, fallback = ''): NonNullable<TxnFocus['merchant']> {
+  const descriptions = new Set<string>();
+  for (const t of txns) if (t.description && nameOf(t.description, fallback || t.category) === name) descriptions.add(t.description);
+  return { name, descriptions: [...descriptions] };
+}
 
 /**
  * Names merchants from raw statement lines: "COSTCO WHOLESALE #1234 OTTAWA ON" → "Costco",

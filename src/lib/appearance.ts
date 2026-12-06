@@ -1,4 +1,4 @@
-import { PARENT_CATEGORIES } from './categoryGroups';
+import { CHILD_TO_PARENT, PARENT_CATEGORIES, categoriesVersion, customCategories } from './categoryGroups';
 /**
  * Appearance: which dashboard a person sees (the theme) and how text looks (mode and font).
  * A theme decides the whole dashboard layout and its charts; colors stay Classic's in every theme.
@@ -81,10 +81,23 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 /** Which slot of a scheme's chart colours each category group wears. */
 const GROUP_SLOTS = ['Shopping', 'Food & Dining', 'Groceries', 'Travel', 'Utilities', 'Transportation', 'Health', 'Lifestyle', 'Pets'];
-const GROUP_OF: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(PARENT_CATEGORIES).flatMap(([g, kids]) => kids.map((k) => [k, g]))),
-  Shopping: 'Shopping', 'Food & Dining': 'Food & Dining', Transportation: 'Transportation', Lifestyle: 'Lifestyle',
+const groupOfCategory = (c: string) => CHILD_TO_PARENT[c] ?? c;
+
+/*
+ * Colours for categories the household added as their own group (Baby, say). Hues the nine slots
+ * don't use, in a light and a dark step; past three they repeat with a lightness shift.
+ */
+const EXTRA_COLORS: PerMode<string[]> = {
+  dark: ['#d9a62e', '#3fb3a8', '#e0789a'],
+  light: ['#a87a0c', '#16857c', '#b84a6f'],
 };
+function customGroupColor(group: string, mode: Mode): string | null {
+  const own = customCategories().filter((c) => !c.parent).map((c) => c.name);
+  const i = own.indexOf(group);
+  if (i < 0) return null;
+  const base = EXTRA_COLORS[mode][i % 3];
+  return i < 3 ? base : shiftLightness(base, mode === 'dark' ? 0.12 : -0.1);
+}
 
 /** The scheme and mode charts are drawn in. ThemeContext sets it before each render that changes it. */
 let active: { scheme: SchemeId; mode: Mode } = { scheme: 'classic', mode: 'dark' };
@@ -97,14 +110,20 @@ export function setChartScheme(scheme: SchemeId, mode: Mode): void {
 }
 
 export function categoryColor(category: string): string {
-  const key = `${active.scheme}|${active.mode}|${category}`;
+  const key = `${active.scheme}|${active.mode}|${categoriesVersion()}|${category}`;
   const hit = colorCache.get(key);
   if (hit) return hit;
   const pal = getScheme(active.scheme).chart?.[active.mode];
   let color: string;
-  if (!pal) color = CATEGORY_COLORS[category] ?? CATEGORY_COLORS.Other;
+  const group = groupOfCategory(category);
+  const custom = customGroupColor(group, active.mode);
+  const siblingShift = (c: string) => {
+    const k = (PARENT_CATEGORIES[group] ?? []).indexOf(category);
+    return k <= 0 || category === group ? c : shiftLightness(c, [0, 0.08, -0.08, 0.15][k] ?? 0);
+  };
+  if (custom) color = siblingShift(custom);
+  else if (!pal) color = CATEGORY_COLORS[category] ?? (category !== group && CATEGORY_COLORS[group] ? siblingShift(CATEGORY_COLORS[group]) : CATEGORY_COLORS.Other);
   else {
-    const group = GROUP_OF[category] ?? category;
     const slot = GROUP_SLOTS.indexOf(group);
     if (slot < 0) color = getScheme(active.scheme)[active.mode].muted;
     else {

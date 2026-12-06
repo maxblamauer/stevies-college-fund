@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { customCategories } from '../lib/categoryGroups';
 import { useDropzone } from 'react-dropzone';
 import { signOut } from 'firebase/auth';
 import { collection, addDoc, writeBatch, doc, Timestamp, query, where, getDocs, getDoc, updateDoc } from 'firebase/firestore';
@@ -100,13 +101,14 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
         : [];
 
       const generateMappings = httpsCallable<
-        { descriptions: string[]; pdfText: string; jointCardholders?: string[] },
+        { descriptions: string[]; pdfText: string; jointCardholders?: string[]; customCategories?: string[] },
         GenerateResult
       >(functions, 'generateMappings');
 
       const result = await generateMappings({
         descriptions,
         pdfText,
+        customCategories: customCategories().map((c) => c.name),
         ...(userCardholderPatterns.length > 0 ? { jointCardholders: userCardholderPatterns } : {}),
       });
 

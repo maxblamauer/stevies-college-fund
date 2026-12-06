@@ -4,6 +4,8 @@ import type { User } from 'firebase/auth';
 import { doc, getDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { withTimeout } from './lib/withTimeout';
+import type { CustomCategory, TxnFocus } from './types';
+import { setCustomCategories } from './lib/categoryGroups';
 import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut } from 'lucide-react';
 import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
@@ -36,6 +38,11 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [householdError, setHouseholdError] = useState(false);
+  const [txnFocus, setTxnFocus] = useState<TxnFocus | null>(null);
+  const [customCats, setCustomCats] = useState<CustomCategory[]>([]);
+  // Where the dashboard was scrolled when a chart click opened Transactions, so Back can return there
+  const [returnTo, setReturnTo] = useState<number | null>(null);
+  const [restoreScroll, setRestoreScroll] = useState<number | null>(null);
   const [slowStart, setSlowStart] = useState(false);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [householdName, setHouseholdName] = useState('');
@@ -151,6 +158,10 @@ function App() {
           );
           setInviteCode(hData.inviteCode || '');
           setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
+          setCustomCats(Array.isArray(hData.customCategories)
+            ? hData.customCategories.filter((c: unknown): c is CustomCategory => !!c && typeof (c as CustomCategory).name === 'string')
+                .map((c: CustomCategory) => ({ name: c.name, parent: typeof c.parent === 'string' ? c.parent : null }))
+            : []);
           // Resume onboarding if the household creator hasn't completed it yet
           if (!hData.onboardingComplete && hData.createdBy === user.uid) {
             // Check if card profiles already exist (household set up before this flag existed)
@@ -202,11 +213,31 @@ function App() {
 
   const goToTab = (tab: Tab) => {
     setActiveTab(tab);
+    setTxnFocus(null);
+    setReturnTo(null);
     if (tab !== 'transactions') setCategoryFilter('');
     window.scrollTo({ top: 0 });
   };
 
+  // The one click rule: a thing clicked on the dashboard opens Transactions filtered to it
+  const openTransactions = (focus: TxnFocus) => {
+    setCategoryFilter(focus.category ?? '');
+    setTxnFocus(focus.merchant || focus.date || focus.statement ? focus : null);
+    setReturnTo(window.scrollY);
+    setActiveTab('transactions');
+    window.scrollTo({ top: 0 });
+  };
+
+  const backToDashboard = () => {
+    setRestoreScroll(returnTo);
+    setReturnTo(null);
+    setTxnFocus(null);
+    setCategoryFilter('');
+    setActiveTab('dashboard');
+  };
+
   const navigateToCategory = (category: string) => {
+    setReturnTo(window.scrollY);
     setCategoryFilter(category);
     setActiveTab('transactions');
   };
@@ -259,6 +290,9 @@ function App() {
   };
 
   const stevieStatHighlight: 'good' | 'bad' | null = null;
+
+  // The household's own categories, installed before any child renders so every category list includes them
+  setCustomCategories(customCats);
 
   if (authLoading) {
     return (
@@ -369,6 +403,9 @@ function App() {
           <Dashboard
             key={refreshKey}
             onCategoryClick={navigateToCategory}
+            onOpenTransactions={openTransactions}
+            restoreScroll={restoreScroll}
+            onScrollRestored={() => setRestoreScroll(null)}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}
@@ -386,10 +423,13 @@ function App() {
         )}
         {activeTab === 'transactions' && (
           <TransactionList
-            key={`${householdId}-${categoryFilter || 'all'}`}
+            key={`${householdId}-${categoryFilter || 'all'}-${txnFocus?.merchant?.name ?? ''}-${txnFocus?.date ?? ''}-${txnFocus?.statement ?? ''}`}
             onUpdate={refresh}
             initialCategory={categoryFilter}
-            initialStatement={selectedStatement}
+            initialMerchant={txnFocus?.merchant}
+            initialDate={txnFocus?.date}
+            onBack={returnTo !== null ? backToDashboard : undefined}
+            initialStatement={txnFocus?.statement ?? selectedStatement}
             initialCardholder={cardholder}
             initialCard={selectedCard}
             selectedYear={selectedYear}
@@ -440,6 +480,8 @@ function App() {
             closedYears={closedYears}
             onYearClosedChange={setYearClosed}
             householdName={householdName}
+            customCategories={customCats}
+            onCustomCategoriesChange={setCustomCats}
             inviteCode={inviteCode}
             theme={theme}
             onThemeChange={setTheme}

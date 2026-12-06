@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { categoryColor } from '../../lib/appearance';
 import { CardRows, Columns, HeatLegend, Legend, RankBars, RunningLines, type RunLine } from './charts';
-import { MONTHS, dayFill, dayLevel, dayThresholds, keptPurchases, merchantNamer, merchantTotals, runningTotal, shortDate, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn } from './data';
+import { MONTHS, dayFill, dayLevel, dayThresholds, keptPurchases, merchantNamer, merchantTotals, runningTotal, shortDate, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn, merchantFocus } from './data';
 
 interface Day {
   iso: string;
@@ -41,7 +41,7 @@ function median(values: number[]): number {
 }
 
 export function CalendarView({ data }: { data: ViewData }) {
-  const { txns, periods, focusIndex, selectedStatement, fmt, onCategoryClick } = data;
+  const { txns, periods, focusIndex, selectedStatement, fmt } = data;
   const single = Boolean(selectedStatement);
   const focus = periods[focusIndex];
   const scoped: ViewTxn[] = single ? txns.filter((t) => t.statementId === selectedStatement) : txns;
@@ -189,7 +189,7 @@ export function CalendarView({ data }: { data: ViewData }) {
                 <ul className="vz-days-items">
                   {items.map((t, i) => (
                     <li key={i}>
-                      <button type="button" className="vz-purchase vz-link" onClick={() => onCategoryClick(t.category)}>
+                      <button type="button" className="vz-purchase vz-link" onClick={() => data.onOpen({ date: t.transDate, merchant: merchantFocus(txns, nameOf, nameOf(t.description, t.category)) })}>
                         <span className="vz-dot" style={{ background: categoryColor(groupOf(t.category)) }} />
                         <span>
                           <span className="vz-purchase-name">{nameOf(t.description, t.category)}</span>

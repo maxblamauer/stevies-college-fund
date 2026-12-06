@@ -6,7 +6,7 @@
 import { categoryColor } from '../../lib/appearance';
 import { PARENT_CATEGORIES } from '../../lib/categoryGroups';
 import { BudgetBars, CardRows, CategoryGrid, DiffBars, Legend, RankBars, StackedColumns, type BudgetRow, type Series } from './charts';
-import { groupOf, merchantNamer, merchantTotals, money0, type ViewData } from './data';
+import { groupOf, merchantNamer, merchantTotals, money0, type ViewData, merchantFocus } from './data';
 
 const STACK_GROUPS = 6;
 
@@ -66,6 +66,9 @@ export function TrendsView({ data }: { data: ViewData }) {
   // Where the focus month went, by store, with how that store compares to its usual month
   const focusIds = new Set(focus.statementIds);
   const focusTxns = txns.filter((t) => focusIds.has(t.statementId));
+  // These cards are about the focus month, so their clicks open that month in Transactions
+  const focusStatement = focus?.statementIds[0];
+  const openInMonth = (category: string) => data.onOpen({ category, statement: focusStatement });
   const nameOf = merchantNamer(txns);
   const merchants = merchantTotals(focusTxns, nameOf);
   const allMerchants = new Map(merchantTotals(txns, nameOf).map((m) => [m.name, m]));
@@ -77,7 +80,7 @@ export function TrendsView({ data }: { data: ViewData }) {
     const visits = `${m.count} ${m.count === 1 ? 'visit' : 'visits'}`;
     const refund = m.refunded > 0.5 ? `, ${money0(m.refunded)} refunded` : '';
     const vs = others.length ? (usual < 1 ? ', not usual' : `, usually ${money0(usual)}`) : '';
-    return { name: m.name, value: m.total, refunded: m.refunded, color: categoryColor(groupOf(m.category)), note: visits + refund + vs, onSelect: () => onCategoryClick(m.category) };
+    return { name: m.name, value: m.total, refunded: m.refunded, color: categoryColor(groupOf(m.category)), note: visits + refund + vs, onSelect: () => data.onOpen({ merchant: merchantFocus(focusTxns, nameOf, m.name), statement: focusStatement }) };
   });
 
   // Budget goals against the focus month. A goal can be set on a group or on one category.
@@ -97,7 +100,7 @@ export function TrendsView({ data }: { data: ViewData }) {
       <p className="vz-sub">
         {others.length ? `Compared with the other ${others.length} month${others.length === 1 ? '' : 's'}. Bars to the right mean more than usual.` : 'Upload another month to compare.'}
       </p>
-      {others.length > 0 && <DiffBars rows={diffRows} onSelect={onCategoryClick} />}
+      {others.length > 0 && <DiffBars rows={diffRows} onSelect={openInMonth} />}
     </section>
   );
   // Under a short budget list the merchants read as one ranked column, so the two sides end together
@@ -123,7 +126,7 @@ export function TrendsView({ data }: { data: ViewData }) {
           : budgetRows.length === 1 ? 'Came in under budget.' : `All ${budgetRows.length} budgets came in under.`}{' '}
         The line marks the budget.
       </p>
-      <BudgetBars rows={budgetRows} fmt={fmt} onSelect={onCategoryClick} />
+      <BudgetBars rows={budgetRows} fmt={fmt} onSelect={openInMonth} />
     </section>
   );
 

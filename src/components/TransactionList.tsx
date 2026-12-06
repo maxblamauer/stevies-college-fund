@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, doc, updateDoc, deleteDoc, query, where, addDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
-import { CATEGORIES } from '../types';
+import type { TxnFocus } from '../types';
 import { extractMerchantPattern } from '../lib/categorize';
-import { PARENT_CATEGORY_NAMES, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
+import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
@@ -45,6 +45,11 @@ interface Props {
   initialStatement?: string;
   initialCardholder?: string;
   initialCard?: string;
+  /** From a dashboard click: one merchant and/or one day */
+  initialMerchant?: TxnFocus['merchant'];
+  initialDate?: string;
+  /** Set when a dashboard click brought you here */
+  onBack?: () => void;
   /** '' = all years */
   selectedYear: string;
   closedYears: string[];
@@ -88,6 +93,9 @@ export function TransactionList({
   initialStatement = '',
   initialCardholder = '',
   initialCard = '',
+  initialMerchant,
+  initialDate,
+  onBack,
   selectedYear,
   closedYears,
   onCardChange,
@@ -102,8 +110,12 @@ export function TransactionList({
     cardholder: initialCardholder,
     card: initialCard,
     confirmed: '',
-    statement: initialStatement,
+    // A single day is more specific than a statement; don't let the statement hide it
+    statement: initialDate ? '' : initialStatement,
   });
+  const [merchantFocus, setMerchantFocus] = useState(initialMerchant ?? null);
+  const [dateFocus, setDateFocus] = useState(initialDate ?? '');
+  const merchantLines = useMemo(() => new Set(merchantFocus?.descriptions ?? []), [merchantFocus]);
   const [rawTransactions, setAllTransactions] = useState<Transaction[]>([]);
   const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
@@ -189,8 +201,10 @@ export function TransactionList({
     if (filter.confirmed === 'true') filtered = filtered.filter((t) => t.confirmed);
     if (filter.confirmed === 'false') filtered = filtered.filter((t) => !t.confirmed);
     if (filter.statement) filtered = filtered.filter((t) => t.statementId === filter.statement);
+    if (merchantFocus) filtered = filtered.filter((t) => merchantLines.has(t.description));
+    if (dateFocus) filtered = filtered.filter((t) => t.transDate === dateFocus);
     setTransactions(filtered);
-  }, [allTransactions, filter, showCardFilter, excludeReimbursed]);
+  }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus]);
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
     const pattern = extractMerchantPattern(description);
@@ -356,6 +370,8 @@ export function TransactionList({
     if (filter.card && t.cardProfileId !== filter.card) return false;
     if (filter.confirmed === 'true' && !t.confirmed) return false;
     if (filter.confirmed === 'false' && t.confirmed) return false;
+    if (merchantFocus && !merchantLines.has(t.description)) return false;
+    if (dateFocus && t.transDate !== dateFocus) return false;
     return true;
   };
 
@@ -489,7 +505,7 @@ export function TransactionList({
             { value: '', label: 'All Categories' },
             ...[
               ...PARENT_CATEGORY_NAMES.map((p) => ({ value: p, label: `${p} (all)` })),
-              ...CATEGORIES.filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
+              ...allCategories().filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
             ].sort((a, b) => a.label.localeCompare(b.label)),
           ]}
         />
@@ -504,6 +520,27 @@ export function TransactionList({
           ]}
         />
       </div>
+      {(onBack || merchantFocus || dateFocus) && (
+        <div className="txn-focus" aria-label="Opened from the dashboard">
+          {onBack && (
+            <button type="button" className="btn btn-sm txn-back" onClick={onBack}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+              Back to dashboard
+            </button>
+          )}
+          {(merchantFocus || dateFocus) && <span className="txn-focus-label">Showing</span>}
+          {merchantFocus && (
+            <button type="button" className="txn-focus-chip" onClick={() => setMerchantFocus(null)} aria-label={`Stop filtering by ${merchantFocus.name}`}>
+              {merchantFocus.name}<span aria-hidden="true">×</span>
+            </button>
+          )}
+          {dateFocus && (
+            <button type="button" className="txn-focus-chip" onClick={() => setDateFocus('')} aria-label={`Stop filtering by ${formatTxnDisplayDate(dateFocus)}`}>
+              {formatTxnDisplayDate(dateFocus)}<span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="transactions-toolbar">
         <div className="monthly-summary-compact">
           <div className="monthly-summary-grid monthly-summary-grid--4">
@@ -634,7 +671,7 @@ export function TransactionList({
                       }}
                     >
                       <option value="" disabled>Change category...</option>
-                      {[...CATEGORIES].sort((a, b) => a.localeCompare(b)).map((c) => (
+                      {allCategories().sort((a, b) => a.localeCompare(b)).map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>}

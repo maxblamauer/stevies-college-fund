@@ -305,7 +305,13 @@ export interface DiffRow {
 export function DiffBars({ rows, onSelect }: { rows: DiffRow[]; onSelect?: (name: string) => void }) {
   const maxDiff = Math.max(...rows.map((r) => Math.abs(r.value - r.usual)), 1);
   return (
-    <ul className="vz-diff">
+    <ul className="vz-diff vz-diff--table">
+      <li className="vz-diff-head" aria-hidden="true">
+        <span>Category</span>
+        <span className="vz-diff-head-track"><span>Less</span><span>More</span></span>
+        <span className="vz-diff-head-num">Change</span>
+        <span className="vz-diff-head-num">Amount</span>
+      </li>
       {rows.map((r) => {
         const d = r.value - r.usual;
         const w = (Math.abs(d) / maxDiff) * 50;
@@ -317,10 +323,8 @@ export function DiffBars({ rows, onSelect }: { rows: DiffRow[]; onSelect?: (name
               <span className="vz-diff-track" aria-hidden="true">
                 <span className={`vz-diff-bar ${d >= 0 ? 'vz-diff-bar--up' : 'vz-diff-bar--down'}`} style={{ width: `${w}%` }} />
               </span>
-              <span className="vz-diff-amt">
-                <span className="vz-diff-sub">{pct === null ? 'new' : `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`}</span>
-                <span className={d >= 0.5 ? 'vz-diff-val is-up' : d <= -0.5 ? 'vz-diff-val is-down' : 'vz-diff-val'}>{d >= 0 ? '+' : '−'}{money0(Math.abs(d))}</span>
-              </span>
+              <span className="vz-diff-sub">{pct === null ? 'new' : `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`}</span>
+              <span className={`vz-diff-amt ${d >= 0.5 ? 'vz-diff-val is-up' : d <= -0.5 ? 'vz-diff-val is-down' : 'vz-diff-val'}`}>{d >= 0 ? '+' : '−'}{money0(Math.abs(d))}</span>
             </button>
           </li>
         );
@@ -427,6 +431,67 @@ export function SegmentBar({ parts, total, fmt }: { parts: { name: string; value
   );
 }
 
+/* ── Flow list: the phone version of the Sankey. One split bar, then each part with its pieces indented under it ── */
+
+export interface FlowGroup {
+  name: string;
+  value: number;
+  color: string;
+  children?: { name: string; value: number; color?: string; onSelect?: () => void }[];
+}
+
+export function FlowList({ title, groups, total, fmt }: { title: React.ReactNode; groups: FlowGroup[]; total: number; fmt: (n: number) => string }) {
+  if (total <= 0) return null;
+  const pct = (v: number, of: number) => `${of > 0 ? Math.round((v / of) * 100) : 0}%`;
+  return (
+    <div className="vz-flowlist">
+      <div className="vz-flowlist-head">{title}</div>
+      <div className="vz-flowlist-bar" role="img" aria-label={groups.map((g) => `${g.name} ${pct(g.value, total)}`).join(', ')}>
+        {groups.filter((g) => g.value > 0).map((g) => <span key={g.name} style={{ flexGrow: g.value, background: g.color }} />)}
+      </div>
+      <ul className="vz-flowlist-rows">
+        <li className="vz-flowlist-row vz-flowlist-head" aria-hidden="true">
+          <span>Where it went</span>
+          <span>Amount</span>
+          <span>Share</span>
+        </li>
+        {groups.map((g) => (
+          <li key={g.name}>
+            <div className="vz-flowlist-row vz-flowlist-row--group">
+              <span className="vz-flowlist-name"><span className="vz-dot" style={{ background: g.color }} />{g.name}</span>
+              <span className="vz-num">{fmt(g.value)}</span>
+              <span className="vz-flowlist-pct">{pct(g.value, total)}</span>
+            </div>
+            {g.children && g.children.length > 0 && (
+              <ul className="vz-flowlist-kids">
+                {g.children.map((c) => {
+                  const body = (
+                    <>
+                      <span className="vz-flowlist-name">
+                        {c.color && <span className="vz-dot" style={{ background: c.color }} />}
+                        {c.name}
+                      </span>
+                      <span className="vz-num">{fmt(c.value)}</span>
+                      <span className="vz-flowlist-pct">{pct(c.value, g.value)}</span>
+                    </>
+                  );
+                  return (
+                    <li key={c.name}>
+                      {c.onSelect
+                        ? <button type="button" className="vz-flowlist-row vz-flowlist-row--btn" onClick={c.onSelect}>{body}</button>
+                        : <div className="vz-flowlist-row">{body}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /* ── Sankey: money flowing left to right through up to four columns ── */
 
 export interface FlowNode {
@@ -436,6 +501,8 @@ export interface FlowNode {
   color: string;
   /** Emphasized nodes carry a bold label and their share of the total. */
   strong?: boolean;
+  /** Clicking the node opens its transactions */
+  onSelect?: () => void;
 }
 export interface FlowLink {
   from: string;
@@ -446,6 +513,8 @@ export interface FlowLink {
 export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: FlowNode[]; links: FlowLink[]; total: number; height?: number; fmt: (n: number) => string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [lit, setLit] = useState<string | null>(null);
+  // The band under the pointer, and where to show its amount
+  const [tip, setTip] = useState<{ link: FlowLink; x: number; y: number } | null>(null);
   const nodeW = 10;
   const cols = Math.max(...nodes.map((n) => n.column)) + 1;
   const leftPad = 96;
@@ -455,34 +524,67 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
     links.filter((l) => l.to === id).reduce((s, l) => s + l.value, 0),
     links.filter((l) => l.from === id).reduce((s, l) => s + l.value, 0),
   );
-  // Every node gets at least a label's height, so small bills don't pile their names on each other.
+  // Room each node needs: the last column a label row, the middle column a label line above the node.
   // A dollar stays the same height in every column; the scale shrinks until the tallest column fits.
-  const gap = 8;
-  const slot = (c: number) => (c === cols - 1 ? 22 : c === 0 ? 0 : 44);
+  const gap = 10;
+  const tagH = 26;
+  const isMid = (c: number) => c > 0 && c < cols - 1;
+  const room = (n: FlowNode, k: number) => {
+    const h = Math.max(value(n.id) * k, 3);
+    if (n.column === cols - 1) return Math.max(h, 22);
+    return isMid(n.column) ? h + tagH : h;
+  };
   const extent = (k: number) => Math.max(...Array.from({ length: cols }, (_, c) => {
     const col = nodes.filter((n) => n.column === c);
-    return col.reduce((s, n) => s + Math.max(value(n.id) * k, slot(c)), 0) + gap * Math.max(col.length - 1, 0);
+    return col.reduce((s, n) => s + room(n, k), 0) + gap * Math.max(col.length - 1, 0);
   }));
   let k = height / Math.max(total, 1);
-  for (let i = 0; i < 6 && extent(k) > height; i++) k *= Math.max(0.5, (height - 40) / extent(k));
+  for (let i = 0; i < 8 && extent(k) > height; i++) k *= Math.max(0.5, (height - 40) / extent(k));
   const h0 = Math.max(height, extent(k));
   const pos = new Map<string, { x: number; y: number; h: number; out: number; inn: number }>();
-  for (let c = 0; c < cols; c++) {
+  const place = (n: FlowNode, top: number) => {
+    const h = Math.max(value(n.id) * k, 3);
+    const r = room(n, k);
+    // Middle nodes sit under their label line; last-column nodes centre in their label row
+    const y = isMid(n.column) ? top + tagH : top + (r - h) / 2;
+    pos.set(n.id, { x: colX(n.column), y, h, out: 0, inn: 0 });
+  };
+  for (let c = 0; c < cols - 1; c++) {
     const col = nodes.filter((n) => n.column === c);
-    const sum = col.reduce((s, n) => s + Math.max(value(n.id) * k, slot(c)), 0) + gap * Math.max(col.length - 1, 0);
+    const sum = col.reduce((s, n) => s + room(n, k), 0) + gap * Math.max(col.length - 1, 0);
     let yy = (h0 - sum) / 2;
-    for (const n of col) {
-      const h = Math.max(value(n.id) * k, 2);
-      const room = Math.max(h, slot(c));
-      pos.set(n.id, { x: colX(c), y: yy + (room - h) / 2, h, out: 0, inn: 0 });
-      yy += room + gap;
-    }
+    for (const n of col) { place(n, yy); yy += room(n, k) + gap; }
+  }
+  // Last column: each parent's pieces form a block centred on the parent, so bands run mostly level.
+  // Blocks keep their order and are nudged apart where they would overlap, then the whole column is kept in view.
+  const lastCol = nodes.filter((n) => n.column === cols - 1);
+  const parentOf = (n: FlowNode) => links.find((l) => l.to === n.id)?.from ?? '';
+  const blocks: { parent: string; items: FlowNode[]; size: number; top: number }[] = [];
+  for (const n of lastCol) {
+    const par = parentOf(n);
+    const b = blocks[blocks.length - 1];
+    if (b && b.parent === par) b.items.push(n);
+    else blocks.push({ parent: par, items: [n], size: 0, top: 0 });
+  }
+  for (const b of blocks) {
+    b.size = b.items.reduce((s, n) => s + room(n, k), 0) + gap * (b.items.length - 1);
+    const pp = pos.get(b.parent);
+    b.top = pp ? pp.y + pp.h / 2 - b.size / 2 : 0;
+  }
+  for (let i = 1; i < blocks.length; i++) blocks[i].top = Math.max(blocks[i].top, blocks[i - 1].top + blocks[i - 1].size + gap * 2);
+  const overflow = blocks.length ? blocks[blocks.length - 1].top + blocks[blocks.length - 1].size - h0 : 0;
+  if (overflow > 0) for (const b of blocks) b.top -= overflow;
+  const under = blocks.length ? -blocks[0].top : 0;
+  if (under > 0) for (const b of blocks) b.top += under;
+  for (const b of blocks) {
+    let yy = b.top;
+    for (const n of b.items) { place(n, yy); yy += room(n, k) + gap; }
   }
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const touches = (l: FlowLink) => !lit || l.from === lit || l.to === lit;
 
   return (
-    <div className="vz-chart vz-sankey" ref={ref} onMouseLeave={() => setLit(null)}>
+    <div className="vz-chart vz-sankey" ref={ref} onMouseLeave={() => { setLit(null); setTip(null); }}>
       {width > 0 && (
         <>
           <svg width={width} height={h0} role="img" aria-label={`Where ${fmt(total)} went`}>
@@ -502,12 +604,16 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               return (
                 <path
                   key={`${l.from}-${l.to}`}
-                  className={`vz-flow${lit ? (touches(l) ? ' is-lit' : ' is-dim') : ''}`}
+                  className={`vz-flow${tip?.link === l ? ' is-lit' : lit ? (touches(l) ? ' is-lit' : ' is-dim') : ''}`}
                   d={`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}V${y1 + h}C${mx},${y1 + h} ${mx},${y0 + h} ${x0},${y0 + h}Z`}
                   style={{ fill: to.color }}
-                >
-                  <title>{`${nodeById.get(l.from)?.label} to ${to.label}: ${fmt(l.value)}`}</title>
-                </path>
+                  onMouseMove={(e) => {
+                    const r = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
+                    setLit(null);
+                    setTip({ link: l, x: e.clientX - r.left, y: e.clientY - r.top });
+                  }}
+                  onMouseLeave={() => setTip(null)}
+                />
               );
             })}
             {nodes.map((n) => {
@@ -519,7 +625,12 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               const v = value(n.id);
               const dim = lit && lit !== n.id && !links.some((l) => (l.from === lit && l.to === n.id) || (l.to === lit && l.from === n.id));
               return (
-                <g key={n.id} className={dim ? 'vz-node-g is-dim' : 'vz-node-g'} onMouseEnter={() => setLit(n.id)}>
+                <g
+                  key={n.id}
+                  className={`vz-node-g${dim ? ' is-dim' : ''}${n.onSelect ? ' is-link' : ''}`}
+                  onMouseEnter={() => setLit(n.id)}
+                  {...(n.onSelect ? { ...hitProps(`${n.label}: ${money0(v)}, show transactions`, false, n.onSelect, () => setLit(n.id), () => setLit(null)), onClick: n.onSelect } : {})}
+                >
                   {/* A generous invisible target: the node and its label row */}
                   <rect className="vz-hit" x={p.x - (first ? leftPad : 4)} y={cy - 12} width={last ? width - p.x : nodeW + (first ? leftPad + 4 : 8)} height={24} />
                   <rect x={p.x} y={p.y} width={nodeW} height={p.h} rx={3} style={{ fill: n.color }} />
@@ -539,8 +650,24 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               );
             })}
           </svg>
-          {/* Middle labels sit on a small plate, so the bands behind them don't make them hard to read */}
-          {nodes.filter((n) => n.column > 0 && n.column < cols - 1).map((n) => {
+          {tip && (() => {
+            const from = nodeById.get(tip.link.from);
+            const to = nodeById.get(tip.link.to);
+            const ofIncome = (tip.link.value / Math.max(total, 1)) * 100;
+            const fromTotal = value(tip.link.from);
+            const ofSource = fromTotal > 0 && from?.column !== 0 ? (tip.link.value / fromTotal) * 100 : null;
+            // Stay inside the chart: flip to the left of the pointer near the right edge
+            const left = tip.x + 220 > width ? { right: width - tip.x + 12 } : { left: tip.x + 12 };
+            return (
+              <div className="vz-tip vz-tip--side vz-tip--flow" style={{ ...left, top: tip.y }}>
+                <div className="vz-tip-head"><span>{to?.label}</span><strong>{fmt(tip.link.value)}</strong></div>
+                <div className="vz-tip-row"><span>Share of income</span><span>{ofIncome.toFixed(0)}%</span></div>
+                {ofSource !== null && <div className="vz-tip-row"><span>Share of {from?.label.toLowerCase()}</span><span>{ofSource.toFixed(0)}%</span></div>}
+              </div>
+            );
+          })()}
+          {/* Middle labels: one line above each node, in the space kept for it, never over a band */}
+          {nodes.filter((n) => isMid(n.column)).map((n) => {
             const p = pos.get(n.id);
             if (!p) return null;
             const v = value(n.id);
@@ -548,7 +675,7 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
               <span
                 key={n.id}
                 className={`vz-node-tag${n.strong ? ' vz-node-tag--strong' : ''}`}
-                style={{ left: p.x + nodeW + 8, top: p.y + p.h / 2 }}
+                style={{ left: p.x, top: p.y - 6 }}
                 onMouseEnter={() => setLit(n.id)}
               >
                 <span className="vz-node-tag-label">{n.label}</span>

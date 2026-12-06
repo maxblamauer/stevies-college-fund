@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CategoriesSettings } from './CategoriesSettings';
+import type { CustomCategory } from '../types';
+import { allCategories, categoriesVersion } from '../lib/categoryGroups';
 import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, writeBatch, where, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
@@ -8,7 +11,6 @@ import { extractMerchantPattern } from '../lib/categorize';
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { BudgetGoal, CardProfile, FixedExpense, IncomeSource } from '../types';
-import { CATEGORIES } from '../types';
 import { ThemeSettings } from './ThemeSettings';
 
 interface Mapping {
@@ -34,6 +36,8 @@ interface Props {
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   householdName: string;
   inviteCode: string;
+  customCategories: CustomCategory[];
+  onCustomCategoriesChange: (next: CustomCategory[]) => void;
   /** Unused: mode now lives in Settings › Theme (ThemeSettings reads it from ThemeContext). */
   theme?: 'light' | 'dark';
   onThemeChange?: (theme: 'light' | 'dark') => void;
@@ -75,7 +79,7 @@ function monthRange(from: string, to: string): string {
   return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
 }
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -128,9 +132,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   const [yearBusy, setYearBusy] = useState<string | null>(null);
   const [expandedMappingGroups, setExpandedMappingGroups] = useState<Set<string>>(new Set());
 
+  const catVersion = categoriesVersion();
   const categorySelectOptions = useMemo((): { value: string; label: string }[] => {
-    const seen = new Set<string>([...CATEGORIES]);
-    const out: { value: string; label: string }[] = CATEGORIES.map((c) => ({ value: c, label: c }));
+    const cats = allCategories();
+    const seen = new Set<string>(cats);
+    const out: { value: string; label: string }[] = cats.map((c) => ({ value: c, label: c }));
     for (const m of mappings) {
       if (!seen.has(m.category)) {
         seen.add(m.category);
@@ -138,7 +144,9 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       }
     }
     return out.sort((a, b) => a.label.localeCompare(b.label));
-  }, [mappings]);
+    // catVersion: recompute when the household adds a category
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mappings, catVersion]);
 
   const normalizeMappingPattern = (raw: string) => raw.trim().toLowerCase();
 
@@ -471,11 +479,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
 
       const descriptions = Array.from(merchantMap.values());
       const generateMappings = httpsCallable<
-        { descriptions: string[]; pdfText: string },
+        { descriptions: string[]; pdfText: string; customCategories?: string[] },
         GenerateResult
       >(functions, 'generateMappings');
 
-      const result = await generateMappings({ descriptions, pdfText });
+      const result = await generateMappings({ descriptions, pdfText, customCategories: customCategories.map((c) => c.name) });
 
       // Save card profile
       const profile: Omit<CardProfile, 'id'> = {
@@ -595,7 +603,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       setAddCardError(err instanceof Error ? err.message : 'Something went wrong.');
       setAddCardStep('upload');
     }
-  }, [householdId, newCardLabel, mappings, fetchCardProfiles, fetchMappings]);
+  }, [householdId, newCardLabel, mappings, fetchCardProfiles, fetchMappings, customCategories]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -1000,6 +1008,12 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 <td className="mapping-cell-primary">
                   <strong>{e.label}</strong>
                   {e.endDate && <span className="fixed-expense-ended"> (ended)</span>}
+                  {/* Totals only count a bill from its start month, so show it */}
+                  {e.startDate && (
+                    <span className="income-earlier">
+                      {e.endDate ? monthRange(e.startDate.slice(0, 7), e.endDate.slice(0, 7)) : `Since ${monthName(e.startDate.slice(0, 7))}`}
+                    </span>
+                  )}
                 </td>
                 <td className="mapping-cell-meta fixed-expense-amount">
                   ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
@@ -1188,7 +1202,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                   style={{ marginBottom: 0 }}
                 >
                   <option value="">Select category...</option>
-                  {CATEGORIES
+                  {allCategories()
                     .filter((c) => c !== 'Payment' && !budgetGoals.some((bg) => bg.category === c))
                     .map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -1387,6 +1401,8 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           <p className="login-error household-inline-error edit-card-panel-error">{incomeError}</p>
         )}
       </Modal>
+
+      <CategoriesSettings householdId={householdId} categories={customCategories} onChange={onCustomCategoriesChange} />
 
       {/* Mappings Section */}
       <h2 className="mappings-page-section-title">Category mappings</h2>

@@ -19,11 +19,17 @@ export const generateMappings = onCall(
       throw new HttpsError('unauthenticated', 'Must be signed in');
     }
 
-    const { descriptions, pdfText, jointCardholders } = request.data as {
+    const { descriptions, pdfText, jointCardholders, customCategories } = request.data as {
       descriptions: string[];
       pdfText?: string;
       jointCardholders?: string[];
+      /** The household's own categories (Settings › Categories), offered alongside the built-in ones */
+      customCategories?: string[];
     };
+    const extra = Array.isArray(customCategories)
+      ? customCategories.filter((c) => typeof c === 'string' && c.trim() && c.length <= 30).slice(0, 30).map((c) => c.trim())
+      : [];
+    const categories = [...CATEGORIES.filter((c) => c !== 'Other'), ...extra.filter((c) => !CATEGORIES.includes(c)), 'Other'];
 
     if (!Array.isArray(descriptions) || descriptions.length === 0) {
       throw new HttpsError('invalid-argument', 'descriptions must be a non-empty array');
@@ -58,7 +64,7 @@ Determine:
 2. CATEGORIZE THESE MERCHANTS into spending categories:
 
 Categories (use EXACTLY one):
-${CATEGORIES.join('\n')}
+${categories.join('\n')}
 
 Merchant descriptions:
 ${capped.map((d, i) => `${i + 1}. "${d}"`).join('\n')}
@@ -104,7 +110,7 @@ Return ONLY this JSON structure. No markdown fences, no explanation:
     }
 
     // Validate mappings
-    const validCategories = new Set(CATEGORIES);
+    const validCategories = new Set(categories);
     result.mappings = result.mappings.filter(
       (m) => m.merchantPattern && typeof m.merchantPattern === 'string' &&
              m.category && validCategories.has(m.category)

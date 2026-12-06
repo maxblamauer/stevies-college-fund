@@ -3,8 +3,8 @@
  * Income − fixed bills − card spending = left over, drawn as one flow, then month by month.
  */
 import { categoryColor } from '../../lib/appearance';
-import { CardRows, Sankey, SegmentBar, SignedColumns, type FlowLink, type FlowNode } from './charts';
-import { findRecurring, fixedForMonth, incomeInMonth, groupOf, groupTotals, money0, shortDate, type ViewData } from './data';
+import { CardRows, FlowList, Sankey, SignedColumns, type FlowLink, type FlowNode } from './charts';
+import { findRecurring, fixedForMonth, incomeInMonth, groupOf, groupTotals, money0, shortDate, type ViewData, merchantFocus, merchantNamer } from './data';
 
 const FIXED_COLOR = '#8f9aa6';
 const CARD_COLOR = 'var(--chart-accent)';
@@ -49,7 +49,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
   const topGroups = groups.slice(0, MAX_ITEMS);
   const restGroups = groups.slice(MAX_ITEMS).reduce((s, g) => s + g.total, 0);
   const cardParts = [
-    ...topGroups.map((g) => ({ name: g.name, value: g.total, color: categoryColor(g.name) })),
+    ...topGroups.map((g) => ({ name: g.name, value: g.total, color: categoryColor(g.name), onSelect: () => data.onOpen({ category: g.name }) })),
     ...(restGroups > 0 ? [{ name: 'Everything else', value: restGroups, color: categoryColor('Other') }] : []),
   ];
   const fixedTop = fixedItems.slice(0, MAX_ITEMS - 1);
@@ -85,13 +85,14 @@ export function CashFlowView({ data }: { data: ViewData }) {
     links.push({ from: 'fixed', to: `f:${i}`, value: p.value });
   });
   cardParts.forEach((p, i) => {
-    nodes.push({ id: `c:${i}`, label: p.name, column: 2, color: p.color });
+    nodes.push({ id: `c:${i}`, label: p.name, column: 2, color: p.color, onSelect: 'onSelect' in p ? p.onSelect : undefined });
     links.push({ from: 'card', to: `c:${i}`, value: p.value });
   });
   const flowTotal = Math.max(income, fixed + card);
 
   // Charges that come back every month on the card, like subscriptions and phone bills
   const recurring = findRecurring(txns, periods, focusIndex);
+  const recurringNamer = merchantNamer(txns);
   const recurringMonthly = recurring.reduce((s, r) => s + r.amount, 0);
   const statusText = (r: (typeof recurring)[number]) =>
     r.status === 'new'
@@ -144,7 +145,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
         <div className="vz-card-head">
           <div>
             <h3>Where the money went: {periodLabel}</h3>
-            <p className="vz-sub">Band widths show amounts.{yearly ? ' Select a month below to see just that month.' : ''}</p>
+            <p className="vz-sub"><span className="vz-only-wide-inline">Band widths show amounts. </span>{yearly ? 'Select a month below to see just that month.' : ''}</p>
           </div>
         </div>
         {income > 0 && (
@@ -152,25 +153,26 @@ export function CashFlowView({ data }: { data: ViewData }) {
             <Sankey nodes={nodes} links={links} total={flowTotal} height={360} fmt={fmt} />
           </div>
         )}
-        <div className={income > 0 ? 'vz-only-narrow vz-stack' : 'vz-stack'}>
-          {income > 0 && (
-            <div>
-              <h4 className="vz-h4">Income of <span className="vz-money">{money0(income)}</span></h4>
-              <SegmentBar
-                total={Math.max(income, fixed + card)}
-                parts={[
-                  { name: 'Fixed bills', value: fixed, color: FIXED_COLOR },
-                  { name: 'Card spending', value: card, color: CARD_COLOR },
-                  ...(left > 0 ? [{ name: 'Left over', value: left, color: LEFT_COLOR }] : []),
-                ]}
-                fmt={fmt}
-              />
-            </div>
+        <div className={income > 0 ? 'vz-only-narrow' : undefined}>
+          {income > 0 ? (
+            <FlowList
+              title={<>Income of <span className="vz-money">{money0(income)}</span></>}
+              total={Math.max(income, fixed + card)}
+              fmt={fmt}
+              groups={[
+                { name: 'Fixed bills', value: fixed, color: FIXED_COLOR, children: fixedParts },
+                { name: 'Card spending', value: card, color: CARD_COLOR, children: cardParts },
+                ...(left > 0 ? [{ name: 'Left over', value: left, color: LEFT_COLOR }] : []),
+              ]}
+            />
+          ) : (
+            <FlowList
+              title={<>Card spending of <span className="vz-money">{money0(card)}</span></>}
+              total={card}
+              fmt={fmt}
+              groups={cardParts}
+            />
           )}
-          <div>
-            <h4 className="vz-h4">Card spending of <span className="vz-money">{money0(card)}</span></h4>
-            <SegmentBar total={card} parts={cardParts} fmt={fmt} />
-          </div>
         </div>
       </section>
 
@@ -184,7 +186,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
             <ul className="vz-rows vz-rows--lined vz-rows--wide">
               {recurring.slice(0, 8).map((r) => (
                 <li key={r.name}>
-                  <button type="button" className="vz-purchase vz-link" onClick={() => data.onCategoryClick(r.category)}>
+                  <button type="button" className="vz-purchase vz-link" onClick={() => data.onOpen({ merchant: merchantFocus(txns, recurringNamer, r.name, ' ') })}>
                     <span className="vz-dot" style={{ background: categoryColor(groupOf(r.category)) }} />
                     <span>
                       <span className="vz-purchase-name">

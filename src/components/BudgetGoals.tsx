@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { CATEGORIES } from '../types';
+import { allCategories, categoriesVersion } from '../lib/categoryGroups';
 import type { BudgetGoal } from '../types';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 
@@ -39,9 +39,12 @@ export function BudgetGoals({ householdId }: Props) {
   useEffect(() => { loadData(); }, [loadData]);
 
   const usedCategories = useMemo(() => new Set(goals.map((g) => g.category)), [goals]);
+  const catVersion = categoriesVersion();
   const availableCategories = useMemo(
-    () => CATEGORIES.filter((c) => !usedCategories.has(c) && c !== 'Payment'),
-    [usedCategories]
+    () => allCategories().filter((c) => !usedCategories.has(c) && c !== 'Payment'),
+    // catVersion: recompute when the household adds a category
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [usedCategories, catVersion]
   );
 
   const handleAdd = async () => {

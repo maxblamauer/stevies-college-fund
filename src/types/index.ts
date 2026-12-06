@@ -94,3 +94,24 @@ export const CATEGORIES = [
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];
+
+/**
+ * What a click on the dashboard opens in Transactions. Clicking a thing (category, merchant, purchase,
+ * budget, recurring charge) always opens Transactions filtered to it; clicking a month or day stays put.
+ */
+export interface TxnFocus {
+  category?: string;
+  /** A merchant as the dashboard names it, with the raw statement lines that make it up */
+  merchant?: { name: string; descriptions: string[] };
+  /** One day, YYYY-MM-DD */
+  date?: string;
+  /** The statement the chart was showing, when it differs from the dashboard's picker */
+  statement?: string;
+}
+
+/** A category the household added (Settings › Categories). */
+export interface CustomCategory {
+  name: string;
+  /** The chart group it shows under, or null to be its own group */
+  parent: string | null;
+}

@@ -878,3 +878,27 @@ td .btn-destructive:hover:not(:disabled),
   .header-signout:hover, .header-signout:active { background: var(--bg-hover); color: var(--text); }
   .header-signout:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; }
 }
+
+/* Transactions opened from a dashboard click: what it's filtered to, each removable */
+.txn-focus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.txn-focus-label { color: var(--text-muted); font-size: 13px; }
+.txn-focus-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-ctl, 999px);
+  background: var(--bg-card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.txn-focus-chip span { color: var(--text-muted); font-size: 16px; line-height: 1; }
+.txn-focus-chip:hover span { color: var(--text); }
+.txn-focus-chip:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; }
+
+/* Desktop header lines up with the page: the brand starts where the content starts and the tabs end where it ends */
+@media (min-width: 641px) {
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: max(24px, calc(50% - 600px + 24px));
+    padding-right: max(24px, calc(50% - 600px + 24px));
+  }
+  .app-header .tabs { justify-self: end; }
+}
+
+.txn-back { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; margin-right: 8px; }
