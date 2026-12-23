@@ -771,6 +771,20 @@ td .btn-destructive:hover:not(:disabled),
   .income-earlier-row .edit-card-field:first-child { grid-column: 1 / -1; }
 }
 
+/* Expense form: short questions, with their details only when they apply */
+.expense-change { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.expense-change legend { padding: 0; margin-bottom: 8px; }
+.expense-choice { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 14px; color: var(--text); cursor: pointer; }
+.expense-choice input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: var(--text); }
+.expense-choice-detail { display: flex; flex-direction: column; gap: 6px; padding-left: 24px; }
+.expense-choice-detail .month-input select { margin: 0; }
+.expense-choice-detail .edit-card-field-hint { margin: 0; padding: 0; }
+.expense-paid-off { display: flex; flex-direction: column; gap: 8px; }
+.expense-history summary { width: fit-content; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+.expense-history summary:hover { color: var(--text); }
+.expense-history-body { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; }
+@media (max-width: 640px) { .expense-choice, .expense-history summary { min-height: 44px; } .expense-history summary { line-height: 44px; } }
+
 /* Statement balances line up on the right, like every other money column */
 .statements-table td.stmt-cell-balance,
 .statements-table th:nth-child(3) { text-align: right; padding-right: 32px; }

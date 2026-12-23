@@ -149,7 +149,8 @@ export function fixedForMonth(expenses: FixedExpense[], key: string): FixedExpen
   const end = `${key}-31`;
   return expenses
     .filter((e) => e.startDate <= end && (!e.endDate || e.endDate >= start))
-    .map((e) => (e.earlier?.length ? { ...e, amount: fixedAmountInMonth(e, key) } : e));
+    .map((e) => (e.earlier?.length ? { ...e, amount: fixedAmountInMonth(e, key) } : e))
+    .filter((e) => e.amount !== 0); // a month at $0 has nothing to show
 }
 
 /* ── Day shading: five steps of the chart color ── */

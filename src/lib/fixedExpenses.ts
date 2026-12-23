@@ -72,3 +72,65 @@ export function monthlyFixedTotal(expenses: FixedExpense[]): number {
     .filter((e) => e.startDate <= today && (!e.endDate || e.endDate >= today))
     .reduce((sum, e) => sum + e.amount, 0);
 }
+
+/* ── Editing an expense ── */
+
+const isMonth = (key: string) => /^\d{4}-\d{2}$/.test(key);
+
+/** The month after 'YYYY-MM' */
+export function nextMonth(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/** The month before 'YYYY-MM' */
+export function prevMonth(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+/** This month as 'YYYY-MM', in local time */
+export function thisMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Each amount an expense has had and the month it started ('YYYY-MM'), oldest first. The last one is the current amount. */
+export function expenseAmounts(e: FixedExpense): { amount: number; from: string }[] {
+  const past = [...(e.earlier ?? [])].sort((a, b) => a.until.localeCompare(b.until));
+  const starts = [e.startDate.slice(0, 7), ...past.map((x) => nextMonth(x.until))];
+  return [...past.map((x) => x.amount), e.amount].map((amount, i) => ({ amount, from: starts[i] }));
+}
+
+/**
+ * Turn a list of amounts and start months into what gets stored. With a last payment month, amounts that
+ * would only start after it are dropped, so the expense ends on what was really being paid.
+ */
+export function buildExpenseHistory(
+  amounts: { amount: number; from: string }[],
+  lastMonth: string | null,
+): { error: string } | { amount: number; startDate: string; endDate: string | null; earlier: { until: string; amount: number }[] } {
+  if (amounts.some((a) => !Number.isFinite(a.amount) || a.amount < 0 || !isMonth(a.from))) {
+    return { error: 'Each amount needs a number (0 is fine) and the month it started.' };
+  }
+  const sorted = [...amounts].sort((a, b) => a.from.localeCompare(b.from));
+  if (sorted.some((a, i) => i > 0 && a.from === sorted[i - 1].from)) {
+    return { error: 'Two amounts start in the same month. Change one of the months or remove one.' };
+  }
+  if (lastMonth !== null && !isMonth(lastMonth)) return { error: 'Pick the month of the last payment.' };
+  const kept = lastMonth ? sorted.filter((a) => a.from <= lastMonth) : sorted;
+  if (!kept.length) return { error: 'The last payment is before this expense started.' };
+
+  const current = kept[kept.length - 1];
+  let endDate: string | null = null;
+  if (lastMonth) {
+    const [y, m] = lastMonth.split('-').map(Number);
+    endDate = `${lastMonth}-${new Date(y, m, 0).getDate()}`;
+  }
+  return {
+    amount: current.amount,
+    startDate: `${kept[0].from}-01`,
+    endDate,
+    earlier: kept.slice(0, -1).map((a, i) => ({ amount: a.amount, until: prevMonth(kept[i + 1].from) })),
+  };
+}

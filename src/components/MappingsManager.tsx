@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CategoriesSettings } from './CategoriesSettings';
 import type { CustomCategory } from '../types';
 import { allCategories, categoriesVersion } from '../lib/categoryGroups';
-import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, writeBatch, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
 import { useDropzone } from 'react-dropzone';
 import { parseStatement, extractText } from '../lib/parser';
 import { extractMerchantPattern } from '../lib/categorize';
+import { buildExpenseHistory, expenseAmounts, nextMonth, thisMonth } from '../lib/fixedExpenses';
 import { MonthInput } from './ui/MonthInput';
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
@@ -67,12 +68,6 @@ function monthName(key: string): string {
   return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'short', year: 'numeric' });
 }
 
-/** The month after 'YYYY-MM' */
-function nextMonth(key: string): string {
-  const [y, m] = key.split('-').map(Number);
-  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-}
-
 /** 'Aug to Oct 2026', 'Dec 2025 to Mar 2026', or 'Aug 2026' for one month */
 function monthRange(from: string, to: string): string {
   if (from === to) return monthName(to);
@@ -108,7 +103,12 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   const [expenseCategory, setExpenseCategory] = useState('Utilities');
   // The month the current amount started ('YYYY-MM'). Earlier amounts each start at their own month.
   const [expenseStartDate, setExpenseStartDate] = useState('');
-  const [expenseEndDate, setExpenseEndDate] = useState('');
+  const [expensePaidOff, setExpensePaidOff] = useState(false);
+  const [expenseLastMonth, setExpenseLastMonth] = useState('');
+  // The amount as saved. Typing a different one asks whether it changed from a month on, or was wrong all along.
+  const [expenseSavedAmount, setExpenseSavedAmount] = useState<number | null>(null);
+  const [expenseChangeKind, setExpenseChangeKind] = useState<'from' | 'fix'>('from');
+  const [expenseChangeFrom, setExpenseChangeFrom] = useState('');
   const [expenseError, setExpenseError] = useState('');
   const [expenseEarlier, setExpenseEarlier] = useState<{ amount: string; from: string }[]>([]);
   const [addingExpense, setAddingExpense] = useState(false);
@@ -218,8 +218,10 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     setExpenseLabel('');
     setExpenseAmount('');
     setExpenseCategory('Utilities');
-    setExpenseStartDate(new Date().toISOString().slice(0, 7));
-    setExpenseEndDate('');
+    setExpenseStartDate(thisMonth());
+    setExpensePaidOff(false);
+    setExpenseLastMonth(thisMonth());
+    setExpenseSavedAmount(null);
     setExpenseEarlier([]);
     setExpenseError('');
   };
@@ -230,11 +232,14 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     setExpenseLabel(e.label);
     setExpenseAmount(String(e.amount));
     setExpenseCategory(e.category);
-    setExpenseEndDate(e.endDate || '');
-    // Stored as a first start date plus each earlier amount's last month; edited as when each amount started
-    const past = [...(e.earlier ?? [])].sort((a, b) => a.until.localeCompare(b.until));
-    setExpenseEarlier(past.map((x, i) => ({ amount: String(x.amount), from: i === 0 ? e.startDate.slice(0, 7) : nextMonth(past[i - 1].until) })));
-    setExpenseStartDate(past.length ? nextMonth(past[past.length - 1].until) : e.startDate.slice(0, 7));
+    setExpensePaidOff(!!e.endDate);
+    setExpenseLastMonth(e.endDate ? e.endDate.slice(0, 7) : thisMonth());
+    setExpenseSavedAmount(e.amount);
+    setExpenseChangeKind('from');
+    setExpenseChangeFrom(thisMonth());
+    const amounts = expenseAmounts(e);
+    setExpenseEarlier(amounts.slice(0, -1).map((a) => ({ amount: String(a.amount), from: a.from })));
+    setExpenseStartDate(amounts[amounts.length - 1].from);
     setExpenseError('');
   };
 
@@ -244,49 +249,37 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     setExpenseError('');
   };
 
+  const expenseAmountChanged = expenseSavedAmount !== null && expenseAmount.trim() !== '' && Number(expenseAmount) !== expenseSavedAmount;
+
   const saveExpense = async () => {
     const label = expenseLabel.trim();
     if (!label) { setExpenseError('Name is required.'); return; }
     const amount = parseFloat(expenseAmount);
-    if (!amount || amount <= 0) { setExpenseError('Enter a valid amount.'); return; }
-    const since = expenseStartDate.slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(since)) { setExpenseError('Pick the month this amount started.'); return; }
-    const rows = expenseEarlier
+    if (!Number.isFinite(amount) || amount < 0) { setExpenseError('Enter the monthly amount. 0 is fine.'); return; }
+    const amounts = expenseEarlier
       .filter((e) => e.amount.trim() || e.from)
       .map((e) => ({ amount: parseFloat(e.amount), from: e.from }));
-    if (rows.some((e) => !e.amount || e.amount <= 0 || !/^\d{4}-\d{2}$/.test(e.from))) {
-      setExpenseError('Each earlier amount needs an amount and the month it started.');
-      return;
+    if (expenseAmountChanged && expenseChangeKind === 'from') {
+      if (expenseChangeFrom <= expenseStartDate) {
+        setExpenseError(`The old amount started in ${monthName(expenseStartDate)}. Pick a later month, or choose “I entered it wrong”.`);
+        return;
+      }
+      amounts.push({ amount: expenseSavedAmount!, from: expenseStartDate }, { amount, from: expenseChangeFrom });
+    } else {
+      amounts.push({ amount, from: expenseStartDate });
     }
-    rows.sort((a, b) => a.from.localeCompare(b.from));
-    if (rows.some((e, i) => e.from >= since || (i > 0 && e.from === rows[i - 1].from))) {
-      setExpenseError('Each earlier amount has to start before the next one, and before the current amount.');
-      return;
-    }
-    // Each earlier amount runs until the month before the next one starts
-    const prevMonth = (key: string) => {
-      const [y, m] = key.split('-').map(Number);
-      return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
-    };
-    const earlier = rows.map((e, i) => ({ amount: e.amount, until: prevMonth(i + 1 < rows.length ? rows[i + 1].from : since) }));
-    const startDate = `${rows.length ? rows[0].from : since}-01`;
+    const built = buildExpenseHistory(amounts, expensePaidOff ? expenseLastMonth : null);
+    if ('error' in built) { setExpenseError(built.error); return; }
     setExpenseError('');
 
-    const data: Omit<FixedExpense, 'id'> = {
-      label,
-      amount,
-      category: expenseCategory,
-      frequency: 'monthly',
-      startDate,
-      ...(expenseEndDate ? { endDate: expenseEndDate } : {}),
-      earlier,
-    };
+    const { endDate, ...history } = built;
+    const data: Omit<FixedExpense, 'id'> = { label, category: expenseCategory, frequency: 'monthly', ...history };
 
     try {
       if (editingExpenseId) {
-        await updateDoc(doc(db, 'households', householdId, 'fixedExpenses', editingExpenseId), data);
+        await updateDoc(doc(db, 'households', householdId, 'fixedExpenses', editingExpenseId), { ...data, endDate: endDate ?? deleteField() });
       } else {
-        await addDoc(collection(db, 'households', householdId, 'fixedExpenses'), data);
+        await addDoc(collection(db, 'households', householdId, 'fixedExpenses'), endDate ? { ...data, endDate } : data);
       }
       closeExpenseModal();
       fetchFixedExpenses();
@@ -1035,7 +1028,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
               <tr key={e.id}>
                 <td className="mapping-cell-primary">
                   <strong>{e.label}</strong>
-                  {e.endDate && <span className="fixed-expense-ended"> (ended)</span>}
+                  {e.endDate && e.endDate.slice(0, 7) <= thisMonth() && <span className="fixed-expense-ended"> (ended)</span>}
                   {/* Totals only count a bill from its start month, so show it */}
                   {e.startDate && (
                     <span className="income-earlier">
@@ -1091,7 +1084,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         open={addingExpense || editingExpenseId !== null}
         onClose={closeExpenseModal}
         title={editingExpenseId ? 'Edit expense' : 'Add fixed expense'}
-        description="If the amount has changed, add what it used to be and when that started. Past months use the amount you paid then."
       >
         <ModalBodyPanel>
           <div className="edit-card-panel-fields">
@@ -1117,6 +1109,26 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 onChange={(e) => setExpenseAmount(e.target.value)}
               />
             </label>
+            {expenseAmountChanged && (
+              <fieldset className="expense-change">
+                <legend className="edit-card-field-label">What happened?</legend>
+                <label className="expense-choice">
+                  <input type="radio" name="expense-change" checked={expenseChangeKind === 'from'} onChange={() => setExpenseChangeKind('from')} />
+                  <span>The amount changed</span>
+                </label>
+                {expenseChangeKind === 'from' && (
+                  <div className="expense-choice-detail">
+                    <span className="edit-card-field-label">New amount starts</span>
+                    <MonthInput label="New amount starts" value={expenseChangeFrom} onChange={setExpenseChangeFrom} />
+                    <span className="edit-card-field-hint">Months before that stay at ${expenseSavedAmount!.toLocaleString('en-CA', { minimumFractionDigits: 2 })}.</span>
+                  </div>
+                )}
+                <label className="expense-choice">
+                  <input type="radio" name="expense-change" checked={expenseChangeKind === 'fix'} onChange={() => setExpenseChangeKind('fix')} />
+                  <span>I entered it wrong</span>
+                </label>
+              </fieldset>
+            )}
             <label className="edit-card-field">
               <span className="edit-card-field-label">Category</span>
               <FilterSelect
@@ -1126,64 +1138,83 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 options={categorySelectOptions}
               />
             </label>
-            <label className="edit-card-field">
-              <span className="edit-card-field-label">Since <span className="edit-card-field-hint">(the month this amount started)</span></span>
-              <MonthInput label="Since" value={expenseStartDate} onChange={setExpenseStartDate} />
-            </label>
-            <label className="edit-card-field">
-              <span className="edit-card-field-label">End date <span className="edit-card-field-hint">(optional, leave blank if ongoing)</span></span>
-              <input
-                type="date"
-                className="household-input"
-                value={expenseEndDate}
-                onChange={(e) => setExpenseEndDate(e.target.value)}
-              />
-            </label>
-            {expenseEarlier.length > 0 && (
-              <div className="income-earlier-list">
-                <span className="edit-card-field-label">Earlier amounts</span>
-                {expenseEarlier.map((e, i) => (
-                  <div key={i} className="income-earlier-row">
-                    <label className="edit-card-field">
-                      <span className="sr-only">Monthly amount before</span>
-                      <input
-                        type="number"
-                        className="household-input"
-                        placeholder="Monthly amount"
-                        min="0"
-                        step="0.01"
-                        value={e.amount}
-                        onChange={(ev) => setExpenseEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, amount: ev.target.value } : x)))}
-                      />
-                    </label>
-                    <label className="edit-card-field">
-                      <span className="income-earlier-until">from</span>
-                      <MonthInput
-                        label="Month this amount started"
-                        value={e.from}
-                        onChange={(v) => setExpenseEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, from: v } : x)))}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="income-earlier-remove"
-                      aria-label="Remove this earlier amount"
-                      title="Remove"
-                      onClick={() => setExpenseEarlier((xs) => xs.filter((_, j) => j !== i))}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                    </button>
-                  </div>
-                ))}
+            {!editingExpenseId && (
+              <div className="edit-card-field">
+                <span className="edit-card-field-label">First payment</span>
+                <MonthInput label="First payment" value={expenseStartDate} onChange={setExpenseStartDate} />
               </div>
             )}
-            <button
-              type="button"
-              className="btn btn-xs income-earlier-add"
-              onClick={() => setExpenseEarlier((xs) => [...xs, { amount: '', from: '' }])}
-            >
-              Add an earlier amount
-            </button>
+            <div className="expense-paid-off">
+              <label className="expense-choice">
+                <input type="checkbox" checked={expensePaidOff} onChange={(e) => setExpensePaidOff(e.target.checked)} />
+                <span>Paid off or cancelled</span>
+              </label>
+              {expensePaidOff && (
+                <div className="expense-choice-detail">
+                  <span className="edit-card-field-label">Last payment</span>
+                  <MonthInput label="Last payment" value={expenseLastMonth} onChange={setExpenseLastMonth} />
+                  <span className="edit-card-field-hint">Earlier months keep what you paid. Nothing is counted after this.</span>
+                </div>
+              )}
+            </div>
+            <details className="expense-history" key={editingExpenseId ?? 'new'}>
+              <summary>Past amounts{editingExpenseId ? ' and start date' : ''}</summary>
+              <div className="expense-history-body">
+                {editingExpenseId && (
+                  <div className="edit-card-field">
+                    <span className="edit-card-field-label">
+                      ${(expenseSavedAmount ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })} started
+                    </span>
+                    <MonthInput label="Month this amount started" value={expenseStartDate} onChange={setExpenseStartDate} />
+                  </div>
+                )}
+                {expenseEarlier.length > 0 && (
+                  <div className="income-earlier-list">
+                    <span className="edit-card-field-label">Earlier amounts</span>
+                    {expenseEarlier.map((e, i) => (
+                      <div key={i} className="income-earlier-row">
+                        <label className="edit-card-field">
+                          <span className="sr-only">Monthly amount before</span>
+                          <input
+                            type="number"
+                            className="household-input"
+                            placeholder="Monthly amount"
+                            min="0"
+                            step="0.01"
+                            value={e.amount}
+                            onChange={(ev) => setExpenseEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, amount: ev.target.value } : x)))}
+                          />
+                        </label>
+                        <label className="edit-card-field">
+                          <span className="income-earlier-until">from</span>
+                          <MonthInput
+                            label="Month this amount started"
+                            value={e.from}
+                            onChange={(v) => setExpenseEarlier((xs) => xs.map((x, j) => (j === i ? { ...x, from: v } : x)))}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="income-earlier-remove"
+                          aria-label="Remove this earlier amount"
+                          title="Remove"
+                          onClick={() => setExpenseEarlier((xs) => xs.filter((_, j) => j !== i))}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-xs income-earlier-add"
+                  onClick={() => setExpenseEarlier((xs) => [...xs, { amount: '', from: '' }])}
+                >
+                  Add an earlier amount
+                </button>
+              </div>
+            </details>
           </div>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
