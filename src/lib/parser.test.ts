@@ -5,6 +5,8 @@ vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }))
 
 import { parseStatementText } from './parser';
 import type { CardProfile } from '../types';
+import { buildStatementYearMap, statementYear, transactionYear } from './statementYear';
+import { offsetStatementLabel } from './statementMonthOffset';
 
 /** Statement text as pdf.js gives it: one line per text run. Made-up names and amounts. */
 const lines = (...l: string[]) => l.join('\n');
@@ -97,19 +99,62 @@ describe('statements that cross into a new year', () => {
     expect(parsed.periodEnd).toBe('2027-01-03');
   });
 
-  // BUG (found by these tests, not fixed yet): December charges get the January closing year,
-  // so they land a year in the future (2027-12-05 instead of 2026-12-05).
-  it.fails('dates December charges in the previous year', () => {
+  it('dates December charges in the previous year', () => {
     const parsed = parseStatementText(DEC_JAN, []);
-    expect(parsed.transactions.map((t) => t.transDate)).toEqual(['2026-12-05', '2027-01-02']);
+    expect(parsed.transactions.map((t) => [t.transDate, t.postingDate])).toEqual([
+      ['2026-12-05', '2026-12-07'],
+      ['2027-01-02', '2027-01-03'],
+    ]);
   });
 
-  it.fails('does the same for statements from other banks', () => {
+  it('does the same for statements from other banks', () => {
     const parsed = parseStatementText(
       'Statement date: 01/15/2026 Statement period: 12/16/2025 to 01/15/2026 New balance: $15.25 12/20 STARBUCKS 5.25 01/03 GROCER 10.00',
       [],
     );
-    expect(parsed.transactions.map((t) => t.transDate).sort()).toEqual(['2025-12-20', '2026-01-03']);
+    expect(parsed.transactions.map((t) => t.transDate)).toEqual(['2026-01-03', '2025-12-20']);
+  });
+
+  it('moves January charges forward when the statement text gives the earlier year', () => {
+    const parsed = parseStatementText(
+      'Statement period: Dec 16, 2025 to Jan 15, 2026 Dec 20 STARBUCKS 5.25 Jan 3 GROCER 10.00',
+      [],
+    );
+    expect(parsed.periodStart).toBe('2025-12-16');
+    expect(parsed.periodEnd).toBe('2026-01-15');
+    expect(parsed.transactions.map((t) => t.transDate)).toEqual(['2026-01-03', '2025-12-20']);
+  });
+
+  it('leaves a statement inside one year alone', () => {
+    expect(parseStatementText(BMO, []).transactions.map((t) => t.transDate))
+      .toEqual(['2026-10-05', '2026-10-28', '2026-11-02', '2026-10-10']);
+  });
+
+  describe('with the statement month offset setting', () => {
+    // The offset decides which month and year a statement counts in, from the statement's date.
+    // Purchase dates are never shifted; every purchase follows its statement.
+    const parsed = parseStatementText(DEC_JAN, []);
+    const stmt = { id: 's1', statementDate: parsed.statementDate };
+    const yearsOf = (offset: number) => {
+      const map = buildStatementYearMap([stmt], offset);
+      return parsed.transactions.map((t) => transactionYear({ statementId: 's1', transDate: t.transDate }, map));
+    };
+
+    it('counts a Jan 3 statement and all its purchases in the new year with no offset', () => {
+      expect(statementYear(parsed.statementDate, 0)).toBe('2027');
+      expect(yearsOf(0)).toEqual(['2027', '2027']);
+      expect(offsetStatementLabel(parsed.statementDate, 0)).toBe('Jan 03');
+    });
+
+    it('counts them as December spending in the old year with offset -1', () => {
+      expect(statementYear(parsed.statementDate, -1)).toBe('2026');
+      expect(yearsOf(-1)).toEqual(['2026', '2026']);
+      expect(offsetStatementLabel(parsed.statementDate, -1)).toBe('Dec 2026');
+    });
+
+    it('keeps the real purchase dates either way', () => {
+      expect(parsed.transactions.map((t) => t.transDate)).toEqual(['2026-12-05', '2027-01-02']);
+    });
   });
 });
 

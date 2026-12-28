@@ -51,13 +51,13 @@ export async function extractText(data: Uint8Array): Promise<string> {
   return pages.join('\n');
 }
 
-/** Try to normalize any date string to YYYY-MM-DD */
+/** Try to normalize any date string to YYYY-MM-DD. A year written in the date wins over fallbackYear. */
 function normalizeDate(dateStr: string, fallbackYear: number): string {
-  // "Jan 15" or "Jan. 15"
-  let m = dateStr.match(/([A-Za-z]+)\.?\s+(\d{1,2})/);
+  // "Jan 15, 2026" (checked first, so its year isn't dropped by the "Jan 15" rule below)
+  let m = dateStr.match(/([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/);
   if (m) {
     const month = MONTHS[m[1].toLowerCase()];
-    if (month) return `${fallbackYear}-${month}-${m[2].padStart(2, '0')}`;
+    if (month) return `${parseInt(m[3])}-${month}-${m[2].padStart(2, '0')}`;
   }
 
   // "15 Jan" or "15 Jan 2026"
@@ -70,11 +70,11 @@ function normalizeDate(dateStr: string, fallbackYear: number): string {
     }
   }
 
-  // "Jan 15, 2026"
-  m = dateStr.match(/([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  // "Jan 15" or "Jan. 15"
+  m = dateStr.match(/([A-Za-z]+)\.?\s+(\d{1,2})/);
   if (m) {
     const month = MONTHS[m[1].toLowerCase()];
-    if (month) return `${parseInt(m[3])}-${month}-${m[2].padStart(2, '0')}`;
+    if (month) return `${fallbackYear}-${month}-${m[2].padStart(2, '0')}`;
   }
 
   // "2026-01-15"
@@ -89,6 +89,45 @@ function normalizeDate(dateStr: string, fallbackYear: number): string {
   }
 
   return dateStr;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function shiftYear(iso: string, by: number): string {
+  return `${parseInt(iso.slice(0, 4), 10) + by}${iso.slice(4)}`;
+}
+
+/**
+ * Statement lines show "Dec 5", not the year, so every purchase gets one year (usually the closing year).
+ * On a statement that runs from December into January that puts December purchases a year late, or
+ * January ones a year early. Put each date back inside the billing period, give or take a month.
+ * This is the real date of the purchase; the statement month offset setting is applied later, from the
+ * statement's own date, so it isn't involved here.
+ */
+export function fitDatesToPeriod(
+  transactions: ParsedTransaction[],
+  periodStart: string,
+  periodEnd: string,
+): void {
+  const end = ISO_DAY.test(periodEnd) ? addDays(periodEnd, 31) : '';
+  const start = ISO_DAY.test(periodStart) ? addDays(periodStart, -31) : '';
+  if (!end) return;
+  const fit = (iso: string) => {
+    if (!ISO_DAY.test(iso)) return iso;
+    if (iso > end) return shiftYear(iso, -1);
+    if (start && iso < start && shiftYear(iso, 1) <= end) return shiftYear(iso, 1);
+    return iso;
+  };
+  for (const t of transactions) {
+    t.transDate = fit(t.transDate);
+    t.postingDate = fit(t.postingDate);
+  }
 }
 
 /** Extract a 4-digit year from text, preferring context near "statement" or "period" */
@@ -230,9 +269,11 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
   if (periodStartIso && periodEndIso) {
     ({ periodStart: periodStartIso, periodEnd: periodEndIso } = reconcileBillingPeriod(periodStartIso, periodEndIso));
   }
+  const statementDate = normalizeDate(stmtDate, year);
+  fitDatesToPeriod(transactions, periodStartIso, periodEndIso || statementDate);
 
   return {
-    statementDate: normalizeDate(stmtDate, year),
+    statementDate,
     periodStart: periodStartIso,
     periodEnd: periodEndIso,
     totalBalance,
@@ -311,14 +352,15 @@ function parseGeneric(text: string, mappings: CategoryMapping[]): ParsedStatemen
     }
   }
 
-  // Sort by date
-  transactions.sort((a, b) => b.transDate.localeCompare(a.transDate));
-
   let periodStartOut = periodStart;
   let periodEndOut = periodEnd;
   if (periodStartOut && periodEndOut) {
     ({ periodStart: periodStartOut, periodEnd: periodEndOut } = reconcileBillingPeriod(periodStartOut, periodEndOut));
   }
+  fitDatesToPeriod(transactions, periodStartOut, periodEndOut || statementDate);
+
+  // Newest first
+  transactions.sort((a, b) => b.transDate.localeCompare(a.transDate));
 
   return {
     statementDate,
@@ -517,13 +559,15 @@ function parseWithProfile(
     }
   }
 
-  transactions.sort((a, b) => b.transDate.localeCompare(a.transDate));
-
   let periodStartOut = periodStart;
   let periodEndOut = periodEnd;
   if (periodStartOut && periodEndOut) {
     ({ periodStart: periodStartOut, periodEnd: periodEndOut } = reconcileBillingPeriod(periodStartOut, periodEndOut));
   }
+  fitDatesToPeriod(transactions, periodStartOut, periodEndOut || statementDate);
+
+  // Newest first
+  transactions.sort((a, b) => b.transDate.localeCompare(a.transDate));
 
   return {
     statementDate,
