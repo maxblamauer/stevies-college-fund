@@ -52,15 +52,30 @@ They need the Anthropic API key as a Firebase secret (set once, or again to chan
 firebase functions:secrets:set ANTHROPIC_API_KEY
 ```
 
-They only serve the households listed in `ALLOWED_HOUSEHOLD_IDS` (anyone with a Google account can sign
-in, so this is what keeps strangers off your Anthropic credits). The first deploy asks for it: paste
-your household's ID from the Firestore console (`households/`). Firebase saves it in
-`functions/.env.spending-tracker-f1ea5`, which is git-ignored; edit that file to change it.
-
 **Firestore security rules** (`firestore.rules`) are also deployed by hand:
 
 ```sh
 firebase deploy --only firestore:rules
+```
+
+## Who has access
+
+Anyone with a Google account can sign in, so access is decided by one Firestore document,
+`config/access`, which you edit in the Firebase console (Firestore Database › `config` › `access`). The
+app itself can't read or change it.
+
+| Field | What it allows |
+| --- | --- |
+| `householdCreators` | Google emails (lowercase) that may create a new household. Everyone else can only join one with its invite code. |
+| `claudeHouseholds` | Household IDs whose members may use the Claude features (statement setup, screenshots). |
+
+If the document is missing, nobody can create a household or use Claude.
+
+The rules are tested in the Firestore emulator (needs Java 21 and the Firebase CLI; GitHub runs these
+on every push too):
+
+```sh
+npm run test:rules
 ```
 
 ## How the data is organized
@@ -68,9 +83,8 @@ firebase deploy --only firestore:rules
 Everything belongs to a household: `households/{id}/…` holds `statements`, `transactions`,
 `categoryMappings`, `cardProfiles`, `fixedExpenses`, `incomeSources`, `budgetGoals` and `members`.
 Each person's `users/{uid}` points at their household. Only members can read or change a household's
-data, and joining needs the household's invite code (see `firestore.rules`). Creating new households
-is switched off in the rules, so people can only join yours. The Cloud Functions check membership
-and the household allowlist, since they spend your Anthropic credits.
+data, and joining needs the household's invite code (see `firestore.rules`). Only approved emails can
+create a household, and only approved households can use the Claude functions (see Who has access).
 
 ## Where things are
 

@@ -61,7 +61,12 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
 
       onComplete(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create household');
+      if ((err as { code?: string } | null)?.code === 'permission-denied') {
+        // Only approved accounts may create a household (config/access in Firestore)
+        setError('This account can’t create a household. Ask someone in a household for its invite code to join.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to create household');
+      }
     } finally {
       setLoading(false);
     }

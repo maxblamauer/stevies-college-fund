@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite'
+import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
@@ -34,5 +35,9 @@ export default defineConfig((env) => {
       open: true,
     },
     plugins: [react(), injectBaseInIndexHtml(base)],
+    test: {
+      // Security rule tests need the Firestore emulator: `npm run test:rules`
+      exclude: [...configDefaults.exclude, 'rules-tests/**', 'functions/lib/**'],
+    },
   }
 })

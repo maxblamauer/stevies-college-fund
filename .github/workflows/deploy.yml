@@ -29,6 +29,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # Security rules: run them in the Firestore emulator (needs Java and the Firebase CLI)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install -g firebase-tools@15
+      - run: npm run test:rules
       - run: npm run build
       - name: Verify build output
         run: |

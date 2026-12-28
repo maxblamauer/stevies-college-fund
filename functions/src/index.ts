@@ -1,39 +1,18 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { defineList, defineSecret } from 'firebase-functions/params';
+import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
+import { requireApprovedMember } from './access';
 
-/**
- * The households allowed to use these functions (they spend your Anthropic credits). Anyone with a
- * Google account can sign in, so being a member of *a* household is not enough; it must be one of these.
- * Set at deploy time (Firebase asks the first time and keeps it in functions/.env.<project>, which is
- * not committed). Household IDs are in the Firestore console under households/.
- */
-const allowedHouseholds = defineList('ALLOWED_HOUSEHOLD_IDS', {
-  description: 'Household IDs allowed to use Claude, comma separated (Firestore console > households)',
-});
-
-/**
- * Only people in an allowed household may use these. The caller needs a users/{uid} doc pointing at an
- * allowed household that lists them as a member (or that they created).
- */
+/** Signed in, and a member of a household approved in config/access */
 async function requireMember(uid: string | undefined): Promise<string> {
-  if (!uid) throw new HttpsError('unauthenticated', 'Must be signed in');
   // Started on first call, not at load: the deploy tool loads this file to read the function list
   if (getApps().length === 0) initializeApp();
-  const db = getFirestore();
-  const user = await db.doc(`users/${uid}`).get();
-  const householdId = user.get('householdId');
-  if (typeof householdId !== 'string' || !householdId) throw new HttpsError('permission-denied', 'Join a household first');
-  if (!allowedHouseholds.value().includes(householdId)) throw new HttpsError('permission-denied', 'This household can’t use Claude');
-  const member = await db.doc(`households/${householdId}/members/${uid}`).get();
-  const household = await db.doc(`households/${householdId}`).get();
-  if (!member.exists && household.get('createdBy') !== uid) throw new HttpsError('permission-denied', 'Not a member of this household');
-  return householdId;
+  return requireApprovedMember(getFirestore(), uid);
 }
 
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');

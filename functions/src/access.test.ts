@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { Firestore } from 'firebase-admin/firestore';
+import { requireApprovedMember } from './access';
+
+/** A pretend Firestore holding just these documents (path -> fields) */
+function fakeDb(docs: Record<string, Record<string, unknown>>): Firestore {
+  return {
+    doc: (path: string) => ({
+      get: async () => ({ exists: path in docs, get: (field: string) => docs[path]?.[field] }),
+    }),
+  } as unknown as Firestore;
+}
+
+const base = {
+  'config/access': { claudeHouseholds: ['home1'] },
+  'users/me': { householdId: 'home1' },
+  'households/home1': { createdBy: 'me' },
+  'households/home1/members/me': {},
+};
+
+describe('requireApprovedMember', () => {
+  it('lets in a member of an approved household', async () => {
+    await expect(requireApprovedMember(fakeDb(base), 'me')).resolves.toBe('home1');
+  });
+
+  it('refuses when signed out', async () => {
+    await expect(requireApprovedMember(fakeDb(base), undefined)).rejects.toMatchObject({ code: 'unauthenticated' });
+  });
+
+  it('refuses someone without a household', async () => {
+    await expect(requireApprovedMember(fakeDb(base), 'stranger')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('refuses a household that is not approved, even its creator', async () => {
+    const db = fakeDb({
+      ...base,
+      'users/stranger': { householdId: 'theirs' },
+      'households/theirs': { createdBy: 'stranger' },
+      'households/theirs/members/stranger': {},
+    });
+    await expect(requireApprovedMember(db, 'stranger')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('refuses someone who points their user record at an approved household they are not in', async () => {
+    const db = fakeDb({ ...base, 'users/stranger': { householdId: 'home1' } });
+    await expect(requireApprovedMember(db, 'stranger')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('refuses everyone when config/access is missing or malformed', async () => {
+    const withoutAccess = Object.fromEntries(Object.entries(base).filter(([path]) => path !== 'config/access'));
+    await expect(requireApprovedMember(fakeDb(withoutAccess), 'me')).rejects.toMatchObject({ code: 'permission-denied' });
+    const bad = fakeDb({ ...base, 'config/access': { claudeHouseholds: 'home1' } });
+    await expect(requireApprovedMember(bad, 'me')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+});
