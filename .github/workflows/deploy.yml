@@ -26,7 +26,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
       - run: npm ci
+      # The functions' tests need the functions' own packages
+      - run: npm ci --prefix functions
       - run: npm run lint
       - run: npm test
       # Security rules: run them in the Firestore emulator (needs Java and the Firebase CLI)
