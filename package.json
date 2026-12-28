@@ -8,7 +8,8 @@
     "generate-brand-assets": "node scripts/generate-brand-assets.mjs",
     "build": "npm run generate-brand-assets && tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@nivo/bar": "^0.99.0",
@@ -37,6 +38,7 @@
     "sharp": "^0.34.5",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.57.0",
-    "vite": "^8.0.1"
+    "vite": "^8.0.1",
+    "vitest": "^5.1.2"
   }
 }

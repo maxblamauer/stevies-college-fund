@@ -124,8 +124,15 @@ export async function parseStatement(
   mappings: CategoryMapping[],
   cardProfile?: CardProfile
 ): Promise<ParsedStatement> {
-  const text = await extractText(data);
+  return parseStatementText(await extractText(data), mappings, cardProfile);
+}
 
+/** Parse a statement's text (already pulled out of the PDF). Separate from parseStatement so it can be tested without a PDF. */
+export function parseStatementText(
+  text: string,
+  mappings: CategoryMapping[],
+  cardProfile?: CardProfile
+): ParsedStatement {
   // If we have a card profile, use profile-aware parsing
   if (cardProfile) {
     return parseWithProfile(text, mappings, cardProfile);
