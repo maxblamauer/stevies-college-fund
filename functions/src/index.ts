@@ -1,8 +1,11 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { z } from 'zod';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { BUILT_IN_CATEGORIES } from './categories';
 
 /**
  * Only people in a household may use these (they spend the household's Anthropic credits).
@@ -25,255 +28,214 @@ async function requireMember(uid: string | undefined): Promise<string> {
 
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
-const CATEGORIES = [
-  'Groceries', 'Restaurants & Dining', 'Gas & Fuel', 'Rides & Transit',
-  'Shopping - Clothing', 'Shopping - Online', 'Shopping - General', 'Shopping - Home',
-  'Entertainment', 'Subscriptions', 'Alcohol & Liquor', 'Health',
-  'Utilities', 'Travel', 'Pets', 'Auto & Maintenance', 'Convenience Store',
-  'Fees & Charges', 'Payment', 'Other',
-];
+const MODEL = 'claude-haiku-5-5';
+
+/** Check what the app sent; anything malformed is the caller's mistake, not ours. */
+function readInput<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    throw new HttpsError('invalid-argument', parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+  }
+  return parsed.data;
+}
+
+/**
+ * Ask Claude for JSON matching `schema`. The reply is checked against the schema by the SDK, so the
+ * result is either the right shape or an error the app can show; never half-parsed JSON.
+ */
+async function askForJson<T extends z.ZodType>(
+  content: Anthropic.MessageParam['content'],
+  schema: T,
+): Promise<z.infer<T>> {
+  const client = new Anthropic({ apiKey: anthropicKey.value() });
+  let response;
+  try {
+    response = await client.messages.parse({
+      model: MODEL,
+      max_tokens: 16000,
+      // Reading a statement or screenshot is routine work: think a little, answer quickly
+      output_config: { effort: 'low', format: zodOutputFormat(schema) },
+      messages: [{ role: 'user', content }],
+    });
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) {
+      throw new HttpsError('resource-exhausted', 'Claude is busy right now. Try again in a minute.');
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error('Claude API error', err.status, err.message);
+      throw new HttpsError('unavailable', 'Could not reach Claude. Try again.');
+    }
+    // parse() throws when the reply is cut off or doesn't match the schema
+    console.error('Claude reply did not match the schema', err);
+    throw new HttpsError('internal', 'Claude’s answer could not be read. Try again.');
+  }
+
+  switch (response.stop_reason) {
+    case 'end_turn':
+      break;
+    case 'max_tokens':
+      throw new HttpsError('resource-exhausted', 'Too much to read at once. Try a smaller file or screenshot.');
+    case 'refusal':
+      throw new HttpsError('failed-precondition', 'Claude declined to read this file.');
+    default:
+      // e.g. schema_enforcement_failed: the output never matched the schema, so there is nothing to use
+      console.error('Unexpected stop reason', response.stop_reason);
+      throw new HttpsError('internal', 'Claude’s answer could not be read. Try again.');
+  }
+  if (response.parsed_output == null) throw new HttpsError('internal', 'Claude returned an empty answer. Try again.');
+  return response.parsed_output;
+}
+
+/* ── generateMappings: learn a new card's statement layout and categorize its merchants ── */
+
+const MappingsInput = z.object({
+  descriptions: z.array(z.string().max(300)).min(1, 'descriptions must be a non-empty array'),
+  pdfText: z.string().optional(),
+  /** Names exactly as they appear on a joint card's statement */
+  jointCardholders: z.array(z.string().max(100)).max(10).optional(),
+  /** The household's own categories (Settings › Categories), offered alongside the built-in ones */
+  customCategories: z.array(z.string()).optional(),
+});
 
 export const generateMappings = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
     await requireMember(request.auth?.uid);
+    const { descriptions, pdfText, jointCardholders, customCategories } = readInput(MappingsInput, request.data);
 
-    const { descriptions, pdfText, jointCardholders, customCategories } = request.data as {
-      descriptions: string[];
-      pdfText?: string;
-      jointCardholders?: string[];
-      /** The household's own categories (Settings › Categories), offered alongside the built-in ones */
-      customCategories?: string[];
-    };
-    const extra = Array.isArray(customCategories)
-      ? customCategories.filter((c) => typeof c === 'string' && c.trim() && c.length <= 30).slice(0, 30).map((c) => c.trim())
-      : [];
-    const categories = [...CATEGORIES.filter((c) => c !== 'Other'), ...extra.filter((c) => !CATEGORIES.includes(c)), 'Other'];
-
-    if (!Array.isArray(descriptions) || descriptions.length === 0) {
-      throw new HttpsError('invalid-argument', 'descriptions must be a non-empty array');
-    }
+    const builtIn: readonly string[] = BUILT_IN_CATEGORIES;
+    const extra = (customCategories ?? [])
+      .map((c) => c.trim())
+      .filter((c) => c && c.length <= 30 && !builtIn.includes(c))
+      .slice(0, 30);
+    const categories: string[] = [...builtIn.filter((c) => c !== 'Other'), ...extra, 'Other'];
 
     const capped = descriptions.slice(0, 200);
-    // Send first ~8000 chars of PDF text for format analysis (enough for structure, keeps costs low)
+    // The first ~8000 characters show the statement's layout and keep the request small
     const textSample = pdfText ? pdfText.slice(0, 8000) : '';
+    const joint = jointCardholders && jointCardholders.length > 0
+      ? `\n\nIMPORTANT: The user has confirmed this is a joint card with these cardholders (exact names from the statement): ${jointCardholders.join(', ')}. Use these as the cardholderPatterns and set hasSections to true.`
+      : '';
 
-    const client = new Anthropic({ apiKey: anthropicKey.value() });
+    const schema = z.object({
+      profile: z.object({
+        bankName: z.string(),
+        cardholders: z.array(z.string()),
+        cardholderPatterns: z.array(z.string()),
+        hasSections: z.boolean(),
+        useTwoDateFormat: z.boolean(),
+        creditIndicator: z.string(),
+      }),
+      mappings: z.array(z.object({
+        merchantPattern: z.string(),
+        category: z.enum(categories as [string, ...string[]]),
+      })),
+    });
 
-    const message = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 4096,
-      messages: [{
-        role: 'user',
-        content: `You are analyzing a credit card statement. Do TWO things:
+    const result = await askForJson(
+      `You are analyzing a credit card statement. Do TWO things:
 
-1. ANALYZE THE STATEMENT FORMAT from this PDF text sample:${jointCardholders && jointCardholders.length > 0 ? `\n\nIMPORTANT: The user has confirmed this is a joint card with these cardholders (exact names from the statement): ${jointCardholders.join(', ')}. Use these as the cardholderPatterns and set hasSections to true.` : ''}
+1. ANALYZE THE STATEMENT FORMAT from this PDF text sample:${joint}
 """
 ${textSample}
 """
 
 Determine:
-- bankName: the bank or card issuer (e.g. "BMO", "TD", "RBC", "CIBC", "Scotiabank", "Amex")
-- cardholders: array of cardholder DISPLAY names found (e.g. ["Alex Morgan", "Sam Lee"]). Use proper title case.
-- cardholderPatterns: array of the EXACT text patterns used in the PDF to identify each cardholder section (e.g. ["MR ALEX MORGAN", "MS SAM LEE"]). These must match the PDF text exactly.
+- bankName: the bank or card issuer (e.g. "BMO", "TD", "RBC", "CIBC", "Scotiabank", "Amex"), or "Unknown"
+- cardholders: cardholder DISPLAY names found (e.g. ["Alex Morgan", "Sam Lee"]), in title case
+- cardholderPatterns: the EXACT text used in the PDF to identify each cardholder section (e.g. ["MR ALEX MORGAN", "MS SAM LEE"]), in the same order as cardholders. These must match the PDF text exactly.
 - hasSections: true if the statement groups transactions under separate cardholder headings, false if all transactions are listed together
 - useTwoDateFormat: true if each transaction line has TWO dates (transaction date + posting date), false if only one date
-- creditIndicator: what marks a credit/refund — usually "CR", "-", or "negative". Use the exact text from the statement.
+- creditIndicator: what marks a credit/refund, usually "CR", "-", or "negative". Use the exact text from the statement.
 
-2. CATEGORIZE THESE MERCHANTS into spending categories:
-
-Categories (use EXACTLY one):
-${categories.join('\n')}
+2. CATEGORIZE EACH MERCHANT below into exactly one category.
 
 Merchant descriptions:
 ${capped.map((d, i) => `${i + 1}. "${d}"`).join('\n')}
 
 For each merchant:
-- "merchantPattern": lowercase 2-3 word identifier. Remove store numbers (#123), province/state codes (ON, BC, AB, etc.), trailing digits, special characters like *.
-- "category": exactly one from the list above.
-
-Return ONLY this JSON structure. No markdown fences, no explanation:
-{
-  "profile": {
-    "bankName": "...",
-    "cardholders": ["..."],
-    "cardholderPatterns": ["..."],
-    "hasSections": true,
-    "useTwoDateFormat": true,
-    "creditIndicator": "CR"
-  },
-  "mappings": [{"merchantPattern":"...","category":"..."}]
-}`,
-      }],
-    });
-
-    const text = message.content[0].type === 'text' ? message.content[0].text : '';
-    const cleaned = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
-
-    let result: {
-      profile: {
-        bankName: string;
-        cardholders: string[];
-        cardholderPatterns: string[];
-        hasSections: boolean;
-        useTwoDateFormat: boolean;
-        creditIndicator: string;
-      };
-      mappings: Array<{ merchantPattern: string; category: string }>;
-    };
-
-    try {
-      result = JSON.parse(cleaned);
-    } catch {
-      throw new HttpsError('internal', 'Failed to parse Claude response');
-    }
-
-    // Validate mappings
-    const validCategories = new Set(categories);
-    result.mappings = result.mappings.filter(
-      (m) => m.merchantPattern && typeof m.merchantPattern === 'string' &&
-             m.category && validCategories.has(m.category)
+- merchantPattern: a lowercase 2-3 word identifier. Remove store numbers (#123), province/state codes (ON, BC, AB, etc.), trailing digits, and special characters like *.
+- category: the best fit from the allowed categories.`,
+      schema,
     );
 
-    // Ensure profile has required fields
-    if (!result.profile) {
-      result.profile = {
-        bankName: 'Unknown',
-        cardholders: [],
-        cardholderPatterns: [],
-        hasSections: false,
-        useTwoDateFormat: true,
-        creditIndicator: 'CR',
-      };
-    }
-
+    result.mappings = result.mappings.filter((m) => m.merchantPattern.trim());
     return result;
-  }
+  },
 );
+
+/* ── extractScreenshot: read transactions from a banking app screenshot ── */
+
+const ScreenshotInput = z.object({
+  // About 7 MB of image at most
+  imageBase64: z.string().min(1, 'imageBase64 is required').max(10_000_000, 'Image is too large'),
+  mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp'], { message: 'Unsupported image type' }),
+  existingTransactions: z.array(z.object({
+    date: z.string().max(20),
+    description: z.string().max(300),
+    amount: z.number(),
+  })).optional(),
+});
+
+const isoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export const extractScreenshot = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
     await requireMember(request.auth?.uid);
-
-    const { imageBase64, mediaType, existingTransactions } = request.data as {
-      imageBase64: string;
-      mediaType: 'image/png' | 'image/jpeg' | 'image/webp';
-      existingTransactions?: Array<{ date: string; description: string; amount: number }>;
-    };
-
-    if (!imageBase64 || !mediaType) {
-      throw new HttpsError('invalid-argument', 'imageBase64 and mediaType are required');
-    }
-    // Screenshots only, and not huge ones: about 7 MB of image at most
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(mediaType)) {
-      throw new HttpsError('invalid-argument', 'Unsupported image type');
-    }
-    if (typeof imageBase64 !== 'string' || imageBase64.length > 10_000_000) {
-      throw new HttpsError('invalid-argument', 'Image is too large');
-    }
+    const { imageBase64, mediaType, existingTransactions } = readInput(ScreenshotInput, request.data);
 
     let dedupeInstructions = '';
     if (existingTransactions && existingTransactions.length > 0) {
-      dedupeInstructions = `\n\nIMPORTANT: The user already has these transactions recorded. Do NOT include any transaction that matches one below (same date, similar description, same amount). Mark any you skip in a "skipped" array with the reason.
+      dedupeInstructions = `\n\nIMPORTANT: The user already has these transactions recorded. Do NOT include any transaction that matches one below (same date, similar description, same amount). List any you leave out in "skipped" with the reason.
 Existing transactions:
 ${existingTransactions.slice(0, 500).map((t) => `- ${t.date} | ${t.description} | $${t.amount}`).join('\n')}`;
     }
 
-    const client = new Anthropic({ apiKey: anthropicKey.value() });
-
-    const message = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 4096,
-      messages: [{
-        role: 'user',
-        content: [
-          {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: mediaType,
-              data: imageBase64,
-            },
-          },
-          {
-            type: 'text',
-            text: `Extract all transactions from this bank/credit card statement screenshot.
-
-For each transaction, extract:
-- date: the transaction date in YYYY-MM-DD format. Use the year from the dates shown in the screenshot. If no year is visible, use the current year (${new Date().getFullYear()}).
-- description: the merchant/description text exactly as shown
-- amount: the dollar amount as a number (no $ sign)
-- isPending: true if the transaction is listed under "PENDING" or similar, false if posted/completed
-- isCredit: true if this is a credit/refund/payment, false for charges
-
-Also determine:
-- statementMonth: the billing month these transactions belong to, in YYYY-MM format (based on the dates shown)
-- periodStart: the earliest transaction date in YYYY-MM-DD
-- periodEnd: the latest transaction date in YYYY-MM-DD
-${dedupeInstructions}
-
-Return ONLY this JSON structure. No markdown fences, no explanation:
-{
-  "statementMonth": "YYYY-MM",
-  "periodStart": "YYYY-MM-DD",
-  "periodEnd": "YYYY-MM-DD",
-  "transactions": [
-    {
-      "date": "YYYY-MM-DD",
-      "description": "...",
-      "amount": 0.00,
-      "isPending": false,
-      "isCredit": false
-    }
-  ],
-  "skipped": [
-    {
-      "date": "YYYY-MM-DD",
-      "description": "...",
-      "amount": 0.00,
-      "reason": "duplicate of existing transaction"
-    }
-  ]
-}`,
-          },
-        ],
-      }],
+    const schema = z.object({
+      statementMonth: z.string(),
+      periodStart: z.string(),
+      periodEnd: z.string(),
+      transactions: z.array(z.object({
+        date: z.string(),
+        description: z.string(),
+        amount: z.number(),
+        isPending: z.boolean(),
+        isCredit: z.boolean(),
+      })),
+      skipped: z.array(z.object({
+        date: z.string(),
+        description: z.string(),
+        amount: z.number(),
+        reason: z.string(),
+      })),
     });
 
-    const text = message.content[0].type === 'text' ? message.content[0].text : '';
-    const cleaned = text.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const result = await askForJson(
+      [
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageBase64 } },
+        {
+          type: 'text',
+          text: `Extract all transactions from this bank/credit card statement screenshot.
 
-    let result: {
-      statementMonth: string;
-      periodStart: string;
-      periodEnd: string;
-      transactions: Array<{
-        date: string;
-        description: string;
-        amount: number;
-        isPending: boolean;
-        isCredit: boolean;
-      }>;
-      skipped?: Array<{
-        date: string;
-        description: string;
-        amount: number;
-        reason: string;
-      }>;
-    };
+For each transaction:
+- date: the transaction date as YYYY-MM-DD. Use the year shown in the screenshot; if no year is visible, use ${new Date().getFullYear()}.
+- description: the merchant/description text exactly as shown
+- amount: the dollar amount as a positive number (no $ sign)
+- isPending: true if it is listed under "PENDING" or similar, false if posted/completed
+- isCredit: true for a credit, refund or payment, false for a charge
 
-    try {
-      result = JSON.parse(cleaned);
-    } catch {
-      throw new HttpsError('internal', 'Failed to parse Claude response');
-    }
-
-    // Validate transactions have required fields
-    result.transactions = (result.transactions || []).filter(
-      (t) => t.date && t.description && typeof t.amount === 'number'
+Also:
+- statementMonth: the billing month these transactions belong to, as YYYY-MM
+- periodStart: the earliest transaction date, as YYYY-MM-DD
+- periodEnd: the latest transaction date, as YYYY-MM-DD
+- skipped: transactions you left out and why (empty if none)${dedupeInstructions}`,
+        },
+      ],
+      schema,
     );
 
+    result.transactions = result.transactions.filter((t) => isoDate(t.date) && t.description.trim() && Number.isFinite(t.amount));
     return result;
-  }
+  },
 );
