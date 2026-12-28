@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, getDocs, doc, updateDoc, deleteDoc, query, where, addDoc, writeBatch, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
 import { extractMerchantPattern } from '../lib/categorize';
@@ -11,6 +11,8 @@ import { offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
 import { Lock } from 'lucide-react';
+import { writeInBatches } from '../lib/batchWrites';
+import { withTimeout } from '../lib/withTimeout';
 
 interface Transaction {
   id: string;
@@ -144,16 +146,18 @@ export function TransactionList({
     closedYearSet.size > 0 && closedYearSet.has(transactionYear(t, yearByStatement));
   const selectedYearClosed = selectedYear !== '' && closedYearSet.has(selectedYear);
 
-  const fetchTransactions = async () => {
-    const snap = await getDocs(collection(db, 'households', householdId, 'transactions'));
+  // Each fetch can read the device's saved copy (instant, may be stale) or the server's. Returns how many it found.
+  const fetchTransactions = async (fromCache = false) => {
+    const snap = await (fromCache ? getDocsFromCache : getDocs)(collection(db, 'households', householdId, 'transactions'));
     const all = snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Transaction))
       .sort((a, b) => b.transDate.localeCompare(a.transDate));
     setAllTransactions(all);
+    return snap.size;
   };
 
-  const fetchStatements = async () => {
-    const snap = await getDocs(
+  const fetchStatements = async (fromCache = false) => {
+    const snap = await (fromCache ? getDocsFromCache : getDocs)(
       query(collection(db, 'households', householdId, 'statements'), orderBy('statementDate', 'desc'))
     );
     setStatements(
@@ -163,15 +167,24 @@ export function TransactionList({
     );
   };
 
-  const fetchCardProfiles = async () => {
-    const snap = await getDocs(collection(db, 'households', householdId, 'cardProfiles'));
+  const fetchCardProfiles = async (fromCache = false) => {
+    const snap = await (fromCache ? getDocsFromCache : getDocs)(collection(db, 'households', householdId, 'cardProfiles'));
     setCardProfiles(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
   };
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      await Promise.all([fetchTransactions(), fetchStatements(), fetchCardProfiles()]);
+      // Show the device's copy straight away (like the dashboard), then bring it up to date from the server
+      try {
+        const [count] = await Promise.all([fetchTransactions(true), fetchStatements(true), fetchCardProfiles(true)]);
+        if (count > 0) setLoading(false);
+      } catch { /* nothing saved on this device yet */ }
+      try {
+        await withTimeout(Promise.all([fetchTransactions(), fetchStatements(), fetchCardProfiles()]));
+      } catch (err) {
+        console.error('Failed to load transactions:', err);
+      }
       setLoading(false);
     };
     load();
@@ -302,11 +315,8 @@ export function TransactionList({
       where('confirmed', '==', false)
     );
     const snap = await getDocs(q);
-    const batch = writeBatch(db);
-    snap.docs
-      .filter((d) => !isLocked(d.data()))
-      .forEach((d) => batch.update(d.ref, { confirmed: true }));
-    await batch.commit();
+    const open = snap.docs.filter((d) => !isLocked(d.data()));
+    await writeInBatches(db, open, (batch, d) => batch.update(d.ref, { confirmed: true }));
     fetchTransactions();
     onUpdate();
   };
@@ -335,15 +345,11 @@ export function TransactionList({
       where('confirmed', '==', false)
     );
     const snap = await getDocs(q);
-    const batch = writeBatch(db);
-    snap.docs.forEach((d) => {
+    const matches = snap.docs.filter((d) => {
       const data = d.data();
-      if (isLocked(data)) return;
-      if (data.description.toLowerCase().includes(pattern.toLowerCase())) {
-        batch.update(d.ref, { category, confirmed: true });
-      }
+      return !isLocked(data) && data.description.toLowerCase().includes(pattern.toLowerCase());
     });
-    await batch.commit();
+    await writeInBatches(db, matches, (batch, d) => batch.update(d.ref, { category, confirmed: true }));
   };
 
   const unconfirmedCount = transactions.filter((t) => !t.confirmed && !isLocked(t)).length;

@@ -9,6 +9,7 @@ import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { CardProfile } from '../types';
 import { statementYear } from '../lib/statementYear';
+import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
 import { Lock } from 'lucide-react';
 
 interface Props {
@@ -157,11 +158,13 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
         ]);
 
         if (inProgressIds.size > 0) {
-          const allTxnSnap = await getDocs(collection(db, 'households', householdId, 'transactions'));
-          const inProgressTxns = allTxnSnap.docs.filter((d) => inProgressIds.has(d.data().statementId));
+          // Only the in-progress statements' transactions, not the whole history
+          const inProgressTxns = await transactionsOfStatements(db, householdId, [...inProgressIds]);
           reconciledCount = inProgressTxns.length;
-          for (const txnDoc of inProgressTxns) await deleteDoc(txnDoc.ref);
-          for (const stmtId of inProgressIds) await deleteDoc(doc(db, 'households', householdId, 'statements', stmtId));
+          await deleteAll(db, [
+            ...inProgressTxns.map((d) => d.ref),
+            ...[...inProgressIds].map((stmtId) => doc(db, 'households', householdId, 'statements', stmtId)),
+          ]);
         }
 
         const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
@@ -227,10 +230,8 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
     setDeleteBusy(true);
     try {
       const id = deleteTargetId;
-      const txnSnap = await getDocs(
-        query(collection(db, 'households', householdId, 'transactions'), where('statementId', '==', id))
-      );
-      await Promise.all(txnSnap.docs.map((d) => deleteDoc(d.ref)));
+      const txns = await transactionsOfStatements(db, householdId, [id]);
+      await deleteAll(db, txns.map((d) => d.ref));
       await deleteDoc(doc(db, 'households', householdId, 'statements', id));
       setDeleteTargetId(null);
       await fetchStatements();
