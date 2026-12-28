@@ -16,7 +16,7 @@ import { MappingsManager } from './components/MappingsManager';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
 import { OnboardingMappingSetup } from './components/OnboardingMappingSetup';
-import { availableStatementYears, statementYear } from './lib/statementYear';
+import { availableStatementYears, spendingYear, type StatementDates } from './lib/spendingMonth';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
 import type { StevieMoodReport } from './lib/stevieMood';
 import './App.css';
@@ -56,21 +56,17 @@ function App() {
   const [yearChoice, setYearChoice] = useState<string | null>(() => {
     try { return sessionStorage.getItem('selectedYear'); } catch { return null; }
   });
-  const [statementDates, setStatementDates] = useState<string[]>([]);
+  const [statementDates, setStatementDates] = useState<StatementDates[]>([]);
   const [closedYears, setClosedYears] = useState<string[]>([]);
   const [cardholder, setCardholder] = useState('');
   const [selectedCard, setSelectedCard] = useState('');
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
   const [excludeReimbursed, setExcludeReimbursed] = useState(() => localStorage.getItem('excludeReimbursed') === 'true');
-  const [statementMonthOffset, setStatementMonthOffset] = useState(() => {
-    const saved = localStorage.getItem('statementMonthOffset');
-    return saved ? parseInt(saved, 10) : 0;
-  });
   const { theme, setTheme } = useTheme();
 
   const availableYears = useMemo(
-    () => availableStatementYears(statementDates.map((statementDate) => ({ statementDate })), statementMonthOffset),
-    [statementDates, statementMonthOffset],
+    () => availableStatementYears(statementDates),
+    [statementDates],
   );
   const currentYear = String(new Date().getFullYear());
   const defaultYear = availableYears.includes(currentYear) ? currentYear : (availableYears[0] ?? '');
@@ -90,10 +86,6 @@ function App() {
   const toggleExcludeReimbursed = (v: boolean) => {
     setExcludeReimbursed(v);
     localStorage.setItem('excludeReimbursed', String(v));
-  };
-  const handleStatementMonthOffsetChange = (v: number) => {
-    setStatementMonthOffset(v);
-    localStorage.setItem('statementMonthOffset', String(v));
   };
   const authUidRef = useRef<string | null>(null);
   const [showMappingOnboarding, setShowMappingOnboarding] = useState(false);
@@ -204,7 +196,11 @@ function App() {
           snap.docs
             .map((d) => d.data())
             .filter((d) => typeof d.statementDate === 'string' && d.status !== 'in-progress')
-            .map((d) => d.statementDate as string),
+            .map((d) => ({
+              statementDate: d.statementDate as string,
+              periodStart: typeof d.periodStart === 'string' ? d.periodStart : undefined,
+              periodEnd: typeof d.periodEnd === 'string' ? d.periodEnd : undefined,
+            })),
         );
       })
       .catch((err) => console.error('Failed to load statement years:', err));
@@ -432,7 +428,6 @@ function App() {
             onCardChange={setSelectedCard}
             onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
-            statementMonthOffset={statementMonthOffset}
             excludeReimbursed={excludeReimbursed}
           />
         )}
@@ -453,7 +448,6 @@ function App() {
             householdId={householdId}
             onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
-            statementMonthOffset={statementMonthOffset}
             excludeReimbursed={excludeReimbursed}
           />
         )}
@@ -465,8 +459,8 @@ function App() {
                 // Jump to the year the new statement belongs to so it's visible
                 try {
                   const snap = await getDoc(doc(db, 'households', householdId, 'statements', newStatementId));
-                  const date = snap.data()?.statementDate;
-                  if (typeof date === 'string') changeYear(statementYear(date, statementMonthOffset));
+                  const data = snap.data();
+                  if (data && typeof data.statementDate === 'string') changeYear(spendingYear(data as StatementDates));
                 } catch { /* ignore */ }
                 setSelectedStatement(newStatementId);
                 setCategoryFilter('');
@@ -474,7 +468,6 @@ function App() {
               setActiveTab('transactions');
             }}
             householdId={householdId}
-            statementMonthOffset={statementMonthOffset}
             closedYears={closedYears}
             selectedYear={selectedYear}
           />
@@ -487,8 +480,6 @@ function App() {
             onBlurAmountsChange={toggleBlurAmounts}
             excludeReimbursed={excludeReimbursed}
             onExcludeReimbursedChange={toggleExcludeReimbursed}
-            statementMonthOffset={statementMonthOffset}
-            onStatementMonthOffsetChange={handleStatementMonthOffsetChange}
             availableYears={availableYears}
             selectedYear={selectedYear}
             onYearChange={changeYear}

@@ -6,10 +6,8 @@ import { extractMerchantPattern } from '../lib/categorize';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
-import { reconcileBillingPeriod } from '../lib/statementPeriod';
-import { offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { StevieMoodReport } from '../lib/stevieMood';
-import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
+import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear } from '../lib/spendingMonth';
 import { Lock } from 'lucide-react';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
@@ -59,7 +57,6 @@ interface Props {
   householdId: string;
   onStevieMood?: (report: StevieMoodReport | null) => void;
   stevieStatHighlight?: 'good' | 'bad' | null;
-  statementMonthOffset: number;
   excludeReimbursed?: boolean;
 }
 
@@ -103,7 +100,6 @@ export function TransactionList({
   onCardChange,
   householdId,
   onStevieMood,
-  statementMonthOffset,
   excludeReimbursed,
 }: Props) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -123,16 +119,16 @@ export function TransactionList({
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Scope to the globally selected year (statement year, honouring the month offset)
+  // Scope to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
-    () => buildStatementYearMap(rawStatements, statementMonthOffset),
-    [rawStatements, statementMonthOffset],
+    () => buildStatementYearMap(rawStatements),
+    [rawStatements],
   );
   const statements = useMemo(
     () => selectedYear
-      ? rawStatements.filter((s) => statementYear(s.statementDate, statementMonthOffset) === selectedYear)
+      ? rawStatements.filter((s) => spendingYear(s) === selectedYear)
       : rawStatements,
-    [rawStatements, selectedYear, statementMonthOffset],
+    [rawStatements, selectedYear],
   );
   const allTransactions = useMemo(
     () => selectedYear
@@ -514,14 +510,13 @@ export function TransactionList({
               ...statements
                 .filter((s) => !filter.card || s.cardProfileId === filter.card)
                 .map((s) => {
-                  const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
                   const card = showCardFilter && !filter.card && s.cardProfileId
                     ? cardProfiles.find((p) => p.id === s.cardProfileId)
                     : null;
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${offsetStatementDropdownLabel(s.statementDate, r.periodStart, r.periodEnd, statementMonthOffset)}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s)}${cardSuffix}`,
                   };
                 }),
             ]}

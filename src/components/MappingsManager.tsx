@@ -28,8 +28,6 @@ interface Props {
   onBlurAmountsChange: (value: boolean) => void;
   excludeReimbursed: boolean;
   onExcludeReimbursedChange: (value: boolean) => void;
-  statementMonthOffset: number;
-  onStatementMonthOffsetChange: (value: number) => void;
   availableYears: string[];
   /** '' = all years */
   selectedYear: string;
@@ -75,7 +73,7 @@ function monthRange(from: string, to: string): string {
   return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
 }
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, statementMonthOffset, onStatementMonthOffsetChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -749,16 +747,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
               <td className="mapping-cell-actions">
                 <label className="fixed-expense-toggle">
                   <input type="checkbox" checked={excludeReimbursed} onChange={(e) => onExcludeReimbursedChange(e.target.checked)} />
-                  <span className="fixed-expense-toggle-track" />
-                </label>
-              </td>
-            </tr>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Statement month offset</strong></td>
-              <td className="mapping-cell-meta">Show statement as the prior month's spending (e.g. Apr statement = March)</td>
-              <td className="mapping-cell-actions">
-                <label className="fixed-expense-toggle">
-                  <input type="checkbox" checked={statementMonthOffset !== 0} onChange={(e) => onStatementMonthOffsetChange(e.target.checked ? -1 : 0)} />
                   <span className="fixed-expense-toggle-track" />
                 </label>
               </td>

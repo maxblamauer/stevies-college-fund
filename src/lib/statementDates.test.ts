@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from './statementPeriod';
-import { availableStatementYears, buildStatementYearMap, statementYear, transactionYear } from './statementYear';
-import { offsetStatementLabel } from './statementMonthOffset';
+import {
+  availableStatementYears, buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel,
+  spendingMonth, spendingYear, statementDropdownLabel, transactionYear,
+} from './spendingMonth';
 
 describe('reconcileBillingPeriod', () => {
   it('leaves a normal period alone', () => {
@@ -32,39 +34,71 @@ describe('billingPeriodInclusiveDays', () => {
   });
 });
 
+describe('spending month', () => {
+  it('is the month holding most of the billing period', () => {
+    // Dec 4 – Jan 3: 28 days in December, 3 in January
+    expect(spendingMonth({ statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03' })).toBe('2025-12');
+    // Nov 21 – Dec 20: 10 days in November, 20 in December
+    expect(spendingMonth({ statementDate: '2025-12-20', periodStart: '2025-11-21', periodEnd: '2025-12-20' })).toBe('2025-12');
+    // A calendar-month cycle is that month
+    expect(spendingMonth({ statementDate: '2026-03-31', periodStart: '2026-03-01', periodEnd: '2026-03-31' })).toBe('2026-03');
+  });
+
+  it('copes with a cross-year period saved with the wrong start year', () => {
+    expect(spendingMonth({ statementDate: '2026-01-03', periodStart: '2026-12-04', periodEnd: '2026-01-03' })).toBe('2025-12');
+  });
+
+  it('picks the earlier month on a tie', () => {
+    // Nov 16 – Dec 15: 15 days each
+    expect(spendingMonth({ statementDate: '2025-12-15', periodStart: '2025-11-16', periodEnd: '2025-12-15' })).toBe('2025-11');
+  });
+
+  it('falls back to the statement date without a usable period', () => {
+    expect(spendingMonth({ statementDate: '2026-04-03' })).toBe('2026-04');
+    expect(spendingMonth({ statementDate: '2026-04-03', periodStart: '', periodEnd: '' })).toBe('2026-04');
+    expect(spendingMonth({ statementDate: '2026-04-03', periodStart: 'junk', periodEnd: '2026-04-03' })).toBe('2026-04');
+    // A "period" of a year is a parsing mistake
+    expect(spendingMonth({ statementDate: '2026-04-03', periodStart: '2025-04-04', periodEnd: '2026-04-03' })).toBe('2026-04');
+    expect(spendingMonth({ statementDate: '' })).toBe('');
+  });
+});
+
 describe('statement years', () => {
-  it('is the statement date year with no offset', () => {
-    expect(statementYear('2026-01-03', 0)).toBe('2026');
-  });
+  const decStmt = { id: 's1', statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03' };
 
-  it('moves an early-January statement into last year with offset -1', () => {
-    expect(statementYear('2026-01-03', -1)).toBe('2025');
-    expect(statementYear('2026-02-03', -1)).toBe('2026');
-  });
-
-  it('is empty for a missing date', () => {
-    expect(statementYear('', 0)).toBe('');
+  it('is the spending month’s year', () => {
+    expect(spendingYear(decStmt)).toBe('2025');
+    expect(spendingYear({ statementDate: '2026-02-03', periodStart: '2026-01-04', periodEnd: '2026-02-03' })).toBe('2026');
+    expect(spendingYear({ statementDate: '' })).toBe('');
   });
 
   it('gives a transaction its statement’s year, else its own date’s', () => {
-    const years = buildStatementYearMap([{ id: 's1', statementDate: '2026-01-03' }], -1);
+    const years = buildStatementYearMap([decStmt]);
     expect(transactionYear({ statementId: 's1', transDate: '2026-01-02' }, years)).toBe('2025');
-    expect(transactionYear({ statementId: 'manual', transDate: '2026-05-01' }, years)).toBe('2026');
+    expect(transactionYear({ statementId: 'missing', transDate: '2024-06-01' }, years)).toBe('2024');
     expect(transactionYear({}, years)).toBe('');
   });
 
   it('lists distinct years, newest first', () => {
-    const stmts = ['2025-06-03', '2026-01-03', '2026-02-03', '2024-12-03'].map((statementDate) => ({ statementDate }));
-    expect(availableStatementYears(stmts, 0)).toEqual(['2026', '2025', '2024']);
-    expect(availableStatementYears(stmts, -1)).toEqual(['2026', '2025', '2024']);
-    expect(availableStatementYears([{ statementDate: '2026-01-03' }], -1)).toEqual(['2025']);
+    expect(availableStatementYears([
+      { statementDate: '2024-05-01' },
+      decStmt,
+      { statementDate: '2026-03-03', periodStart: '2026-02-04', periodEnd: '2026-03-03' },
+      { statementDate: '2025-06-01' },
+    ])).toEqual(['2026', '2025', '2024']);
   });
 });
 
-describe('statement labels', () => {
-  it('shows the statement day with no offset, the spending month with one', () => {
-    expect(offsetStatementLabel('2026-04-03', 0)).toBe('Apr 03');
-    expect(offsetStatementLabel('2026-04-03', -1)).toBe('Mar 2026');
-    expect(offsetStatementLabel('2026-01-03', -1)).toBe('Dec 2025');
+describe('month labels', () => {
+  it('formats a spending month', () => {
+    expect(monthLabel('2025-12')).toBe('Dec 2025');
+    expect(monthAxisLabel('2025-12')).toBe("Dec '25");
+    expect(monthFullLabel('2025-12')).toBe('December 2025');
+  });
+
+  it('labels a statement in the picker by month and billing period', () => {
+    expect(statementDropdownLabel({ statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03' }))
+      .toBe('Dec 2025 (Dec 4 to Jan 3)');
+    expect(statementDropdownLabel({ statementDate: '2026-01-03' })).toBe('Jan 2026');
   });
 });

@@ -8,14 +8,13 @@ import type { CategoryMapping } from '../lib/categorize';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { CardProfile } from '../types';
-import { statementYear } from '../lib/statementYear';
+import { spendingYear } from '../lib/spendingMonth';
 import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
 import { Lock } from 'lucide-react';
 
 interface Props {
   onUploaded: (newStatementId?: string) => void;
   householdId: string;
-  statementMonthOffset: number;
   closedYears: string[];
   /** '' = all years; decides which year group starts expanded */
   selectedYear: string;
@@ -49,7 +48,7 @@ function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
 }
 
-export function Upload({ onUploaded, householdId, statementMonthOffset, closedYears, selectedYear }: Props) {
+export function Upload({ onUploaded, householdId, closedYears, selectedYear }: Props) {
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [fileName, setFileName] = useState('');
@@ -287,7 +286,7 @@ export function Upload({ onUploaded, householdId, statementMonthOffset, closedYe
           const renderYearGroups = (stmts: StatementInfo[], groupKey: string) => {
             const byYear = new Map<string, StatementInfo[]>();
             for (const s of stmts) {
-              const y = statementYear(s.statementDate, statementMonthOffset) || 'Unknown';
+              const y = spendingYear(s) || 'Unknown';
               if (!byYear.has(y)) byYear.set(y, []);
               byYear.get(y)!.push(s);
             }

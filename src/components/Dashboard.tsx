@@ -9,10 +9,9 @@ import { db } from '../firebase';
 import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
-import { offsetStatementLabel, offsetStatementAxisLabel, offsetStatementFullLabel, offsetStatementDropdownLabel } from '../lib/statementMonthOffset';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
-import { buildStatementYearMap, statementYear, transactionYear } from '../lib/statementYear';
+import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
@@ -107,7 +106,6 @@ interface Props {
   onCardChange: (card: string) => void;
   onStevieMood?: (report: StevieMoodReport | null) => void;
   stevieStatHighlight?: 'good' | 'bad' | null;
-  statementMonthOffset: number;
   excludeReimbursed?: boolean;
 }
 
@@ -134,7 +132,6 @@ export function Dashboard({
   selectedCard,
   onCardChange,
   onStevieMood,
-  statementMonthOffset,
   excludeReimbursed,
 }: Props) {
   const { appearance, themeId, setThemeId } = useTheme();
@@ -214,16 +211,16 @@ export function Dashboard({
     return () => { alive = false; };
   }, [householdId, loadAttempt]);
 
-  // Scope everything to the globally selected year (statement year, honouring the month offset)
+  // Scope everything to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
-    () => buildStatementYearMap(rawStatements, statementMonthOffset),
-    [rawStatements, statementMonthOffset],
+    () => buildStatementYearMap(rawStatements),
+    [rawStatements],
   );
   const statements = useMemo(
     () => selectedYear
-      ? rawStatements.filter((s) => statementYear(s.statementDate, statementMonthOffset) === selectedYear)
+      ? rawStatements.filter((s) => spendingYear(s) === selectedYear)
       : rawStatements,
-    [rawStatements, selectedYear, statementMonthOffset],
+    [rawStatements, selectedYear],
   );
   const allTransactions = useMemo(
     () => selectedYear
@@ -408,7 +405,7 @@ export function Dashboard({
       .reduce((sum, t) => sum + t.amount, 0);
     return {
       id: s.id,
-      label: offsetStatementLabel(s.statementDate, statementMonthOffset),
+      label: monthLabel(spendingMonth(s)),
       statementDate: s.statementDate,
       total: Math.round(total * 100) / 100,
     };
@@ -583,9 +580,9 @@ export function Dashboard({
   const periods: Period[] = (() => {
     const byKey = new Map<string, Period>();
     for (const s of chartStmts) {
-      const d = new Date(s.statementDate + 'T00:00:00');
-      d.setMonth(d.getMonth() + statementMonthOffset);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const key = spendingMonth(s);
+      if (!key) continue;
+      const d = new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, 1);
       const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
       const total = netByStatement.get(s.id)?.net ?? 0;
       const refunds = netByStatement.get(s.id)?.refunds ?? 0;
@@ -600,10 +597,7 @@ export function Dashboard({
         byKey.set(key, {
           key,
           label: `${MONTHS[d.getMonth()]} '${String(d.getFullYear()).slice(-2)}`,
-          // With no month offset the statement date is the closing date, so name the statement instead of a month
-          longLabel: statementMonthOffset === 0
-            ? `${MONTHS[d.getMonth()]} ${parseInt(s.statementDate.slice(8), 10)} statement`
-            : `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`,
+          longLabel: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`,
           statementIds: [s.id],
           start: r.periodStart,
           end: r.periodEnd,
@@ -724,18 +718,17 @@ export function Dashboard({
             value={selectedStatement}
             onChange={onStatementChange}
             options={[
-              { value: '', label: themeView === 'trends' ? (statementMonthOffset ? 'Latest month' : 'Latest statement') : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All Statements' },
+              { value: '', label: themeView === 'trends' ? 'Latest month' : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All Statements' },
               ...statements
                 .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
                 .map((s) => {
-                  const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
                   const card = showCardFilter && !selectedCard && s.cardProfileId
                     ? cardProfiles.find((p) => p.id === s.cardProfileId)
                     : null;
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${offsetStatementDropdownLabel(s.statementDate, r.periodStart, r.periodEnd, statementMonthOffset)}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s)}${cardSuffix}`,
                   };
                 }),
             ]}
@@ -848,18 +841,16 @@ export function Dashboard({
               const monthKey = periods.find((p) => p.statementIds.includes(selectedStatement))?.key ?? new Date().toISOString().slice(0, 7);
               const fixedMonthly = fixedForMonth(fixedExpenses, monthKey).reduce((sum, e) => sum + e.amount, 0);
               const selectedStmtInfo = focusStmt;
-              const selectedMonthLabel = selectedStmtInfo
-                ? offsetStatementLabel(selectedStmtInfo.statementDate, statementMonthOffset)
-                : '';
+              const selectedMonth = selectedStmtInfo ? spendingMonth(selectedStmtInfo) : '';
               const sameMonthStmtIds = new Set(
                 statements
-                  .filter((s) => offsetStatementLabel(s.statementDate, statementMonthOffset) === selectedMonthLabel)
+                  .filter((s) => spendingMonth(s) === selectedMonth)
                   .map((s) => s.id)
               );
               const allCardsMonthlySpending = effectiveTransactions
                 .filter((t) => !t.isCredit && sameMonthStmtIds.has(t.statementId))
                 .reduce((sum, t) => sum + t.amount, 0);
-              const cardPortion = selectedMonthLabel ? allCardsMonthlySpending : (focusIdx >= 0 ? focusTotal : 0);
+              const cardPortion = selectedMonth ? allCardsMonthlySpending : (focusIdx >= 0 ? focusTotal : 0);
               const totalMonthly = cardPortion + fixedMonthly;
               // Everyone's pay in that month, including earlier amounts from before a raise
               const totalIncome = incomeSources.reduce((sum, s) => sum + incomeInMonth(s, monthKey), 0);
@@ -1003,7 +994,7 @@ export function Dashboard({
                       tickPadding: 14,
                       tickRotation: -32,
                       tickValues: trendChartTickDates,
-                      format: (v) => offsetStatementAxisLabel(String(v), statementMonthOffset),
+                      format: (v) => monthAxisLabel(spendingMonth(chartStmts.find((s) => s.statementDate === String(v)) ?? { statementDate: String(v) })),
                     }}
                     gridYValues={5}
                     enableGridX={false}
@@ -1028,7 +1019,7 @@ export function Dashboard({
                       const iso = typeof xRaw === 'string' ? xRaw : String(xRaw);
                       return (
                         <div className="nivo-tip">
-                          {offsetStatementFullLabel(iso, statementMonthOffset)}: <strong>{fmtMoney(Number(slice.points[0].data.y))}</strong>
+                          {monthFullLabel(spendingMonth(chartStmts.find((s) => s.statementDate === iso) ?? { statementDate: iso }))}: <strong>{fmtMoney(Number(slice.points[0].data.y))}</strong>
                         </div>
                       );
                     }}

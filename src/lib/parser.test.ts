@@ -5,8 +5,7 @@ vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }))
 
 import { parseStatementText } from './parser';
 import type { CardProfile } from '../types';
-import { buildStatementYearMap, statementYear, transactionYear } from './statementYear';
-import { offsetStatementLabel } from './statementMonthOffset';
+import { buildStatementYearMap, spendingMonth, transactionYear } from './spendingMonth';
 
 /** Statement text as pdf.js gives it: one line per text run. Made-up names and amounts. */
 const lines = (...l: string[]) => l.join('\n');
@@ -130,29 +129,20 @@ describe('statements that cross into a new year', () => {
       .toEqual(['2026-10-05', '2026-10-28', '2026-11-02', '2026-10-10']);
   });
 
-  describe('with the statement month offset setting', () => {
-    // The offset decides which month and year a statement counts in, from the statement's date.
-    // Purchase dates are never shifted; every purchase follows its statement.
+  describe('spending month of a statement that crosses New Year', () => {
+    // A statement counts as the month holding most of its billing period. Purchase dates are
+    // never shifted; every purchase follows its statement into that month's year.
     const parsed = parseStatementText(DEC_JAN, []);
-    const stmt = { id: 's1', statementDate: parsed.statementDate };
-    const yearsOf = (offset: number) => {
-      const map = buildStatementYearMap([stmt], offset);
-      return parsed.transactions.map((t) => transactionYear({ statementId: 's1', transDate: t.transDate }, map));
-    };
+    const stmt = { id: 's1', statementDate: parsed.statementDate, periodStart: parsed.periodStart, periodEnd: parsed.periodEnd };
 
-    it('counts a Jan 3 statement and all its purchases in the new year with no offset', () => {
-      expect(statementYear(parsed.statementDate, 0)).toBe('2027');
-      expect(yearsOf(0)).toEqual(['2027', '2027']);
-      expect(offsetStatementLabel(parsed.statementDate, 0)).toBe('Jan 03');
+    it('counts the Jan 3 statement and all its purchases as December spending', () => {
+      expect(spendingMonth(stmt)).toBe('2026-12');
+      const map = buildStatementYearMap([stmt]);
+      expect(parsed.transactions.map((t) => transactionYear({ statementId: 's1', transDate: t.transDate }, map)))
+        .toEqual(['2026', '2026']);
     });
 
-    it('counts them as December spending in the old year with offset -1', () => {
-      expect(statementYear(parsed.statementDate, -1)).toBe('2026');
-      expect(yearsOf(-1)).toEqual(['2026', '2026']);
-      expect(offsetStatementLabel(parsed.statementDate, -1)).toBe('Dec 2026');
-    });
-
-    it('keeps the real purchase dates either way', () => {
+    it('keeps the real purchase dates', () => {
       expect(parsed.transactions.map((t) => t.transDate)).toEqual(['2026-12-05', '2027-01-02']);
     });
   });

@@ -107,8 +107,8 @@ function shiftYear(iso: string, by: number): string {
  * Statement lines show "Dec 5", not the year, so every purchase gets one year (usually the closing year).
  * On a statement that runs from December into January that puts December purchases a year late, or
  * January ones a year early. Put each date back inside the billing period, give or take a month.
- * This is the real date of the purchase; the statement month offset setting is applied later, from the
- * statement's own date, so it isn't involved here.
+ * This is the real date of the purchase. Which month the statement counts as is worked out later from
+ * its billing period (see spendingMonth), so it isn't involved here.
  */
 export function fitDatesToPeriod(
   transactions: ParsedTransaction[],
