@@ -471,7 +471,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     return m
       ? `The mapping “${m.merchantPattern}” → ${m.category} will be removed.`
       : 'This mapping will be removed.';
-  }, [deleteTarget, cardProfiles, mappings, fixedExpenses, budgetGoals]);
+  }, [deleteTarget, cardProfiles, mappings, fixedExpenses, budgetGoals, incomeSources]);
 
   const onDrop = useCallback(async (files: File[]) => {
     if (files.length === 0) return;

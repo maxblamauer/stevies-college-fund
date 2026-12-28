@@ -202,7 +202,7 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
     while ((match = regex.exec(sectionText)) !== null) {
       const transDate = match[1];
       const postDate = match[2];
-      let description = match[3].trim().replace(/\s{2,}/g, ' ');
+      const description = match[3].trim().replace(/\s{2,}/g, ' ');
       const amount = parseFloat(match[4].replace(/,/g, ''));
       const isCredit = match[5] === 'CR';
 
@@ -341,7 +341,7 @@ function buildTransaction(
   const amount = parseFloat(amountStr.replace(/,/g, ''));
   if (isNaN(amount) || amount <= 0) return null;
 
-  let desc = description.replace(/\s{2,}/g, ' ').trim();
+  const desc = description.replace(/\s{2,}/g, ' ').trim();
 
   // Filter out header/footer noise
   if (desc.length < 3) return null;
@@ -381,9 +381,9 @@ function extractStatementDate(text: string, year: number): string {
   // Try various "statement date" patterns
   const patterns = [
     /statement\s+date[:\s]+([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})/i,
-    /statement\s+date[:\s]+(\d{2}[/\-]\d{2}[/\-]\d{4})/i,
+    /statement\s+date[:\s]+(\d{2}[/-]\d{2}[/-]\d{4})/i,
     /closing\s+date[:\s]+([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})/i,
-    /closing\s+date[:\s]+(\d{2}[/\-]\d{2}[/\-]\d{4})/i,
+    /closing\s+date[:\s]+(\d{2}[/-]\d{2}[/-]\d{4})/i,
   ];
   for (const p of patterns) {
     const m = text.match(p);
@@ -395,7 +395,7 @@ function extractStatementDate(text: string, year: number): string {
 function extractPeriod(text: string, year: number): { periodStart: string; periodEnd: string } {
   const patterns = [
     /(?:statement\s+period|billing\s+period|period)[:\s]+([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})\s*[-–to]+\s*([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})/i,
-    /(?:statement\s+period|billing\s+period|period)[:\s]+(\d{2}[/\-]\d{2}[/\-]\d{4})\s*[-–to]+\s*(\d{2}[/\-]\d{2}[/\-]\d{4})/i,
+    /(?:statement\s+period|billing\s+period|period)[:\s]+(\d{2}[/-]\d{2}[/-]\d{4})\s*[-–to]+\s*(\d{2}[/-]\d{2}[/-]\d{4})/i,
     /from\s+([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})\s+to\s+([A-Z][a-z]+\.?\s+\d{1,2},?\s+\d{4})/i,
   ];
   for (const p of patterns) {

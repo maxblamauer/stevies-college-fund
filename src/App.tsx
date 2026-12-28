@@ -294,8 +294,8 @@ function App() {
 
       // Delete the Firebase Auth user (must be last)
       await currentUser.delete();
-    } catch (err: any) {
-      if (err?.code === 'auth/requires-recent-login') {
+    } catch (err) {
+      if ((err as { code?: string } | null)?.code === 'auth/requires-recent-login') {
         alert('For security, please sign out and sign back in first, then try deleting again.');
       } else {
         alert('Failed to delete account. Please try again.');

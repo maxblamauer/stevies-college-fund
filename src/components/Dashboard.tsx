@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ResponsivePie } from '@nivo/pie';
+import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
 import { collection, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
@@ -83,6 +83,7 @@ function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: 
 }
 
 interface CategoryStat { category: string; total: number; count: number; }
+interface PieSlice { id: string; label: string; value: number; color: string; reimbPct: number }
 interface StatementInfo { id: string; statementDate: string; periodStart: string; periodEnd: string; totalBalance: number; filename: string; cardProfileId?: string; status?: string; }
 interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; }
 
@@ -138,7 +139,6 @@ export function Dashboard({
 }: Props) {
   const { appearance, themeId, setThemeId } = useTheme();
   const colorOf = (category: string) => categoryColor(category);
-  const [byCategory, setByCategory] = useState<CategoryStat[]>([]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
   const [rawTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
@@ -251,8 +251,8 @@ export function Dashboard({
     return true;
   }), [effectiveTransactions, cardholder, selectedCard, selectedStatement]);
 
-  // Recompute byCategory whenever filters change (card charges only, no synthetic fixed expenses)
-  useEffect(() => {
+  // Spending by category for the current filters (card charges only, no synthetic fixed expenses)
+  const byCategory = useMemo<CategoryStat[]>(() => {
     const catMap = new Map<string, { total: number; count: number }>();
     for (const t of filteredCardTxns) {
       const existing = catMap.get(t.category) || { total: 0, count: 0 };
@@ -260,11 +260,10 @@ export function Dashboard({
       existing.count++;
       catMap.set(t.category, existing);
     }
-    const cats = Array.from(catMap.entries())
+    return Array.from(catMap.entries())
       .map(([category, { total, count }]) => ({ category, total, count }))
       .sort((a, b) => b.total - a.total);
-    setByCategory(cats);
-  }, [effectiveTransactions, cardholder, selectedCard, selectedStatement, selectedYear]);
+  }, [filteredCardTxns]);
 
   const totalSpending = byCategory.reduce((sum, c) => sum + c.total, 0);
 
@@ -291,7 +290,7 @@ export function Dashboard({
     pieReimbByCategory.set(t.category, (pieReimbByCategory.get(t.category) || 0) + t.amount);
   }
 
-  const mainSlices: { id: string; label: string; value: number; color: string; reimbPct: number }[] = [];
+  const mainSlices: PieSlice[] = [];
   let otherTotal = 0;
   let otherCount = 0;
   let otherReimb = 0;
@@ -333,8 +332,7 @@ export function Dashboard({
   }
 
   // Custom pie layer: draw hatched overlay on the reimbursed portion of each arc
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ReimbursedOverlay = (props: any) => {
+  const ReimbursedOverlay = (props: PieCustomLayerProps<PieSlice>) => {
     const { dataWithArc, centerX, centerY } = props;
     if (!dataWithArc) return null;
     const patternId = 'pie-reimb-hatch';
@@ -360,7 +358,7 @@ export function Dashboard({
             <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(255,255,255,0.5)" strokeWidth="4" />
           </pattern>
         </defs>
-        {dataWithArc.map((datum: any) => {
+        {dataWithArc.map((datum) => {
           const slice = mainSlices.find((s) => s.id === datum.id);
           if (!slice || slice.reimbPct <= 0) return null;
           const a = datum.arc;
@@ -1090,7 +1088,7 @@ export function Dashboard({
                   colors={(d) => d.data.color}
                   borderWidth={0}
                   theme={nivoTheme}
-                  layers={['arcs', ReimbursedOverlay as any, 'arcLabels', 'legends']}
+                  layers={['arcs', ReimbursedOverlay, 'arcLabels', 'legends']}
                   enableArcLinkLabels={false}
                   arcLabelsSkipAngle={18}
                   arcLabelsTextColor="#ffffff"

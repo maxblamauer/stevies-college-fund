@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 /** Bordered content block inside {@link Modal} — matches mappings edit / form modals. */
@@ -37,7 +37,10 @@ export function Modal({
   const previouslyFocused = useRef<HTMLElement | null>(null);
   /** Avoid [open, onClose] deps: unstable parent callbacks would re-run this every render and steal input focus. */
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  // Kept current after each render (not during it), before any key press can read it
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
