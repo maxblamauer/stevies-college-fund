@@ -25,10 +25,12 @@ service cloud.firestore {
 
     match /households/{hid} {
       allow read: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
-      allow create: if signedIn()
-                    && request.resource.data.createdBy == request.auth.uid
-                    && request.resource.data.inviteCode is string
-                    && request.resource.data.inviteCode.size() >= 6;
+      // New households are switched off: anyone with a Google account can sign in, and a household of
+      // their own would let them use the app (and its Claude functions). People join yours with its
+      // invite code instead. To allow creating one again, change `false` back to the check below:
+      //   signedIn() && request.resource.data.createdBy == request.auth.uid
+      //   && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 6
+      allow create: if false;
       allow update: if isMember(hid) && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
 

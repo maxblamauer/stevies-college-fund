@@ -52,6 +52,11 @@ They need the Anthropic API key as a Firebase secret (set once, or again to chan
 firebase functions:secrets:set ANTHROPIC_API_KEY
 ```
 
+They only serve the households listed in `ALLOWED_HOUSEHOLD_IDS` (anyone with a Google account can sign
+in, so this is what keeps strangers off your Anthropic credits). The first deploy asks for it: paste
+your household's ID from the Firestore console (`households/`). Firebase saves it in
+`functions/.env.spending-tracker-f1ea5`, which is git-ignored; edit that file to change it.
+
 **Firestore security rules** (`firestore.rules`) are also deployed by hand:
 
 ```sh
@@ -63,8 +68,9 @@ firebase deploy --only firestore:rules
 Everything belongs to a household: `households/{id}/…` holds `statements`, `transactions`,
 `categoryMappings`, `cardProfiles`, `fixedExpenses`, `incomeSources`, `budgetGoals` and `members`.
 Each person's `users/{uid}` points at their household. Only members can read or change a household's
-data, and joining needs the household's invite code (see `firestore.rules`). The Cloud Functions
-check membership too, since they spend the household's Anthropic credits.
+data, and joining needs the household's invite code (see `firestore.rules`). Creating new households
+is switched off in the rules, so people can only join yours. The Cloud Functions check membership
+and the household allowlist, since they spend your Anthropic credits.
 
 ## Where things are
 
