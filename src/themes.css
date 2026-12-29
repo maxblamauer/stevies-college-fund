@@ -1547,3 +1547,18 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 }
 .txn-summary-aside { color: var(--text-muted); }
 .stmt-in-progress { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Dashboard: the numbers behind the current statement's pace bar, on hover or focus */
+.so-far-bar-wrap { position: relative; padding: 6px 0; margin: -6px 0; cursor: default; outline: none; }
+.so-far-bar-wrap:focus-visible .so-far-bar { box-shadow: 0 0 0 2px var(--accent); }
+.so-far-tip {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 5;
+  transform: translate(-50%, 4px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  white-space: nowrap;
+}
+.so-far-bar-wrap:hover .so-far-tip, .so-far-bar-wrap:focus .so-far-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.so-far-tip dl { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-size: 13px; }
+.so-far-tip dt { color: var(--text-muted); }
+.so-far-tip dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }

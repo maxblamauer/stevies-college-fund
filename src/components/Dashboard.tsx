@@ -1404,6 +1404,9 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   const monthName = MONTH_NAMES[mid.getMonth()];
 
   const behind = typical > 0 && spentPct < timePct - 5;
+  // For the hover panel: where a usual month would be by today, and where this pace ends up
+  const usualByToday = typical * (dayOf / cycleDays);
+  const projected = dayOf > 0 ? (total / dayOf) * cycleDays : total;
   const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace with a usual month';
 
   const close = async () => {
@@ -1467,9 +1470,19 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
               <span className={`so-far-pace-text${ahead ? ' so-far-pace-text--ahead' : ''}`}>{paceText}</span>
               <span className="so-far-sub">Usual month {fmtMoney(typical)}</span>
             </div>
-            <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
-              <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
-              <span className="so-far-today" style={{ left: `${timePct}%` }} title={`Today: day ${dayOf} of ${cycleDays}`} />
+            <div className="so-far-bar-wrap" tabIndex={0} aria-describedby="so-far-tip">
+              <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
+                <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
+                <span className="so-far-today" style={{ left: `${timePct}%` }} />
+              </div>
+              <div className="so-far-tip nivo-tip" id="so-far-tip" role="tooltip">
+                <dl>
+                  <dt>Spent so far</dt><dd>{fmtMoney(total)}</dd>
+                  <dt>Usual by day {dayOf}</dt><dd>{fmtMoney(usualByToday)}</dd>
+                  <dt>At this pace, by {shortDay(periodEnd)}</dt><dd>{fmtMoney(projected)}</dd>
+                  <dt>Usual month</dt><dd>{fmtMoney(typical)}</dd>
+                </dl>
+              </div>
             </div>
             <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
           </div>
