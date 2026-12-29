@@ -53,28 +53,23 @@ function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: 
     }
   }
 
-  // Merge parent groups into result
+  // Always show a group under its group name, even when only one of its categories has spending,
+  // so the same spending has the same name from one month to the next
   for (const [parent, data] of parentMap) {
-    // Only create group if there's more than 1 child with data
-    if (data.children.length === 1) {
-      standalone.push({
-        name: data.children[0].category,
-        total: data.children[0].total,
-        count: data.children[0].count,
-        color: colorOf(data.children[0].category),
-        isParent: false,
-      });
-    } else {
-      data.children.sort((a, b) => b.total - a.total);
-      standalone.push({
-        name: parent,
-        total: data.total,
-        count: data.count,
-        color: colorOf(parent),
-        isParent: true,
-        children: data.children,
-      });
+    // A group named after its only category with spending (Groceries, say) is just that category
+    if (data.children.length === 1 && data.children[0].category === parent) {
+      standalone.push({ name: parent, total: data.total, count: data.count, color: colorOf(parent), isParent: false });
+      continue;
     }
+    data.children.sort((a, b) => b.total - a.total);
+    standalone.push({
+      name: parent,
+      total: data.total,
+      count: data.count,
+      color: colorOf(parent),
+      isParent: true,
+      children: data.children,
+    });
   }
 
   standalone.sort((a, b) => b.total - a.total);
@@ -1204,6 +1199,11 @@ export function Dashboard({
                     ? group.children.reduce((sum, c) => sum + (reimbursedByCategory.get(c.category) || 0), 0)
                     : 0;
                   const groupReimbPct = group.total > 0 ? (groupReimb / group.total) * 100 : 0;
+                  // The group's budget: its own, else the sum of its categories' budgets
+                  const childBudgets = (group.children ?? []).map((c) => budgetGoals.get(c.category)).filter((b): b is number => b !== undefined);
+                  const groupBudget = !selectedStatement
+                    ? undefined
+                    : budgetGoals.get(group.name) ?? (childBudgets.length > 0 ? childBudgets.reduce((a, b) => a + b, 0) : undefined);
 
                   return (
                     <div key={group.name} className="category-group">
@@ -1229,6 +1229,13 @@ export function Dashboard({
                               <div className="category-bar-reimb" style={{ width: `${groupReimbPct}%` }} title={`${fmtMoney(groupReimb)} reimbursed`} />
                             )}
                           </div>
+                          {groupBudget !== undefined && (
+                            <div
+                              className={`budget-marker ${group.total > groupBudget ? 'budget-marker--over' : ''}`}
+                              style={{ left: `${Math.min((groupBudget / maxTotal) * 100, 100)}%` }}
+                              title={`Budget: ${fmtMoney(groupBudget)}`}
+                            />
+                          )}
                         </div>
                         <div className="category-bar-amount">
                           {groupReimb > 0 ? (
