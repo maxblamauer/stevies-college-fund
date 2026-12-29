@@ -220,9 +220,11 @@ function versus(now: number, then: number | null, what: string): string | null {
   return `${money(Math.abs(diff))} (${pct}%) ${diff > 0 ? 'more' : 'less'} than ${what}`;
 }
 
-export function renderSummary(s: Summary, householdName: string, appUrl: string): { subject: string; text: string; html: string } {
+export const APP_NAME = 'Stevies College Fund';
+
+export function renderSummary(s: Summary, appUrl: string): { subject: string; text: string; html: string } {
   const name = monthName(s.month);
-  const subject = `${householdName}: ${name} spending ${money(s.spent)}`;
+  const subject = `${APP_NAME}: ${name} spending ${money(s.spent)}`;
   const comparisons = [versus(s.spent, s.previous, 'the month before'), versus(s.spent, s.average, 'your recent average')]
     .filter((c): c is string => !!c);
   const groupLine = (g: GroupLine) => {
@@ -257,7 +259,7 @@ ${s.refunds > 0 ? `<p style="margin:4px 0 0;color:#3c7a3c">Refunds and reimburse
 <h3 style="font-size:16px;margin:20px 0 4px">Where it went</h3>
 <table style="border-collapse:collapse">${rows(groups)}</table>
 ${big.length ? `<h3 style="font-size:16px;margin:20px 0 4px">Biggest purchases</h3><table style="border-collapse:collapse">${rows(big)}</table>` : ''}
-<p style="margin:24px 0 0"><a href="${esc(appUrl)}">See it all in ${esc(householdName)}</a></p>
+<p style="margin:24px 0 0"><a href="${esc(appUrl)}">See it all in ${esc(APP_NAME)}</a></p>
 <p style="margin:16px 0 0;font-size:12px;color:#888">You get this because the monthly summary email is on in Settings. Anyone in the household can turn it off there.</p>
 </div>`;
   return { subject, text, html };

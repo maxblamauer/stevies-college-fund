@@ -51,7 +51,6 @@ async function loadHousehold(db: Firestore, householdId: string) {
   const custom = household.get('customCategories');
   return {
     ref,
-    name: str(household.get('name')) ?? 'Your household',
     enabled: household.get('summaryEmail') === true,
     lastSent: str(household.get('summaryLastSent')),
     basis: (household.get('monthBasis') === 'paid' ? 'paid' : 'spent') as MonthBasis,
@@ -95,7 +94,7 @@ async function composeFor(db: Firestore, h: Household, month: string) {
   const ids = h.statements.filter((s) => wanted.has(statementMonth(s, h.basis))).map((s) => s.id);
   const txns = await loadTransactions(db, h, ids);
   const summary = buildSummary({ month, statements: h.statements, txns, basis: h.basis, customCategories: h.customCategories });
-  return renderSummary(summary, h.name, APP_URL);
+  return renderSummary(summary, APP_URL);
 }
 
 async function send(login: MailLogin, to: string[], mail: { subject: string; text: string; html: string }) {

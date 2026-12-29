@@ -96,8 +96,8 @@ describe('renderSummary', () => {
       month: '2026-11', statements, basis: 'spent',
       txns: [buy('nov', 100, 'Groceries'), buy('dec', 150, 'Groceries', '<b>A&W</b>')],
     });
-    const mail = renderSummary(s, 'Stevies Castle', 'https://example.com/');
-    expect(mail.subject).toBe('Stevies Castle: November 2026 spending $150.00');
+    const mail = renderSummary(s, 'https://example.com/');
+    expect(mail.subject).toBe('Stevies College Fund: November 2026 spending $150.00');
     expect(mail.text).toContain('$50.00 (50%) more than the month before');
     expect(mail.html).toContain('&lt;b&gt;A&amp;W&lt;/b&gt;');
     expect(mail.html).not.toContain('<b>A&W</b>');
