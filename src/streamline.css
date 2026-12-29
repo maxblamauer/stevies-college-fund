@@ -138,3 +138,15 @@
   background: color-mix(in srgb, var(--yellow) 8%, var(--bg-card));
   font-size: 14px;
 }
+
+/* Transactions: the chips row sits under search */
+.txn-search-row + .txn-focus { margin: 12px 0 0; }
+.txn-focus { margin-bottom: 12px; }
+.txn-focus-clear {
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 6px;
+}
+.txn-focus-clear:hover { color: var(--text); }
+.txn-search-row { margin-bottom: 12px; }
+.txn-search-row + .txn-focus { margin-top: 0; }
+.app-header .tabs .tab { display: inline-flex; align-items: center; }

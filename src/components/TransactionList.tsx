@@ -533,7 +533,7 @@ export function TransactionList({
   if (filter.cardholder) primarySubtitleParts.push(filter.cardholder.split(' ')[0] || filter.cardholder);
   if (filter.confirmed === 'true') primarySubtitleParts.push('Confirmed');
   if (filter.confirmed === 'false') primarySubtitleParts.push('Unconfirmed');
-  if (!filter.statement) primarySubtitleParts.push('All statements');
+  if (!filter.statement) primarySubtitleParts.push('All months');
   if (live) primarySubtitleParts.push(live.ended ? 'statement has ended' : live.daysLeft === 0 ? 'last day' : `${live.daysLeft} day${live.daysLeft === 1 ? '' : 's'} left`);
   const primarySubtitle =
     primarySubtitleParts.length > 0 ? primarySubtitleParts.join(' · ') : undefined;
@@ -543,26 +543,11 @@ export function TransactionList({
   return (
     <div className="transactions-page">
       <div className="txn-topbar">
-        {(onBack || merchantFocus || dateFocus) && (
-          <div className="txn-focus" aria-label="Opened from the dashboard">
-            {onBack && (
-              <button type="button" className="txn-back" onClick={onBack} aria-label="Back to dashboard">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-                Dashboard
-              </button>
-            )}
-            {(merchantFocus || dateFocus) && <span className="txn-focus-label">Showing</span>}
-            {merchantFocus && (
-              <button type="button" className="txn-focus-chip" onClick={() => setMerchantFocus(null)} aria-label={`Stop filtering by ${merchantFocus.name}`}>
-                {merchantFocus.name}<span aria-hidden="true">×</span>
-              </button>
-            )}
-            {dateFocus && (
-              <button type="button" className="txn-focus-chip" onClick={() => setDateFocus('')} aria-label={`Stop filtering by ${formatTxnDisplayDate(dateFocus)}`}>
-                {formatTxnDisplayDate(dateFocus)}<span aria-hidden="true">×</span>
-              </button>
-            )}
-          </div>
+        {onBack && (
+          <button type="button" className="txn-back" onClick={onBack} aria-label="Back to dashboard">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+            Dashboard
+          </button>
         )}
         <ScopeBar
           years={availableYears}
@@ -699,6 +684,42 @@ export function TransactionList({
         </button>
       </div>
 
+      {/* What the list is narrowed to, beyond the bar above: each one removable */}
+      {(merchantFocus || dateFocus || filter.category || filter.confirmed === 'false') && (
+        <div className="txn-focus" aria-label="Filtered to">
+          <span className="txn-focus-label">Showing</span>
+          {filter.category && (
+            <button type="button" className="txn-focus-chip" onClick={() => setFilter({ ...filter, category: '' })} aria-label={`Stop filtering by ${filter.category}`}>
+              {PARENT_CATEGORY_NAMES.includes(filter.category) ? `${filter.category} (all)` : filter.category}<span aria-hidden="true">×</span>
+            </button>
+          )}
+          {merchantFocus && (
+            <button type="button" className="txn-focus-chip" onClick={() => setMerchantFocus(null)} aria-label={`Stop filtering by ${merchantFocus.name}`}>
+              {merchantFocus.name}<span aria-hidden="true">×</span>
+            </button>
+          )}
+          {dateFocus && (
+            <button type="button" className="txn-focus-chip" onClick={() => setDateFocus('')} aria-label={`Stop filtering by ${formatTxnDisplayDate(dateFocus)}`}>
+              {formatTxnDisplayDate(dateFocus)}<span aria-hidden="true">×</span>
+            </button>
+          )}
+          {filter.confirmed === 'false' && (
+            <button type="button" className="txn-focus-chip" onClick={() => setFilter({ ...filter, confirmed: '' })} aria-label="Show confirmed purchases too">
+              Unconfirmed only<span aria-hidden="true">×</span>
+            </button>
+          )}
+          {[merchantFocus, dateFocus, filter.category, filter.confirmed === 'false'].filter(Boolean).length > 1 && (
+            <button
+              type="button"
+              className="txn-focus-clear"
+              onClick={() => { setMerchantFocus(null); setDateFocus(''); setFilter({ ...filter, category: '', confirmed: '' }); }}
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Only for one statement: across all of them the count is noise */}
       {!loading && ((filter.statement && (liveStatement || unconfirmedCount > 0)) || filter.confirmed === 'false') && (
         <div className="txn-status-bar" role="region" aria-label="Statement status">
@@ -721,13 +742,7 @@ export function TransactionList({
                 {unconfirmedCount > 0
                   ? <><strong>{unconfirmedCount}</strong> unconfirmed</>
                   : 'All confirmed'}
-                {filter.confirmed === 'false' && <span className="txn-status-muted"> · showing only these</span>}
               </span>
-              {filter.confirmed === 'false' && (
-                <button type="button" className="btn btn-sm" onClick={() => setFilter({ ...filter, confirmed: '' })}>
-                  Show all
-                </button>
-              )}
               {unconfirmedCount > 0 && onReview && (
                 <button type="button" className="btn btn-sm btn-save" onClick={() => onReview(filter.statement || undefined)}>
                   Review one by one

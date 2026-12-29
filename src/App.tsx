@@ -272,6 +272,7 @@ function App() {
     setReturnTo(window.scrollY);
     setCategoryFilter(category);
     setActiveTab('transactions');
+    window.scrollTo({ top: 0 });
   };
 
   const handleLogout = async () => {
