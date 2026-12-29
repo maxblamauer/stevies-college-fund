@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
+import { lazyScreen } from './lib/lazyScreen';
 import { BlurContext } from './lib/blurContext';
 import { useDialogs } from './components/ui/dialogContext';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
@@ -11,21 +12,23 @@ import { setCustomCategories } from './lib/categoryGroups';
 import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut } from 'lucide-react';
 import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
-import { Upload } from './components/Upload';
 import { TransactionList } from './components/TransactionList';
 import { Dashboard } from './components/Dashboard';
-import { MappingsManager } from './components/MappingsManager';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
-import { OnboardingMappingSetup } from './components/OnboardingMappingSetup';
 import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
-import type { StevieMoodReport } from './lib/stevieMood';
 import './App.css';
 import './unslop.css';
 import './themes.css';
 
 const APP_BRAND_NAME = 'Stevies College Fund';
+
+// Loaded the first time they're opened, so the dashboard (and phones) start faster: these bring the PDF reader
+const Upload = lazyScreen(() => import('./components/Upload').then((m) => m.Upload));
+const MappingsManager = lazyScreen(() => import('./components/MappingsManager').then((m) => m.MappingsManager));
+const OnboardingMappingSetup = lazyScreen(() => import('./components/OnboardingMappingSetup').then((m) => m.OnboardingMappingSetup));
+const screenLoading = <div className="auth-loading"><StevieLoader /></div>;
 
 type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
 
@@ -101,7 +104,6 @@ function App() {
   };
   const authUidRef = useRef<string | null>(null);
   const [showMappingOnboarding, setShowMappingOnboarding] = useState(false);
-  const [, setStevieMood] = useState<StevieMoodReport | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -121,12 +123,6 @@ function App() {
     return unsubscribe;
   }, []);
 
-  // Load household info when user is authenticated
-  useEffect(() => {
-    if (!user) return;
-    loadHousehold();
-  }, [user]);
-
   useEffect(() => {
     document.title = APP_BRAND_NAME;
   }, []);
@@ -138,13 +134,7 @@ function App() {
     return () => clearTimeout(t);
   }, [authLoading]);
 
-  useEffect(() => {
-    if (activeTab !== 'dashboard' && activeTab !== 'transactions' && activeTab !== 'settings') {
-      setStevieMood(null);
-    }
-  }, [activeTab]);
-
-  const loadHousehold = async () => {
+  const loadHousehold = useCallback(async () => {
     if (!user) return;
     setHouseholdLoading(true);
     setHouseholdError(false);
@@ -196,7 +186,13 @@ function App() {
     } finally {
       setHouseholdLoading(false);
     }
-  };
+  }, [user]);
+
+  // Load household info when someone signs in (or switches account)
+  useEffect(() => {
+    if (!user) return;
+    loadHousehold();
+  }, [user, loadHousehold]);
 
   const refresh = () => setRefreshKey((k) => k + 1);
 
@@ -383,10 +379,12 @@ function App() {
 
   if (showMappingOnboarding && householdId) {
     return (
-      <OnboardingMappingSetup
-        householdId={householdId}
-        onComplete={() => setShowMappingOnboarding(false)}
-      />
+      <Suspense fallback={<div className="app">{screenLoading}</div>}>
+        <OnboardingMappingSetup
+          householdId={householdId}
+          onComplete={() => setShowMappingOnboarding(false)}
+        />
+      </Suspense>
     );
   }
 
@@ -455,7 +453,6 @@ function App() {
             onCardholderChange={setCardholder}
             selectedCard={selectedCard}
             onCardChange={setSelectedCard}
-            onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
             monthBasis={monthBasis}
@@ -477,12 +474,12 @@ function App() {
             closedYears={closedYears}
             onCardChange={setSelectedCard}
             householdId={householdId}
-            onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
             monthBasis={monthBasis}
           />
         )}
+        <Suspense fallback={screenLoading}>
         {activeTab === 'upload' && (
           <Upload
             onUploaded={async (newStatementId) => {
@@ -531,6 +528,7 @@ function App() {
             userName={user.displayName || 'User'}
           />
         )}
+        </Suspense>
       </main>
       </BlurContext.Provider>
     </div>

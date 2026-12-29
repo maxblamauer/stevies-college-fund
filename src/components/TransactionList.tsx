@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
 import { isPayment } from '../lib/payments';
 import { matchesSearch } from '../lib/txnSearch';
@@ -10,7 +10,6 @@ import { extractMerchantPattern } from '../lib/categorize';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
-import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { Check, Download, Lock, Search, X } from 'lucide-react';
 import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
@@ -68,7 +67,6 @@ interface Props {
   closedYears: string[];
   onCardChange?: (card: string) => void;
   householdId: string;
-  onStevieMood?: (report: StevieMoodReport | null) => void;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
 }
@@ -113,7 +111,6 @@ export function TransactionList({
   closedYears,
   onCardChange,
   householdId,
-  onStevieMood,
   excludeReimbursed,
   monthBasis,
 }: Props) {
@@ -158,7 +155,7 @@ export function TransactionList({
   const selectedYearClosed = selectedYear !== '' && closedYearSet.has(selectedYear);
 
   // Each fetch can read the device's saved copy (instant, may be stale) or the server's. Returns how many it found.
-  const fetchTransactions = async (fromCache = false) => {
+  const fetchTransactions = useCallback(async (fromCache = false) => {
     const snap = await (fromCache ? getDocsFromCache : getDocs)(collection(db, 'households', householdId, 'transactions'));
     const all = snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Transaction))
@@ -166,9 +163,9 @@ export function TransactionList({
       .sort((a, b) => b.transDate.localeCompare(a.transDate));
     setAllTransactions(all);
     return snap.size;
-  };
+  }, [householdId]);
 
-  const fetchStatements = async (fromCache = false) => {
+  const fetchStatements = useCallback(async (fromCache = false) => {
     const snap = await (fromCache ? getDocsFromCache : getDocs)(
       query(collection(db, 'households', householdId, 'statements'), orderBy('statementDate', 'desc'))
     );
@@ -177,12 +174,12 @@ export function TransactionList({
         .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
         .filter((s) => s.periodStart && s.periodEnd)
     );
-  };
+  }, [householdId]);
 
-  const fetchCardProfiles = async (fromCache = false) => {
+  const fetchCardProfiles = useCallback(async (fromCache = false) => {
     const snap = await (fromCache ? getDocsFromCache : getDocs)(collection(db, 'households', householdId, 'cardProfiles'));
     setCardProfiles(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
-  };
+  }, [householdId]);
 
   useEffect(() => {
     const load = async () => {
@@ -200,7 +197,7 @@ export function TransactionList({
       setLoading(false);
     };
     load();
-  }, []);
+  }, [fetchTransactions, fetchStatements, fetchCardProfiles]);
 
   // Drop a statement filter that isn't part of the selected year
   useEffect(() => {
@@ -544,22 +541,6 @@ export function TransactionList({
     primarySubtitleParts.length > 0 ? primarySubtitleParts.join(' · ') : undefined;
 
   const previousLabel = filter.statement ? (liveOpen ? 'Last statement, same point' : 'Previous statement') : 'Period compare';
-
-  useEffect(() => {
-    if (!onStevieMood) return;
-    if (loading) return;
-    if (!filter.statement || prevStatementSpending === null || prevStatementSpending <= 0) {
-      onStevieMood(null);
-      return;
-    }
-    const pct = trendPct;
-    const good = pct < 0;
-    onStevieMood({
-      kind: good ? 'good' : 'bad',
-      pct,
-      detail: `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}% vs prior`,
-    });
-  }, [onStevieMood, loading, filter.statement, prevStatementSpending, trendPct]);
 
   return (
     <div className="transactions-page">

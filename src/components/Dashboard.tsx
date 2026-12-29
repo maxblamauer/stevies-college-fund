@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { lazyScreen } from '../lib/lazyScreen';
 import { useDialogs } from './ui/dialogContext';
 import { useBlurAmounts } from '../lib/blurContext';
 import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
@@ -12,16 +13,16 @@ import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
-import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
 import { daysBetween, todayIso } from '../lib/cycle';
 import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
-import { TrendsView } from './views/TrendsView';
-import { CashFlowView } from './views/CashFlowView';
-import { CalendarView } from './views/CalendarView';
+// The extra views load when first picked; Classic is built in
+const TrendsView = lazyScreen(() => import('./views/TrendsView').then((m) => m.TrendsView));
+const CashFlowView = lazyScreen(() => import('./views/CashFlowView').then((m) => m.CashFlowView));
+const CalendarView = lazyScreen(() => import('./views/CalendarView').then((m) => m.CalendarView));
 
 /* ── Build grouped category rows ── */
 interface GroupedCategory {
@@ -106,7 +107,6 @@ interface Props {
   onCardholderChange: (cardholder: string) => void;
   selectedCard: string;
   onCardChange: (card: string) => void;
-  onStevieMood?: (report: StevieMoodReport | null) => void;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
 }
@@ -134,7 +134,6 @@ export function Dashboard({
   onCardholderChange,
   selectedCard,
   onCardChange,
-  onStevieMood,
   excludeReimbursed,
   monthBasis,
 }: Props) {
@@ -452,19 +451,6 @@ export function Dashboard({
           return [...idxs].sort((a, b) => a - b).map((i) => stmtTotals[i].statementDate);
         })();
 
-  const latestTotal = stmtTotals.length > 0 ? stmtTotals[stmtTotals.length - 1].total : 0;
-  const prevTotal = stmtTotals.length > 1 ? stmtTotals[stmtTotals.length - 2].total : 0;
-  const spendingChange =
-    stmtTotals.length > 1 && prevTotal > 0
-      ? ((latestTotal - prevTotal) / prevTotal) * 100
-      : undefined;
-  const selectedStmtIdx = selectedStatement ? stmtTotals.findIndex((s) => s.id === selectedStatement) : -1;
-  const selectedStmtTotal = selectedStmtIdx >= 0 ? stmtTotals[selectedStmtIdx].total : 0;
-  const selectedPrevTotal = selectedStmtIdx > 0 ? stmtTotals[selectedStmtIdx - 1].total : 0;
-  const selectedSpendingChange =
-    selectedStmtIdx > 0 && selectedPrevTotal > 0
-      ? ((selectedStmtTotal - selectedPrevTotal) / selectedPrevTotal) * 100
-      : undefined;
   const avgSpending = stmtTotals.length > 0 ? stmtTotals.reduce((s, t) => s + t.total, 0) / stmtTotals.length : 0;
 
   const focusIdx = (() => {
@@ -656,58 +642,6 @@ export function Dashboard({
   };
   const themeView = themeId === 'classic' || periods.length === 0 ? null : themeId;
 
-  useEffect(() => {
-    if (!onStevieMood) return;
-    if (loading) return;
-    if (byCategory.length === 0) {
-      onStevieMood(null);
-      return;
-    }
-    if (selectedStatement) {
-      if (selectedSpendingChange === undefined) {
-        onStevieMood({
-          kind: 'neutral',
-          detail: 'Pick an older statement to compare.',
-        });
-        return;
-      }
-      const pct = selectedSpendingChange;
-      const good = pct < 0;
-      onStevieMood({
-        kind: good ? 'good' : 'bad',
-        pct,
-        detail: `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}% vs prior`,
-      });
-      return;
-    }
-    if (stmtTotals.length < 2) {
-      onStevieMood(null);
-      return;
-    }
-    if (spendingChange === undefined || !Number.isFinite(spendingChange)) {
-      onStevieMood({
-        kind: 'neutral',
-        detail: 'Prior statement had no spending in this view to compare.',
-      });
-      return;
-    }
-    const pct = spendingChange;
-    const good = pct < 0;
-    onStevieMood({
-      kind: good ? 'good' : 'bad',
-      pct,
-      detail: `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}% vs last stmt`,
-    });
-  }, [
-    onStevieMood,
-    loading,
-    byCategory.length,
-    selectedStatement,
-    selectedSpendingChange,
-    spendingChange,
-    stmtTotals.length,
-  ]);
-
   return (
     <div className="dashboard">
       <div className="dashboard-top-bar dashboard-top-bar--views">
@@ -839,9 +773,11 @@ export function Dashboard({
         </div>
       ) : themeView ? (
         <div key={`${themeView}-${selectedStatement}`}>
-          {themeView === 'trends' && <TrendsView data={viewData} />}
-          {themeView === 'cashflow' && <CashFlowView data={viewData} />}
-          {themeView === 'calendar' && <CalendarView data={viewData} />}
+          <Suspense fallback={<div className="auth-loading"><StevieLoader /></div>}>
+            {themeView === 'trends' && <TrendsView data={viewData} />}
+            {themeView === 'cashflow' && <CashFlowView data={viewData} />}
+            {themeView === 'calendar' && <CalendarView data={viewData} />}
+          </Suspense>
         </div>
       ) : (
         <>
