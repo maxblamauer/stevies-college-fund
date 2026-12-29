@@ -52,7 +52,11 @@ service cloud.firestore {
         allow create: if signedIn() && request.auth.uid == memberId
                       && (householdDoc(hid).data.createdBy == request.auth.uid
                           || request.resource.data.joinCode == householdDoc(hid).data.inviteCode);
-        allow update, delete: if isMember(hid);
+        // Which emails someone gets is theirs alone to change
+        allow update: if isMember(hid)
+                      && (request.auth.uid == memberId
+                          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['emails']));
+        allow delete: if isMember(hid);
       }
 
       // Everything else (transactions, statements, budgets, income...): members only

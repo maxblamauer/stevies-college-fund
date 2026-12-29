@@ -29,6 +29,9 @@ interface Transaction {
   confirmed: boolean;
   reimbursed?: boolean;
   partialPayAmount?: number;
+  /** Marked "Expecting money back": paid for someone, waiting to be paid back */
+  reimbursePending?: boolean;
+  pendingSince?: string;
   cardProfileId?: string;
 }
 
@@ -277,7 +280,7 @@ export function TransactionList({
     }
   };
 
-  const updateStatus = async (id: string, description: string, status: 'confirmed' | 'unconfirmed' | 'reimbursed' | 'partial') => {
+  const updateStatus = async (id: string, description: string, status: StatusValue) => {
     const txnRef = doc(db, 'households', householdId, 'transactions', id);
     if (status === 'partial') {
       const txn = allTransactions.find((t) => t.id === id);
@@ -286,17 +289,21 @@ export function TransactionList({
       return;
     }
     if (status !== 'unconfirmed') keepOnScreen([id]);
-    if (status === 'reimbursed') {
-      await updateDoc(txnRef, { reimbursed: true, confirmed: true, partialPayAmount: null });
+    if (status === 'awaiting') {
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      await updateDoc(txnRef, { reimbursePending: true, pendingSince: today, confirmed: true, reimbursed: false, partialPayAmount: null });
+    } else if (status === 'reimbursed') {
+      await updateDoc(txnRef, { reimbursed: true, confirmed: true, partialPayAmount: null, reimbursePending: false });
     } else if (status === 'confirmed') {
-      await updateDoc(txnRef, { confirmed: true, reimbursed: false, partialPayAmount: null });
+      await updateDoc(txnRef, { confirmed: true, reimbursed: false, partialPayAmount: null, reimbursePending: false });
       const pattern = extractMerchantPattern(description);
       const txn = allTransactions.find((t) => t.id === id);
       if (pattern && txn) {
         await saveMerchantMapping(pattern, txn.category, txn.cardProfileId);
       }
     } else {
-      await updateDoc(txnRef, { confirmed: false, reimbursed: false, partialPayAmount: null });
+      await updateDoc(txnRef, { confirmed: false, reimbursed: false, partialPayAmount: null, reimbursePending: false });
     }
     fetchTransactions();
     onUpdate();
@@ -310,18 +317,19 @@ export function TransactionList({
       return;
     }
     const txnRef = doc(db, 'households', householdId, 'transactions', id);
-    await updateDoc(txnRef, { partialPayAmount: Math.round(val * 100) / 100, confirmed: true, reimbursed: false });
+    await updateDoc(txnRef, { partialPayAmount: Math.round(val * 100) / 100, confirmed: true, reimbursed: false, reimbursePending: false });
     keepOnScreen([id]);
     setEditingPartialPay(null);
     fetchTransactions();
     onUpdate();
   };
 
-  type StatusValue = 'confirmed' | 'unconfirmed' | 'reimbursed' | 'partial';
+  type StatusValue = 'confirmed' | 'unconfirmed' | 'reimbursed' | 'partial' | 'awaiting';
 
   const getStatusValue = (txn: Transaction): StatusValue => {
     if (txn.reimbursed) return 'reimbursed';
     if (txn.partialPayAmount != null && txn.partialPayAmount > 0) return 'partial';
+    if (txn.reimbursePending) return 'awaiting';
     if (txn.confirmed) return 'confirmed';
     return 'unconfirmed';
   };
@@ -330,6 +338,7 @@ export function TransactionList({
     const status = getStatusValue(txn);
     if (status === 'partial') return `Partial $${txn.partialPayAmount!.toFixed(2)}`;
     if (status === 'reimbursed') return 'Reimbursed';
+    if (status === 'awaiting') return 'Owed back';
     if (status === 'confirmed') return 'Confirmed';
     return 'Unconfirmed';
   };
@@ -857,6 +866,7 @@ export function TransactionList({
                       <option value="" disabled>Change status...</option>
                       <option value="confirmed">Confirmed</option>
                       <option value="unconfirmed">Unconfirmed</option>
+                      <option value="awaiting">Expecting money back</option>
                       <option value="reimbursed">Reimbursed</option>
                       <option value="partial">Partial pay...</option>
                     </select>}

@@ -1647,3 +1647,23 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   .txn-table tr.is-selected { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .txn-bulk-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Settings › Household › Emails: each person's own switch, and who else gets it */
+.email-also { display: block; margin-top: 3px; font-size: 12px; color: var(--text-muted); opacity: 0.85; }
+.email-amount-field { display: inline-flex; align-items: center; gap: 1px; }
+.email-amount-field input {
+  width: 64px; height: 26px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-card); color: var(--text); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.email-amount-field input:focus { outline: none; border-color: var(--accent); }
+.email-settings-error { color: var(--red); }
+
+/* Transactions: paid for someone, waiting to be paid back */
+.awaiting-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg-card));
+}
+.alerts-quiet-note { display: block; margin-top: 4px; color: var(--red); font-size: 12px; }

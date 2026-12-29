@@ -154,6 +154,21 @@ describe('joining with the invite code', () => {
   });
 });
 
+describe('email choices', () => {
+  it('each person can change their own', async () => {
+    await assertSucceeds(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/partner`), { emails: { weekly: true } }));
+  });
+
+  it('no one can change someone else’s', async () => {
+    await assertFails(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { emails: { weekly: true } }));
+    await assertFails(setDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner', emails: { summary: false } }));
+  });
+
+  it('other changes to a member still work as before', async () => {
+    await assertSucceeds(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner B' }));
+  });
+});
+
 describe('members', () => {
   it('can read and change their household’s data', async () => {
     const db = partner();

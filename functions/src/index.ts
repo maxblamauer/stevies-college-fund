@@ -8,7 +8,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
-import { previewSummary, sendCycleReminders, sendDueSummaries, sendTestSummary } from './mail';
+import { previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestSummary } from './mail';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
 import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
@@ -271,6 +271,8 @@ export const monthlySummaries = onSchedule(
     console.log(sent.length ? `Sent monthly summaries: ${sent.join(', ')}` : 'No monthly summaries due');
     const reminded = await sendCycleReminders(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     if (reminded.length) console.log(`Sent cycle reminders: ${reminded.join(', ')}`);
+    const notices = await sendDailyNotices(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
+    if (notices.length) console.log(`Sent notices: ${notices.join(', ')}`);
   },
 );
 
@@ -359,7 +361,7 @@ ${text}`,
 
 /** The Gmail script posts each BMO email here, with the household's key. */
 export const ingestAlert = onRequest(
-  { secrets: [anthropicKey], maxInstances: 2, timeoutSeconds: 60 },
+  { secrets: [anthropicKey, mailUser, mailAppPassword], maxInstances: 2, timeoutSeconds: 60 },
   async (req, res) => {
     if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
     const key = bearerKey(req.get('authorization'));
@@ -370,6 +372,11 @@ export const ingestAlert = onRequest(
     try {
       const email = readAlertEmail(req.body);
       const result = await ingestAlertEmail(db, householdId, email, readAlertWithClaude);
+      // A big purchase: tell whoever wants to know. The purchase is saved either way.
+      if (result.status === 'added' && result.transactionId) {
+        await sendLargePurchase(db, { user: mailUser.value(), appPassword: mailAppPassword.value() }, householdId, result.transactionId)
+          .catch((err) => console.error('Large purchase email failed', err));
+      }
       res.status(200).json(result);
     } catch (err) {
       if (err instanceof HttpsError && err.code === 'invalid-argument') { res.status(400).json({ error: err.message }); return; }

@@ -61,7 +61,6 @@ function App() {
   const [closedYears, setClosedYears] = useState<string[]>([]);
   // Household-wide: group statements by the month money was spent, or the month the bill is paid
   const [monthBasis, setMonthBasisState] = useState<MonthBasis>('spent');
-  const [summaryEmail, setSummaryEmailState] = useState(false);
   const [cardholder, setCardholder] = useState('');
   const [selectedCard, setSelectedCard] = useState('');
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
@@ -161,7 +160,6 @@ function App() {
               .catch((err) => console.warn('Could not register invite code:', err));
           }
           setMonthBasisState(asMonthBasis(hData.monthBasis));
-          setSummaryEmailState(hData.summaryEmail === true);
           setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
           setCustomCats(Array.isArray(hData.customCategories)
             ? hData.customCategories.filter((c: unknown): c is CustomCategory => !!c && typeof (c as CustomCategory).name === 'string')
@@ -233,16 +231,6 @@ function App() {
     }
   };
 
-  const setSummaryEmail = async (on: boolean) => {
-    if (!householdId) return;
-    setSummaryEmailState(on);
-    try {
-      await updateDoc(doc(db, 'households', householdId), { summaryEmail: on });
-    } catch (err) {
-      setSummaryEmailState(!on);
-      throw err;
-    }
-  };
 
   const goToTab = (tab: Tab) => {
     setActiveTab(tab);
@@ -522,8 +510,6 @@ function App() {
             onYearClosedChange={setYearClosed}
             monthBasis={monthBasis}
             onMonthBasisChange={setMonthBasis}
-            summaryEmail={summaryEmail}
-            onSummaryEmailChange={setSummaryEmail}
             householdName={householdName}
             customCategories={customCats}
             onCustomCategoriesChange={setCustomCats}

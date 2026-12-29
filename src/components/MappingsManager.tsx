@@ -15,6 +15,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { BudgetGoal, CardProfile, FixedExpense, IncomeSource } from '../types';
 import { ThemeSettings } from './ThemeSettings';
+import { EmailSettings } from './settings/EmailSettings';
 import alertScriptTemplate from '../../scripts/gmail-alerts.gs?raw';
 import { CreditCard, House, Tags, Wallet } from 'lucide-react';
 
@@ -35,6 +36,14 @@ function groupFromHash(): SettingsGroup {
 const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
 
 interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
+
+/** Days since the last alert (or since connecting), once it's 5 or more and alerts are on */
+function alertsQuietDays(a: AlertStatus | null): number | null {
+  if (!a?.connectedAt || a.off) return null;
+  const last = (a.lastReceivedAt ?? a.connectedAt).toMillis();
+  const days = Math.floor((Date.now() - last) / 86_400_000);
+  return days >= 5 ? days : null;
+}
 
 function whenText(t?: Timestamp): string {
   if (!t) return '';
@@ -62,8 +71,6 @@ interface Props {
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   monthBasis: MonthBasis;
   onMonthBasisChange: (basis: MonthBasis) => Promise<void>;
-  summaryEmail: boolean;
-  onSummaryEmailChange: (on: boolean) => Promise<void>;
   householdName: string;
   inviteCode: string;
   customCategories: CustomCategory[];
@@ -123,7 +130,7 @@ function summaryErrorText(err: unknown): string {
   }
 }
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, summaryEmail, onSummaryEmailChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
   const [group, setGroup] = useState<SettingsGroup>(groupFromHash);
   const openGroup = (g: SettingsGroup) => {
     setGroup(g);
@@ -163,22 +170,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   const [alertStatus, setAlertStatus] = useState<AlertStatus | null>(null);
   const [alertSetup, setAlertSetup] = useState<{ open: boolean; making?: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
   const [alertBusy, setAlertBusy] = useState(false);
-  const [cycleReminder, setCycleReminder] = useState(true);
-  const saveCycleReminder = async (on: boolean) => {
-    setCycleReminder(on);
-    try {
-      await updateDoc(doc(db, 'households', householdId), { cycleReminder: on });
-    } catch (err) {
-      console.error('Failed to save cycle reminder setting:', err);
-      setCycleReminder(!on);
-      alert('Could not save that setting. Please try again.');
-    }
-  };
+
   const loadAlertStatus = useCallback(async () => {
     try {
       const snap = await getDoc(doc(db, 'households', householdId));
       setAlertStatus((snap.get('alerts') as AlertStatus | undefined) ?? null);
-      setCycleReminder(snap.get('cycleReminder') !== false);
     } catch (err) {
       console.error('Failed to load automatic purchases status:', err);
     }
@@ -993,6 +989,11 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                       : alertStatus.lastReceivedAt
                         ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
                         : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
+                    {alertsQuietDays(alertStatus) !== null && (
+                      <span className="alerts-quiet-note">
+                        Nothing for {alertsQuietDays(alertStatus)} days. If you’ve used your card, the Gmail script may have stopped: open it in Apps Script and run setup again.
+                      </span>
+                    )}
                   </td>
                   <td className="mapping-cell-actions">
                     <div className="summary-email-actions">
@@ -1456,64 +1457,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
             </table>
           </div>
 
-          {/* Emails Section */}
-          <h2 className="mappings-page-section-title">Emails</h2>
-          <p className="hint">Sent to everyone in the household.</p>
-          <div className="table-wrapper">
-            <table className="transactions-table fixed-expenses-table">
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Description</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="mapping-cell-primary"><strong>Monthly summary</strong></td>
-                  <td className="mapping-cell-meta">Spending, how it compares and where it went. Sent after each month's last upload.</td>
-                  <td className="mapping-cell-actions">
-                    <div className="summary-email-actions">
-                      <button type="button" className="btn btn-xs" onClick={openSummaryPreview}>Preview</button>
-                      <label className="fixed-expense-toggle" title={summaryEmail ? 'On' : 'Off'}>
-                        <input
-                          type="checkbox"
-                          aria-label="Monthly summary email"
-                          checked={summaryEmail}
-                          onChange={(e) => {
-                            onSummaryEmailChange(e.target.checked).catch((err) => {
-                              console.error('Failed to save summary email setting:', err);
-                              alert('Could not save that setting. Please try again.');
-                            });
-                          }}
-                        />
-                        <span className="fixed-expense-toggle-track" />
-                      </label>
-                    </div>
-                  </td>
-                </tr>
-                {alertStatus?.connectedAt && (
-                  <tr>
-                    <td className="mapping-cell-primary"><strong>Statement period ended</strong></td>
-                    <td className="mapping-cell-meta">When a statement period ends, how many purchases still need a look.</td>
-                    <td className="mapping-cell-actions">
-                      <div className="summary-email-actions">
-                        <label className="fixed-expense-toggle" title={cycleReminder ? 'On' : 'Off'}>
-                          <input
-                            type="checkbox"
-                            aria-label="Statement period ended email"
-                            checked={cycleReminder}
-                            onChange={(e) => { saveCycleReminder(e.target.checked); }}
-                          />
-                          <span className="fixed-expense-toggle-track" />
-                        </label>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <EmailSettings householdId={householdId} alertsConnected={Boolean(alertStatus?.connectedAt)} onPreviewSummary={openSummaryPreview} />
 
           {/* Year-end Section */}
           {availableYears.length > 0 && (
@@ -1687,7 +1631,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         </div>
         <div className="summary-preview-footer">
           <span className={`summary-test-status summary-test-status--${summaryTest.state}`} role="status">
-            {summaryTest.message ?? (summaryEmail ? 'On. Everyone in the household gets this each month.' : 'Off. Switch it on to send this to everyone each month.')}
+            {summaryTest.message ?? 'Sent to everyone who has it on.'}
           </span>
           <div className="summary-preview-buttons">
             <button type="button" className="btn" disabled={summaryTest.state === 'sending' || !summaryPreview.data} onClick={sendTestSummary}>
