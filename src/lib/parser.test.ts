@@ -308,3 +308,22 @@ describe('other banks’ layouts', () => {
     expect(checkTotals(parsed)).toMatchObject({ ok: true, purchases: { statement: 140, found: 140 }, credits: { statement: 315, found: 315 } });
   });
 });
+
+describe('a card’s own totals wording', () => {
+  it('uses the labels learned for the card', () => {
+    const profile: CardProfile = {
+      cardLabel: 'Other card', bankName: 'Some Bank', cardholders: ['Alex Morgan'], cardholderPatterns: [],
+      hasSections: false, useTwoDateFormat: true, creditIndicator: '-',
+      totalsLabels: { purchases: 'New spending this month', credits: 'Money back' },
+    };
+    const text = lines(
+      'Statement date Nov. 3, 2026 Statement period Oct. 4, 2026 - Nov. 3, 2026',
+      'New spending this month $60.00 Money back $5.00',
+      'Oct. 5 Oct. 6 SHOP ONE 60.00',
+      'Oct. 7 Oct. 8 SHOP ONE -5.00',
+    );
+    const parsed = parseStatementText(text, [], profile);
+    expect(parsed.totals).toEqual({ purchases: 60, credits: 5 });
+    expect(checkTotals(parsed).ok).toBe(true);
+  });
+});

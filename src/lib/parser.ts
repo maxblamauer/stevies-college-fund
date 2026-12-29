@@ -244,17 +244,22 @@ function scanTransactions(
   return found.sort((a, b) => a.at - b.at).map((f) => f.txn);
 }
 
-/** The statement's own totals, where it prints them */
-export function extractTotals(text: string): StatementTotals | undefined {
+/** The statement's own totals, where it prints them. `labels` are this card's own wording, learned by Claude. */
+export function extractTotals(text: string, labels?: CardProfile['totalsLabels']): StatementTotals | undefined {
   const flat = text.replace(/\s+/g, ' ');
   const num = (re: RegExp) => {
     const m = flat.match(re);
     return m ? parseFloat(m[1].replace(/,/g, '')) : undefined;
   };
-  // Most specific wording first: BMO, then the shorter labels other banks use (CIBC and others)
-  const purchases = num(/Purchases and other charges\s*\+?\s*\$?([\d,]+\.\d{2})/i)
+  const byLabel = (label?: string) => {
+    if (!label?.trim()) return undefined;
+    const l = label.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    return num(new RegExp(`${l}\\s*[+=-]?\\s*\\$?([\\d,]+\\.\\d{2})`, 'i'));
+  };
+  // This card's own wording first, then BMO's, then the shorter labels other banks use (CIBC and others)
+  const purchases = byLabel(labels?.purchases) ?? num(/Purchases and other charges\s*\+?\s*\$?([\d,]+\.\d{2})/i)
     ?? num(/\b(?:New |Total )?Purchases\s*\+?\s*\$?([\d,]+\.\d{2})/i);
-  const credits = num(/Payments and (?:other )?credits\s*-?\s*\$?([\d,]+\.\d{2})/i)
+  const credits = byLabel(labels?.credits) ?? num(/Payments and (?:other )?credits\s*-?\s*\$?([\d,]+\.\d{2})/i)
     ?? num(/\bTotal (?:payments and )?credits\s*-?\s*\$?([\d,]+\.\d{2})/i);
   return purchases == null && credits == null ? undefined : { purchases, credits };
 }
@@ -600,7 +605,7 @@ function parseWithProfile(
     periodEnd: periodEndOut,
     totalBalance,
     transactions,
-    totals: extractTotals(text),
+    totals: extractTotals(text, profile.totalsLabels),
     ...(Object.keys(cardEndings).length ? { cardEndings } : {}),
   };
 }

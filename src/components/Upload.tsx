@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { checkTotals, parseStatement, type TotalsCheck } from '../lib/parser';
+import type { TotalsCheck } from '../lib/parser';
+import { readStatement } from '../lib/readStatement';
 import type { CategoryMapping } from '../lib/categorize';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from './ui/Modal';
@@ -131,7 +132,9 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         const mappingsSnap = await getDocs(collection(db, 'households', householdId, 'categoryMappings'));
         const mappings: CategoryMapping[] = mappingsSnap.docs.map((doc) => doc.data() as CategoryMapping);
         const selectedProfile = cardProfiles.find((p) => p.id === selectedProfileId);
-        const parsed = await parseStatement(data, mappings, selectedProfile);
+        // The app's own reading, or Claude's if the app's doesn't add up to the statement's totals
+        const read = await readStatement(data, mappings, selectedProfile);
+        const parsed = read.parsed;
 
         // Check for duplicate finalized statement
         const existingSnap = await getDocs(
@@ -238,18 +241,25 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           }
         }
 
-        // Did every line get picked up? Compare with the statement's own totals
-        const check = checkTotals(parsed);
+        // Remember this card's totals wording, so the app's own reading can check it next time
+        if (selectedProfile?.id && read.learnedLabels && !selectedProfile.totalsLabels) {
+          await updateDoc(doc(db, 'households', householdId, 'cardProfiles', selectedProfile.id), { totalsLabels: read.learnedLabels })
+            .catch((err) => console.error('Failed to save totals labels:', err));
+        }
+
+        // Did every line get picked up? Compared with the statement's own totals
+        const check = read.check;
+        const byClaude = read.readBy === 'claude' ? ' (read by Claude, because the usual reading missed some)' : '';
 
         setStatus('success');
         if (live.length > 0 || !check.ok) {
           // Show what changed against the month's alert purchases, or what doesn't add up; Done moves on
-          setMessage(`${lines.length} transactions added`);
+          setMessage(`${lines.length} transactions added${byClaude}`);
           setRecon({ summary: live.length > 0 ? reconciled.summary : null, check, statementId: stmtRef.id });
           await fetchStatements();
         } else {
           const reconMsg = reconciledCount > 0 ? ` (reconciled ${reconciledCount} in-progress transactions)` : '';
-          setMessage(`${lines.length} transactions imported${reconMsg}`);
+          setMessage(`${lines.length} transactions imported${reconMsg}${byClaude}`);
           setTimeout(async () => {
             await fetchStatements();
             onUploaded(stmtRef.id);

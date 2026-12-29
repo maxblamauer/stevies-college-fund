@@ -45,6 +45,8 @@ export interface CardProfile {
   creditIndicator: string;      // "CR", "-", etc.
   /** Last four digits in BMO purchase alerts → whose card it is (Settings › Automatic purchases) */
   alertEndings?: Record<string, string>;
+  /** Exact labels the statement prints before its purchases and credits totals, learned by Claude */
+  totalsLabels?: { purchases?: string; credits?: string };
 }
 
 export interface FixedExpense {

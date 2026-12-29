@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { collection, doc, getDocs, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
-import { checkTotals, parseStatement, type ParsedTransaction, type TotalsCheck } from '../lib/parser';
+import type { ParsedTransaction, TotalsCheck } from '../lib/parser';
+import { readStatement } from '../lib/readStatement';
 import type { CategoryMapping } from '../lib/categorize';
 import { recheckStatement, type Recheck, type SavedLine } from '../lib/recheck';
 import { transactionsOfStatements } from '../lib/batchWrites';
@@ -21,7 +22,7 @@ interface Props {
 type State =
   | { step: 'pick' }
   | { step: 'reading' }
-  | { step: 'review'; result: Recheck<ParsedTransaction>; check: TotalsCheck; endings?: Record<string, string> }
+  | { step: 'review'; result: Recheck<ParsedTransaction>; check: TotalsCheck; endings?: Record<string, string>; byClaude: boolean; labels?: { purchases?: string; credits?: string } }
   | { step: 'saving' }
   | { step: 'done'; text: string }
   | { step: 'error'; text: string };
@@ -47,7 +48,8 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
     try {
       const mappingsSnap = await getDocs(collection(db, 'households', householdId, 'categoryMappings'));
       const mappings = mappingsSnap.docs.map((d) => d.data() as CategoryMapping);
-      const parsed = await parseStatement(new Uint8Array(await file.arrayBuffer()), mappings, profile);
+      const read = await readStatement(new Uint8Array(await file.arrayBuffer()), mappings, profile);
+      const parsed = read.parsed;
       if (parsed.statementDate !== statement.statementDate) {
         setState({ step: 'error', text: 'That PDF is for a different statement. Pick the one this statement was uploaded from.' });
         return;
@@ -57,7 +59,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
         const t = d.data();
         return { id: d.id, transDate: t.transDate, postingDate: t.postingDate ?? t.transDate, description: t.description ?? '', amount: t.amount, isCredit: !!t.isCredit };
       });
-      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions), check: checkTotals(parsed), endings: parsed.cardEndings });
+      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions), check: read.check, endings: parsed.cardEndings, byClaude: read.readBy === 'claude', labels: read.learnedLabels });
     } catch (err) {
       console.error('Re-check failed:', err);
       setState({ step: 'error', text: 'Couldn’t read that PDF. Try again, or pick a different file.' });
@@ -66,7 +68,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
 
   const apply = async () => {
     if (!statement || state.step !== 'review') return;
-    const { result, endings } = state;
+    const { result, endings, labels } = state;
     setState({ step: 'saving' });
     try {
       const txnCol = collection(db, 'households', householdId, 'transactions');
@@ -93,6 +95,10 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
         const batch = writeBatch(db);
         writes.slice(i, i + 450).forEach((w) => w(batch));
         await batch.commit();
+      }
+      // This card's totals wording, so the app's own reading can check it next time
+      if (profile?.id && labels && !profile.totalsLabels) {
+        await updateDoc(doc(db, 'households', householdId, 'cardProfiles', profile.id), { totalsLabels: labels }).catch(() => undefined);
       }
       // Whose card each ending is, if the statement prints it and it isn't set yet
       if (profile?.id && endings) {
@@ -152,6 +158,9 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
           <ul className="recon-summary recheck-summary">
             {!review.check.ok && (
               <li><span className="recon-mark" aria-hidden="true">!</span><span>Even now this doesn’t add up to the statement’s totals, so some lines may still be missing. Check them against the PDF in Transactions.</span></li>
+            )}
+            {review.byClaude && (
+              <li><span className="recon-mark" aria-hidden="true">{'\u2726'}</span><span>Read by Claude, because the usual reading didn’t add up to the statement’s totals</span></li>
             )}
             <li><span className="recon-mark" aria-hidden="true">{'\u2713'}</span><span>{plural(review.result.same, 'line')} already right</span></li>
             {review.result.corrected.length > 0 && (

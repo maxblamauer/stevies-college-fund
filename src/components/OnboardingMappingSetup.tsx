@@ -27,6 +27,7 @@ interface GenerateResult {
     hasSections: boolean;
     useTwoDateFormat: boolean;
     creditIndicator: string;
+    totalsLabels?: { purchases: string; credits: string };
   };
   mappings: Array<{ merchantPattern: string; category: string }>;
 }
@@ -140,6 +141,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
         hasSections: userCardholderPatterns.length > 1 || (result.data.profile.hasSections ?? false),
         useTwoDateFormat: result.data.profile.useTwoDateFormat ?? true,
         creditIndicator: result.data.profile.creditIndicator || 'CR',
+        ...(result.data.profile.totalsLabels ? { totalsLabels: result.data.profile.totalsLabels } : {}),
       };
       const cardProfileRef = await addDoc(collection(db, 'households', householdId, 'cardProfiles'), profile);
 

@@ -11,6 +11,7 @@ import { requireApprovedMember } from './access';
 import { previewSummary, sendDueSummaries, sendTestSummary } from './mail';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
 import { bearerKey } from './alerts';
+import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
@@ -126,6 +127,7 @@ export const generateMappings = onCall(
         hasSections: z.boolean(),
         useTwoDateFormat: z.boolean(),
         creditIndicator: z.string(),
+        totalsLabels: z.object({ purchases: z.string(), credits: z.string() }),
       }),
       mappings: z.array(z.object({
         merchantPattern: z.string(),
@@ -148,6 +150,7 @@ Determine:
 - hasSections: true if the statement groups transactions under separate cardholder headings, false if all transactions are listed together
 - useTwoDateFormat: true if each transaction line has TWO dates (transaction date + posting date), false if only one date
 - creditIndicator: what marks a credit/refund, usually "CR", "-", or "negative". Use the exact text from the statement.
+- totalsLabels: the EXACT label the statement's account summary prints before (a) the total of new purchases and (b) the total of payments and credits, e.g. {"purchases": "Purchases and other charges", "credits": "Payments and credits"}. Use "" for one it doesn't print.
 
 2. CATEGORIZE EACH MERCHANT below into exactly one category.
 
@@ -162,6 +165,18 @@ For each merchant:
 
     result.mappings = result.mappings.filter((m) => m.merchantPattern.trim());
     return result;
+  },
+);
+
+/* ── readStatement: read every line of a statement with Claude, when the app's own reading doesn't add up ── */
+
+export const readStatement = onCall(
+  { secrets: [anthropicKey], cors: true, maxInstances: 2, timeoutSeconds: 180 },
+  async (request) => {
+    await requireMember(request.auth?.uid);
+    const input = readInput(ReadStatementInput, request.data);
+    const { prompt, schema } = statementRequest(input);
+    return tidyStatement(await askForJson(prompt, schema));
   },
 );
 
