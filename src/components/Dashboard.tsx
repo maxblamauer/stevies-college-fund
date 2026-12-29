@@ -1403,61 +1403,42 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   const mid = new Date(Date.parse(`${periodStart}T12:00:00`) + (cycleDays / 2) * 86_400_000);
   const monthName = MONTH_NAMES[mid.getMonth()];
 
+  const behind = typical > 0 && spentPct < timePct - 5;
+  const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace with a usual month';
+
   const close = async () => {
-    if (!confirm(`Close ${monthName}? Its ${txns.length} purchases join your dashboard totals as they are. You can still upload the statement later to check them against BMO's.`)) return;
+    if (!confirm(`Close the ${monthName} statement? Its ${txns.length} purchases join your dashboard totals as they are. You can still upload the statement later to check them against the bank's.`)) return;
     setClosing(true);
     try {
       await onClose();
     } catch (err) {
-      console.error('Failed to close the month:', err);
-      alert('Could not close the month. Please try again.');
+      console.error('Failed to close the statement:', err);
+      alert('Could not close the statement. Please try again.');
       setClosing(false);
     }
   };
 
   return (
-    <section className={`so-far-card${ended ? ' so-far-card--ended' : ''}`} aria-label="Spending so far this cycle">
-      <div className="so-far-row">
-        <div className="so-far-what">
-          <span className="so-far-label">
+    <section className={`so-far-card${ended ? ' so-far-card--ended' : ''}`} aria-label="Current statement">
+      <div className="so-far-head">
+        <div className="so-far-heading">
+          <span className="so-far-title">{ended ? `${monthName} statement` : 'Current statement'}{cardLabel ? ` · ${cardLabel}` : ''}</span>
+          <span className={`so-far-pill${ended ? ' so-far-pill--ended' : ''}`}>
             <span className="so-far-live" aria-hidden="true" />
-            {ended ? `${monthName} cycle has ended` : 'This cycle so far'}{cardLabel ? ` · ${cardLabel}` : ''}
-          </span>
-          <span className="so-far-dates">
-            {shortDay(periodStart)} to {shortDay(periodEnd)}
-            {ended ? '' : ` · ${left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}`}
+            {ended ? `Ended ${shortDay(periodEnd)}` : `Open · ${left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}`}
           </span>
         </div>
-
-        <button type="button" className="so-far-total-btn" onClick={onOpen} title="See this cycle's purchases">
-          <strong className="so-far-total">{fmtMoney(total)}</strong>
-          <span className="so-far-sub">
-            {txns.length} purchase{txns.length !== 1 ? 's' : ''}{partial ? ` since ${shortDay(first)}` : ''}
-          </span>
-        </button>
-
-        {typical > 0 && !partial && !ended && (
-          <div className="so-far-pace">
-            <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month, ${Math.round(timePct)}% of the way through the cycle`}>
-              <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
-              <span className="so-far-today" style={{ left: `${timePct}%` }} />
-            </div>
-            <span className="so-far-sub">
-              {Math.round(spentPct)}% of your usual month · day {dayOf} of {cycleDays}{ahead ? ' · ahead of pace' : ''}
-            </span>
-          </div>
-        )}
-
         <div className="so-far-actions">
           {toReview > 0 ? (
-            <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
-              {toReview} to review
+            <button type="button" className={`btn btn-sm so-far-review${ended ? '' : ' btn-save'}`} onClick={onReview}>
+              Review {toReview}
             </button>
           ) : (
             <span className="so-far-reviewed">All confirmed</span>
           )}
           {ended && (
             <>
+              {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
               <button
                 type="button"
                 className="btn btn-sm btn-save"
@@ -1465,21 +1446,44 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
                 title={toReview > 0 ? 'Confirm every purchase first' : undefined}
                 onClick={close}
               >
-                {closing ? 'Closing…' : 'Close this month'}
+                {closing ? 'Closing…' : 'Close statement'}
               </button>
-              {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
             </>
           )}
         </div>
       </div>
+
+      <div className="so-far-body">
+        <button type="button" className="so-far-total-btn" onClick={onOpen} title="See this statement's purchases">
+          <strong className="so-far-total">{fmtMoney(total)}</strong>
+          <span className="so-far-sub">
+            {txns.length} purchase{txns.length !== 1 ? 's' : ''}{partial ? ` since ${shortDay(first)}` : ''} · {shortDay(periodStart)} to {shortDay(periodEnd)}
+          </span>
+        </button>
+
+        {typical > 0 && !partial && !ended && (
+          <div className="so-far-pace">
+            <div className="so-far-pace-head">
+              <span className={`so-far-pace-text${ahead ? ' so-far-pace-text--ahead' : ''}`}>{paceText}</span>
+              <span className="so-far-sub">Usual month {fmtMoney(typical)}</span>
+            </div>
+            <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
+              <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
+              <span className="so-far-today" style={{ left: `${timePct}%` }} title={`Today: day ${dayOf} of ${cycleDays}`} />
+            </div>
+            <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
+          </div>
+        )}
+      </div>
+
       <p className="so-far-note">
         {ended
           ? toReview > 0
-            ? `Confirm the ${toReview} left, then close the month, or upload BMO's statement to check everything first.`
-            : 'Close the month to add it to your totals, or upload BMO\u2019s statement to check it first.'
+            ? `Confirm the ${toReview} left, then close the statement. Or upload the bank's statement to check everything first.`
+            : 'Close the statement to add it to your totals, or upload the bank\u2019s statement to check it first.'
           : partial
-            ? 'Alerts started partway through this cycle, so this isn\u2019t the whole month. Not in your totals until the month is closed.'
-            : 'From BMO purchase alerts. Not in your totals until the month is closed.'}
+            ? 'Alerts started partway through, so this isn\u2019t the whole statement. Not in your totals until it\u2019s closed.'
+            : 'Added from purchase alerts as you spend. Not in your totals until it\u2019s closed.'}
       </p>
     </section>
   );

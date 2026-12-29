@@ -468,11 +468,11 @@ export function TransactionList({
   if (filter.confirmed === 'true') primarySubtitleParts.push('Confirmed');
   if (filter.confirmed === 'false') primarySubtitleParts.push('Unconfirmed');
   if (!filter.statement) primarySubtitleParts.push('All statements');
-  if (live) primarySubtitleParts.push(live.ended ? 'cycle has ended' : live.daysLeft === 0 ? 'last day of the cycle' : `${live.daysLeft} day${live.daysLeft === 1 ? '' : 's'} left`);
+  if (live) primarySubtitleParts.push(live.ended ? 'statement has ended' : live.daysLeft === 0 ? 'last day' : `${live.daysLeft} day${live.daysLeft === 1 ? '' : 's'} left`);
   const primarySubtitle =
     primarySubtitleParts.length > 0 ? primarySubtitleParts.join(' · ') : undefined;
 
-  const previousLabel = filter.statement ? (liveOpen ? 'Last cycle, same point' : 'Previous statement') : 'Period compare';
+  const previousLabel = filter.statement ? (liveOpen ? 'Last statement, same point' : 'Previous statement') : 'Period compare';
 
   useEffect(() => {
     if (!onStevieMood) return;
@@ -629,25 +629,6 @@ export function TransactionList({
         </div>
       </div>
 
-      {!loading && liveStatement && live && (
-        <div className={`live-cycle-note${live.ended ? ' live-cycle-note--ended' : ''}`} role="note">
-          <span className="live-cycle-dot" aria-hidden="true" />
-          <span>
-            {live.ended ? (
-              <>
-                <strong>This cycle ended {shortDay(liveStatement.periodEnd)}.</strong> Once every purchase is confirmed,
-                close it from the Dashboard, or upload the statement to check it against the bank's.
-              </>
-            ) : (
-              <>
-                <strong>This cycle is still open.</strong> New purchases are added as alerts arrive, until it
-                ends {shortDay(liveStatement.periodEnd)}. Until the month is closed, it stays out of your dashboard totals.
-              </>
-            )}
-          </span>
-        </div>
-      )}
-
       {!loading && selectedYearClosed && (
         <div className="year-locked-note" role="note">
           <Lock size={14} />
@@ -655,36 +636,41 @@ export function TransactionList({
         </div>
       )}
 
-      {!loading && (unconfirmedCount > 0 || filter.confirmed === 'false') && (
-        <div
-          className="transactions-pending-bar transactions-pending-bar--above-table"
-          role="region"
-          aria-label="Unconfirmed transactions"
-        >
-          <p className="transactions-pending-text">
-            {unconfirmedCount > 0 ? (
-              <>
-                <span className="transactions-pending-count">{unconfirmedCount}</span>
-                {' '}
-                {unconfirmedCount === 1 ? 'row is' : 'rows are'} still unconfirmed.
-              </>
-            ) : (
-              'Nothing left to confirm here.'
-            )}
-            {filter.confirmed === 'false' && <> Showing unconfirmed only.</>}
-          </p>
-          <div className="transactions-pending-actions">
-            {filter.confirmed === 'false' && (
-              <button type="button" className="btn btn-sm" onClick={() => setFilter({ ...filter, confirmed: '' })}>
-                Show all
-              </button>
-            )}
-            {unconfirmedCount > 0 && (
-              <button type="button" className="btn btn-sm btn-save transactions-confirm-all-btn" onClick={confirmAll}>
-                Confirm all
-              </button>
-            )}
-          </div>
+      {!loading && (liveStatement || unconfirmedCount > 0 || filter.confirmed === 'false') && (
+        <div className="txn-status-bar" role="region" aria-label="Statement status">
+          {liveStatement && live && (
+            <div className={`txn-status-live${live.ended ? ' txn-status-live--ended' : ''}`}>
+              <span className="live-cycle-dot" aria-hidden="true" />
+              <span>
+                <strong>{live.ended ? `Ended ${shortDay(liveStatement.periodEnd)}` : `Open until ${shortDay(liveStatement.periodEnd)}`}</strong>
+                <span className="txn-status-muted">
+                  {live.ended
+                    ? ' · Close it from the Dashboard, or upload the statement to check it.'
+                    : ' · New purchases are still being added. Not in your totals until it’s closed.'}
+                </span>
+              </span>
+            </div>
+          )}
+          {(unconfirmedCount > 0 || filter.confirmed === 'false') && (
+            <div className="txn-status-review">
+              <span className="txn-status-count">
+                {unconfirmedCount > 0
+                  ? <><strong>{unconfirmedCount}</strong> unconfirmed</>
+                  : 'All confirmed'}
+                {filter.confirmed === 'false' && <span className="txn-status-muted"> · showing only these</span>}
+              </span>
+              {filter.confirmed === 'false' && (
+                <button type="button" className="btn btn-sm" onClick={() => setFilter({ ...filter, confirmed: '' })}>
+                  Show all
+                </button>
+              )}
+              {unconfirmedCount > 0 && (
+                <button type="button" className="btn btn-sm btn-save" onClick={confirmAll}>
+                  Confirm all
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

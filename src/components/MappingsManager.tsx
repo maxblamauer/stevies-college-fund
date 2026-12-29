@@ -1099,14 +1099,14 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
             </tr>
             {alertStatus?.connectedAt && (
               <tr>
-                <td className="mapping-cell-primary"><strong>Cycle has ended</strong></td>
-                <td className="mapping-cell-meta">The day after a card's billing cycle ends: how many of the purchases added from alerts still need a category, so you can close the month or upload the statement.</td>
+                <td className="mapping-cell-primary"><strong>Statement period ended</strong></td>
+                <td className="mapping-cell-meta">The day after a card's statement period ends: how many purchases added from alerts still need a look, so you can close the statement or upload it.</td>
                 <td className="mapping-cell-actions">
                   <div className="summary-email-actions">
                     <label className="fixed-expense-toggle" title={cycleReminder ? 'On' : 'Off'}>
                       <input
                         type="checkbox"
-                        aria-label="Cycle has ended email"
+                        aria-label="Statement period ended email"
                         checked={cycleReminder}
                         onChange={(e) => { saveCycleReminder(e.target.checked); }}
                       />

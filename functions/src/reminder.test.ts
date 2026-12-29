@@ -28,7 +28,7 @@ describe('cycleMonthName', () => {
 describe('renderReminder', () => {
   it('counts what needs a look', () => {
     const mail = renderReminder({ ...cycle, purchases: 10, toReview: 3, cardName: 'Test card' }, 'https://example.test/');
-    expect(mail.subject).toBe('Your May cycle has ended');
+    expect(mail.subject).toBe('Your May statement period has ended');
     expect(mail.text).toContain('3 purchases still need a category.');
     expect(mail.text).toContain('(Test card)');
     expect(mail.html).toContain('href="https://example.test/"');

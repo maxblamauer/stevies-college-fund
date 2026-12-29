@@ -45,16 +45,16 @@ const shortDate = (day: string) => `${MONTHS[+day.slice(5, 7) - 1].slice(0, 3)} 
 export function renderReminder(r: ReminderInput, appUrl: string): { subject: string; text: string; html: string } {
   const month = cycleMonthName(r.periodStart, r.periodEnd);
   const card = r.cardName ? ` (${r.cardName})` : '';
-  const subject = `Your ${month} cycle has ended`;
+  const subject = `Your ${month} statement period has ended`;
   const dates = `${shortDate(r.periodStart)} – ${shortDate(r.periodEnd)}`;
   const status = r.toReview > 0
     ? `${plural(r.toReview, 'purchase')} still need${r.toReview === 1 ? 's' : ''} a category.`
     : `All ${plural(r.purchases, 'purchase')} are confirmed.`;
   const next = r.toReview > 0
-    ? 'Confirm them, then close the month to add it to your dashboard totals. Or upload the statement to check it against the bank.'
-    : 'Close the month to add it to your dashboard totals, or upload the statement to check it against the bank.';
+    ? 'Confirm them, then close the statement to add it to your dashboard totals. Or upload the statement to check it against the bank.'
+    : 'Close the statement to add it to your dashboard totals, or upload the statement to check it against the bank.';
   const text = [
-    `Your ${month} cycle${card} has ended (${dates}).`,
+    `Your ${month} statement period${card} has ended (${dates}).`,
     '',
     status,
     next,
@@ -65,7 +65,7 @@ export function renderReminder(r: ReminderInput, appUrl: string): { subject: str
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2b2b2b">
 <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-<h1 style="font-size:20px;margin:0 0 4px">Your ${esc(month)} cycle has ended</h1>
+<h1 style="font-size:20px;margin:0 0 4px">Your ${esc(month)} statement period has ended</h1>
 <p style="margin:0 0 16px;color:#777;font-size:14px">${esc(dates)}${esc(card)}</p>
 <p style="margin:0 0 8px;font-size:15px"><strong>${esc(status)}</strong></p>
 <p style="margin:0 0 20px;font-size:15px">${esc(next)}</p>
