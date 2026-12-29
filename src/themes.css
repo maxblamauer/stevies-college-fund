@@ -1478,3 +1478,8 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   font-size: 11px;
   color: var(--text-muted);
 }
+
+/* Re-check a statement */
+.recheck-summary { margin: 0 auto; }
+.recheck-remove { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; cursor: pointer; }
+.recheck-done { margin: 0; font-size: 14px; line-height: 1.45; }

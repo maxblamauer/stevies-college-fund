@@ -12,6 +12,7 @@ import { spendingYear, type MonthBasis } from '../lib/spendingMonth';
 import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
 import { reconcile, type LivePurchase, type Reconciled } from '../lib/reconcile';
 import { Lock } from 'lucide-react';
+import { RecheckStatement } from './RecheckStatement';
 
 interface Props {
   /** Whether statements count in the month money was spent or the month the bill is paid */
@@ -60,6 +61,8 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   const [statements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState('');
+  // Re-check: read an uploaded statement's PDF again with today's parser
+  const [recheckTarget, setRecheckTarget] = useState<StatementInfo | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [expandedUploadGroups, setExpandedUploadGroups] = useState<Set<string>>(new Set());
@@ -315,6 +318,13 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
 
   return (
     <div className="upload-page">
+      <RecheckStatement
+        householdId={householdId}
+        statement={recheckTarget}
+        profile={recheckTarget?.cardProfileId ? cardProfiles.find((p) => p.id === recheckTarget.cardProfileId) : undefined}
+        onClose={() => setRecheckTarget(null)}
+        onChanged={() => { fetchStatements(); fetchCardProfiles(); onUploaded(); }}
+      />
       <h2>Statements</h2>
       <p className="hint">Each card's statements by year. Upload a new one from its card.</p>
 
@@ -368,13 +378,23 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                           {closed ? (
                             <span className="txn-locked-icon" title={`${year} is closed`}><Lock size={13} /></span>
                           ) : (
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-destructive"
-                              onClick={() => setDeleteTargetId(s.id)}
-                            >
-                              Remove
-                            </button>
+                            <div className="summary-email-actions">
+                              <button
+                                type="button"
+                                className="btn btn-xs"
+                                title="Read the PDF again and fix anything missed, keeping your edits"
+                                onClick={() => setRecheckTarget(s)}
+                              >
+                                Re-check
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-destructive"
+                                onClick={() => setDeleteTargetId(s.id)}
+                              >
+                                Remove
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
