@@ -13,6 +13,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import { budgetForecasts, FORECAST_AFTER_DAYS } from '../lib/forecast';
+import { YearReviewCard } from './YearReview';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
@@ -740,6 +741,17 @@ export function Dashboard({
           }}
         />
       ))}
+
+      {!loading && !loadError && !selectedStatement && (
+        <YearReviewCard
+          today={todayIso()}
+          statements={rawStatements}
+          txns={fetchedTransactions}
+          incomeSources={incomeSources}
+          fixedExpenses={fixedExpenses}
+          monthBasis={monthBasis}
+        />
+      )}
 
       {loadError ? (
         <div className="load-error" role="alert">

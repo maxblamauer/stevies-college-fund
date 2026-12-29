@@ -10,13 +10,15 @@ export type EmailKind =
   | 'weekly'
   | 'subscriptions'
   | 'reimbursements'
-  | 'alertsStopped';
+  | 'alertsStopped'
+  | 'yearReview';
 
 export function wantsEmail(kind: EmailKind, memberEmails: unknown, household: { summaryEmail?: unknown; cycleReminder?: unknown }): boolean {
   const own = memberEmails && typeof memberEmails === 'object' ? (memberEmails as Record<string, unknown>)[kind] : undefined;
   if (typeof own === 'boolean') return own;
   if (kind === 'summary') return household.summaryEmail === true;
   if (kind === 'statementEnded') return household.cycleReminder !== false;
+  if (kind === 'yearReview') return wantsEmail('summary', memberEmails, household);
   return kind === 'alertsStopped';
 }
 

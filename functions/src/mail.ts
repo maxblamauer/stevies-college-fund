@@ -4,7 +4,7 @@ import { addDays, torontoDay } from './alerts';
 import { reminderDue, renderReminder } from './reminder';
 import {
   alertsQuiet, budgetForecasts, budgetLevels, budgetNews, projectTotal, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet, renderBudget,
-  renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, subscriptionChanges, wantsEmail,
+  renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, renderYearReview, subscriptionChanges, wantsEmail,
   type EmailKind, type Mail, type Spend,
 } from './notices';
 import { createTransport } from 'nodemailer';
@@ -12,6 +12,7 @@ import {
   buildSummary, groupLookup, monthToSend, prevMonth, renderSummary, statementMonth,
   type MonthBasis, type SummaryStatement, type SummaryTxn,
 } from './summary';
+import { amountInMonth, buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, yearToReview } from './yearReview';
 
 export const APP_URL = 'https://maxblamauer.github.io/stevies-college-fund/';
 
@@ -67,7 +68,8 @@ async function loadHousehold(db: Firestore, householdId: string) {
         uploadedAt: uploadedAt && typeof uploadedAt.toMillis === 'function' ? uploadedAt.toMillis() : undefined,
       };
     });
-  const emails = (await audience(ref, household))('summary');
+  const who = await audience(ref, household);
+  const emails = who('summary');
   const custom = household.get('customCategories');
   return {
     ref,
@@ -79,6 +81,8 @@ async function loadHousehold(db: Firestore, householdId: string) {
       : [],
     statements,
     emails,
+    reviewEmails: who('yearReview'),
+    reviewSent: str(household.get('yearReviewSent')),
   };
 }
 
@@ -168,6 +172,58 @@ export async function sendTestSummary(db: Firestore, login: MailLogin, household
   const mail = await composeFor(db, h, month);
   await send(login, [email], { ...mail, subject: `[Test] ${mail.subject}` });
   return month;
+}
+
+/** A year's review: its statements and the year before's (for changes), with income and fixed bills if set */
+async function composeYear(db: Firestore, h: Household, year: string) {
+  const prev = String(+year - 1);
+  const monthOf = new Map(h.statements.map((s) => [s.id, statementMonth(s, h.basis)]));
+  const ids = h.statements.filter((s) => { const m = monthOf.get(s.id) ?? ''; return m.startsWith(`${year}-`) || m.startsWith(`${prev}-`); }).map((s) => s.id);
+  const [txns, income, fixed] = await Promise.all([
+    loadTransactions(db, h, ids),
+    h.ref.collection('incomeSources').get(),
+    h.ref.collection('fixedExpenses').get(),
+  ]);
+  const groupOf = groupLookup(h.customCategories);
+  const lines = txns
+    .map((t) => ({ month: monthOf.get(t.statementId) ?? '', group: groupOf(t.category), description: t.description, amount: reviewAmount(t) }))
+    .filter((l) => l.month && l.amount !== 0);
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const earlier = (v: unknown) => (Array.isArray(v) ? v.filter((e) => e && typeof e.until === 'string' && typeof e.amount === 'number') : undefined);
+  const sources = income.docs.map((d) => ({ amount: num(d.get('amount')), earlier: earlier(d.get('earlier')) }));
+  const bills = fixed.docs
+    .filter((d) => typeof d.get('startDate') === 'string')
+    .map((d) => ({ amount: num(d.get('amount')), startDate: d.get('startDate') as string, endDate: str(d.get('endDate')), earlier: earlier(d.get('earlier')) }));
+  return buildYearReview({
+    year,
+    lines,
+    incomeIn: sources.length ? (m) => sources.reduce((s, src) => s + amountInMonth(src, m), 0) : undefined,
+    fixedIn: (m) => fixedInMonth(bills, m),
+  });
+}
+
+/**
+ * The daily check for the year in review: once December's statements settle, one email to whoever
+ * wants it. Returns what was sent, for the logs.
+ */
+export async function sendYearReviews(db: Firestore, login: MailLogin, now = Date.now()): Promise<string[]> {
+  const sent: string[] = [];
+  for (const householdId of await approvedHouseholds(db)) {
+    try {
+      const h = await loadHousehold(db, householdId);
+      const year = yearToReview(monthToSend(h.statements, h.basis, undefined, now), h.reviewSent);
+      if (!year || h.reviewEmails.length === 0) continue;
+      const review = await composeYear(db, h, year);
+      if (review.months < REVIEW_MIN_MONTHS) continue;
+      // Mark it first: a retry after a half-finished run should skip, not send twice
+      await h.ref.update({ yearReviewSent: year });
+      await send(login, h.reviewEmails, renderYearReview(review, APP_URL));
+      sent.push(`${householdId} ${year}`);
+    } catch (err) {
+      console.error('Year in review failed for', householdId, err);
+    }
+  }
+  return sent;
 }
 
 /**

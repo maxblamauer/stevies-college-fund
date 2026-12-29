@@ -5,6 +5,7 @@
 import { addDays } from './alerts';
 import { tidyDescription } from './summary';
 import { block, emailShell, heading, para, rowsTable } from './emailShell';
+import type { YearReview } from './yearReview';
 
 export type EmailKind =
   | 'summary'
@@ -14,7 +15,8 @@ export type EmailKind =
   | 'weekly'
   | 'subscriptions'
   | 'reimbursements'
-  | 'alertsStopped';
+  | 'alertsStopped'
+  | 'yearReview';
 
 /**
  * Whether one person gets an email: their own choice if they've made one. Otherwise the household's old
@@ -26,6 +28,8 @@ export function wantsEmail(kind: EmailKind, memberEmails: unknown, household: { 
   if (typeof own === 'boolean') return own;
   if (kind === 'summary') return household.summaryEmail === true;
   if (kind === 'statementEnded') return household.cycleReminder !== false;
+  // Until someone chooses, the year in review follows their monthly summary
+  if (kind === 'yearReview') return wantsEmail('summary', memberEmails, household);
   return kind === 'alertsStopped';
 }
 
@@ -269,4 +273,50 @@ export function renderAlertsQuiet(last: number, today: string, appUrl: string): 
   const days = Math.floor((Date.parse(`${today}T12:00:00Z`) - last) / DAY_MS);
   return compose(appUrl, 'No card alerts for a while', `Nothing has come in for ${days} days.`, [],
     'If you have been using your card, the Gmail script may have stopped. Open the BMO Alerts project in Google Apps Script, run setup once, and allow it again if asked.');
+}
+
+/* ── Year in review ── */
+
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthLong = (month: string) => MONTHS_LONG[+month.slice(5, 7) - 1];
+const plural = (n: number, word: string) => `${n.toLocaleString('en-CA')} ${word}${n === 1 ? '' : 's'}`;
+
+/** "$500.00 a month, up from $300.00", or new and stopped ones said plainly */
+function changeText(c: { perMonth: number; before: number }): string {
+  if (c.before <= 0) return `New, ${money(c.perMonth)} a month`;
+  if (c.perMonth <= 0) return `Stopped, was ${money(c.before)} a month`;
+  return `${money(c.perMonth)} a month, ${c.perMonth > c.before ? 'up' : 'down'} from ${money(c.before)}`;
+}
+
+export function renderYearReview(r: YearReview, appUrl: string): Mail {
+  const title = `Your ${r.year} in review`;
+  const lead = `${money(r.spent)} on the cards · ${plural(r.purchases, 'purchase')} over ${plural(r.months, 'month')}`;
+  const rows: [string, string][] = [['A month on average', money(r.average)]];
+  if (r.busiest && r.quietest) {
+    rows.push([`Busiest: ${monthLong(r.busiest.month)}`, money(r.busiest.total)]);
+    rows.push([`Quietest: ${monthLong(r.quietest.month)}`, money(r.quietest.total)]);
+  }
+  if (r.leftOver) rows.push([r.leftOver.total >= 0 ? 'Left over after bills and cards' : 'Short after bills and cards', money(Math.abs(r.leftOver.total))]);
+  const sections: [string, [string, string][]][] = [
+    ['Where it went', r.groups.map((g): [string, string] => [g.name, money(g.total)])],
+    ['Top stores', r.stores.map((s): [string, string] => [`${s.name} · ${plural(s.count, 'visit')}`, money(s.total)])],
+    [`Biggest changes from ${+r.year - 1}`, r.changes.map((c): [string, string] => [c.name, changeText(c)])],
+  ].filter(([, list]) => list.length) as [string, [string, string][]][];
+
+  const settings = `${appUrl}#settings/emails`;
+  const text = [
+    title, lead, '',
+    ...rows.map(([a, b]) => `${a}: ${b}`),
+    ...sections.flatMap(([name, list]) => ['', name, ...list.map(([a, b]) => `  ${a}: ${b}`)]),
+    '', appUrl, '', `Turn it off in Settings › Emails: ${settings}`,
+  ].join('\n');
+  const html = emailShell({
+    appUrl,
+    subject: title,
+    preheader: lead,
+    body: block(heading(title, lead)) + block(rowsTable(rows), 20)
+      + sections.map(([name, list]) => block(para(name, true) + rowsTable(list), 24)).join(''),
+    footer: 'You get this once a year because it’s on for you.',
+  });
+  return { subject: title, text, html };
 }
