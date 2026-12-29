@@ -216,7 +216,7 @@ export function TransactionList({
   const keepOnScreen = (ids: string[]) => setJustConfirmed((s) => new Set([...s, ...ids]));
   useEffect(() => { setJustConfirmed(new Set()); setSelected(new Set()); }, [filter]);
 
-  // Search: store name, the statement's own line, category, cardholder or amount ("quince", "55.42")
+  // Search: store name, the statement's own line, category, cardholder or amount ("coffee", "12.50")
   const [search, setSearch] = useState('');
   // Rows ticked for a bulk confirm or category change
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
