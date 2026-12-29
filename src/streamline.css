@@ -81,3 +81,18 @@
   .txn-search-row .txn-search { flex-basis: 100%; }
   .txn-category-pick { flex: 1 1 auto; }
 }
+
+/* A picker whose options are grouped: text shows "December 2026 · BMO · Nov 21–Dec 20", the real select sits on top */
+.filter-select-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.filter-select-text { overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.filter-select-native {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; font-size: 16px; /* 16px: iOS doesn't zoom in */
+}
+.filter-select-shell:focus-within { border-color: var(--accent); outline: 2px solid var(--primary, var(--accent)); outline-offset: 1px; }

@@ -10,6 +10,7 @@ import { extractMerchantPattern } from '../lib/categorize';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
 import { ScopeBar } from './ui/ScopeBar';
+import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
@@ -583,14 +584,11 @@ export function TransactionList({
           year={selectedYear}
           onYear={onYearChange}
           closedYears={closedYears}
-          statements={statements
-            .filter((s) => !filter.card || s.cardProfileId === filter.card)
-            .map((s) => {
-              const card = showCardFilter && !filter.card && s.cardProfileId
-                ? cardProfiles.find((p) => p.id === s.cardProfileId)
-                : null;
-              return { value: s.id, label: `${statementDropdownLabel(s, monthBasis)}${card ? ` · ${card.cardLabel}` : ''}` };
-            })}
+          statements={statementOptions(
+            statements.filter((s) => !filter.card || s.cardProfileId === filter.card),
+            monthBasis,
+            showCardFilter && !filter.card ? (id) => cardProfiles.find((p) => p.id === id)?.cardLabel : undefined,
+          )}
           statement={filter.statement}
           // "To review" belongs to the statement it was opened from: a new statement shows everything
           onStatement={(value) => {

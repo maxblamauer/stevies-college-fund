@@ -122,15 +122,21 @@ export function monthFullLabel(month: string): string {
   return p ? `${MONTHS_LONG[p[1]]} ${p[0]}` : month;
 }
 
-/** Statement picker label: "Dec 2026 (Dec 4 to Jan 3)" */
+/** Statement picker label: "Dec 2026 · Dec 4–Jan 3" */
 export function statementDropdownLabel(s: StatementDates & { status?: string }, basis: MonthBasis = 'spent'): string {
   const prefix = monthLabel(spendingMonth(s, basis));
-  if (s.status === 'in-progress') return `${prefix} · in progress`;
-  if (!s.periodStart || !s.periodEnd) return prefix;
+  const range = statementRangeLabel(s);
+  return range ? `${prefix} · ${range}` : prefix;
+}
+
+/** Just the statement's days: "Dec 4–Jan 3", "in progress", or '' when its period isn't known */
+export function statementRangeLabel(s: StatementDates & { status?: string }): string {
+  if (s.status === 'in-progress') return 'in progress';
+  if (!s.periodStart || !s.periodEnd) return '';
   const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
   const short = (iso: string) => {
     const p = parts(iso.slice(0, 7));
     return p && ISO_DAY.test(iso) ? `${MONTHS_SHORT[p[1]]} ${+iso.slice(8, 10)}` : iso;
   };
-  return `${prefix} · ${short(r.periodStart)}–${short(r.periodEnd)}`;
+  return `${short(r.periodStart)}–${short(r.periodEnd)}`;
 }

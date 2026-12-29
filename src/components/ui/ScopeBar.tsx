@@ -1,6 +1,6 @@
 import { FilterSelect } from './FilterSelect';
 
-interface Option { value: string; label: string }
+interface Option { value: string; label: string; group?: string }
 
 interface Props {
   /** Years with statements, newest first. The year picker hides when there's only one. */
@@ -12,8 +12,6 @@ interface Props {
   statements: Option[];
   statement: string;
   onStatement: (id: string) => void;
-  /** What "no statement picked" means on this screen */
-  allStatementsLabel?: string;
   cards: Option[];
   card: string;
   onCard: (id: string) => void;
@@ -29,7 +27,7 @@ interface Props {
  */
 export function ScopeBar({
   years, year, onYear, closedYears,
-  statements, statement, onStatement, allStatementsLabel = 'All statements',
+  statements, statement, onStatement,
   cards, card, onCard, people, person, onPerson,
 }: Props) {
   return (
@@ -51,7 +49,7 @@ export function ScopeBar({
         ariaLabel="Statement"
         value={statement}
         onChange={onStatement}
-        options={[{ value: '', label: allStatementsLabel }, ...statements]}
+        options={[{ value: '', label: year ? `All of ${year}` : 'All statements' }, ...statements]}
       />
       {cards.length > 1 && (
         <FilterSelect

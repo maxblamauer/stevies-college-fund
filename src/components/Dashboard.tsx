@@ -10,11 +10,12 @@ import { withTimeout } from '../lib/withTimeout';
 import { StevieLoader } from './ui/StevieLoader';
 import { db } from '../firebase';
 import { ScopeBar } from './ui/ScopeBar';
+import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
-import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
+import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
@@ -673,15 +674,11 @@ export function Dashboard({
           year={selectedYear}
           onYear={onYearChange}
           closedYears={closedYears}
-          allStatementsLabel={themeView === 'trends' ? 'Latest month' : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All statements'}
-          statements={statements
-            .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
-            .map((s) => {
-              const card = showCardFilter && !selectedCard && s.cardProfileId
-                ? cardProfiles.find((p) => p.id === s.cardProfileId)
-                : null;
-              return { value: s.id, label: `${statementDropdownLabel(s, monthBasis)}${card ? ` · ${card.cardLabel}` : ''}` };
-            })}
+          statements={statementOptions(
+            statements.filter((s) => !selectedCard || s.cardProfileId === selectedCard),
+            monthBasis,
+            showCardFilter && !selectedCard ? (id) => cardProfiles.find((p) => p.id === id)?.cardLabel : undefined,
+          )}
           statement={selectedStatement}
           onStatement={onStatementChange}
           cards={cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel }))}
