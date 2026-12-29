@@ -206,6 +206,12 @@ export function TransactionList({
   // Tidy store names ("NO FRILLS #3121 HAMILTON ON" → "No Frills"); the statement's own line stays underneath
   const nameOf = useMemo(() => merchantNamer(allTransactions), [allTransactions]);
 
+  // Rows confirmed while looking at unconfirmed ones stay on screen until the filter changes,
+  // so an edit doesn't make them (and same-store rows) vanish mid-review
+  const [justConfirmed, setJustConfirmed] = useState<Set<string>>(() => new Set());
+  const keepOnScreen = (ids: string[]) => setJustConfirmed((s) => new Set([...s, ...ids]));
+  useEffect(() => { setJustConfirmed(new Set()); }, [filter]);
+
   // Filter client-side to avoid composite index requirements
   useEffect(() => {
     let filtered = allTransactions;
@@ -218,22 +224,23 @@ export function TransactionList({
     if (filter.cardholder) filtered = filtered.filter((t) => t.cardholder === filter.cardholder);
     if (filter.card) filtered = filtered.filter((t) => t.cardProfileId === filter.card);
     if (filter.confirmed === 'true') filtered = filtered.filter((t) => t.confirmed);
-    if (filter.confirmed === 'false') filtered = filtered.filter((t) => !t.confirmed);
+    if (filter.confirmed === 'false') filtered = filtered.filter((t) => !t.confirmed || justConfirmed.has(t.id));
     if (filter.statement) filtered = filtered.filter((t) => t.statementId === filter.statement);
     if (merchantFocus) filtered = filtered.filter((t) => merchantLines.has(t.description));
     if (dateFocus) filtered = filtered.filter((t) => t.transDate === dateFocus);
     setTransactions(filtered);
-  }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus]);
+  }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus, justConfirmed]);
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
     const pattern = extractMerchantPattern(description);
     const txnRef = doc(db, 'households', householdId, 'transactions', id);
     const txn = allTransactions.find((t) => t.id === id);
     await updateDoc(txnRef, { category: newCategory, confirmed: true });
+    keepOnScreen([id]);
 
     if (pattern) {
       await saveMerchantMapping(pattern, newCategory, txn?.cardProfileId);
-      await applyMappingToUnconfirmed(pattern, newCategory);
+      keepOnScreen(await applyMappingToUnconfirmed(pattern, newCategory));
     }
 
     fetchTransactions();
@@ -268,6 +275,7 @@ export function TransactionList({
       setPartialPayInput(txn?.partialPayAmount?.toString() ?? '');
       return;
     }
+    if (status !== 'unconfirmed') keepOnScreen([id]);
     if (status === 'reimbursed') {
       await updateDoc(txnRef, { reimbursed: true, confirmed: true, partialPayAmount: null });
     } else if (status === 'confirmed') {
@@ -293,6 +301,7 @@ export function TransactionList({
     }
     const txnRef = doc(db, 'households', householdId, 'transactions', id);
     await updateDoc(txnRef, { partialPayAmount: Math.round(val * 100) / 100, confirmed: true, reimbursed: false });
+    keepOnScreen([id]);
     setEditingPartialPay(null);
     fetchTransactions();
     onUpdate();
@@ -345,7 +354,8 @@ export function TransactionList({
     }
   };
 
-  const applyMappingToUnconfirmed = async (pattern: string, category: string) => {
+  /** Same-store purchases still unconfirmed get the category too; returns their ids */
+  const applyMappingToUnconfirmed = async (pattern: string, category: string): Promise<string[]> => {
     const q = query(
       collection(db, 'households', householdId, 'transactions'),
       where('confirmed', '==', false)
@@ -356,6 +366,7 @@ export function TransactionList({
       return !isLocked(data) && data.description.toLowerCase().includes(pattern.toLowerCase());
     });
     await writeInBatches(db, matches, (batch, d) => batch.update(d.ref, { category, confirmed: true }));
+    return matches.map((d) => d.id);
   };
 
   const unconfirmedCount = transactions.filter((t) => !t.confirmed && !isLocked(t)).length;
