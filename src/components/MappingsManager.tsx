@@ -37,6 +37,8 @@ interface Props {
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   monthBasis: MonthBasis;
   onMonthBasisChange: (basis: MonthBasis) => Promise<void>;
+  summaryEmail: boolean;
+  onSummaryEmailChange: (on: boolean) => Promise<void>;
   householdName: string;
   inviteCode: string;
   customCategories: CustomCategory[];
@@ -76,7 +78,18 @@ function monthRange(from: string, to: string): string {
   return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
 }
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, summaryEmail, onSummaryEmailChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+  const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
+  const sendTestSummary = async () => {
+    setSummaryTest({ state: 'sending' });
+    try {
+      const call = httpsCallable<void, { month: string; email: string }>(functions, 'sendSummaryTest');
+      const { data } = await call();
+      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}` });
+    } catch (err) {
+      setSummaryTest({ state: 'error', message: err instanceof Error ? err.message : 'Could not send it' });
+    }
+  };
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -771,6 +784,33 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                     { value: 'paid', label: 'Month paid' },
                   ]}
                 />
+              </td>
+            </tr>
+            <tr>
+              <td className="mapping-cell-primary"><strong>Monthly summary email</strong></td>
+              <td className="mapping-cell-meta">
+                Once a month's statements have been uploaded for two days, email everyone in the household what was spent, how it compares and where it went.
+                <div className="summary-test">
+                  <button type="button" className="btn btn-xs" disabled={summaryTest.state === 'sending'} onClick={sendTestSummary}>
+                    {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test'}
+                  </button>
+                  {summaryTest.message && <span className={summaryTest.state === 'error' ? 'summary-test-error' : undefined}>{summaryTest.message}</span>}
+                </div>
+              </td>
+              <td className="mapping-cell-actions">
+                <label className="fixed-expense-toggle">
+                  <input
+                    type="checkbox"
+                    checked={summaryEmail}
+                    onChange={(e) => {
+                      onSummaryEmailChange(e.target.checked).catch((err) => {
+                        console.error('Failed to save summary email setting:', err);
+                        alert('Could not save that setting. Please try again.');
+                      });
+                    }}
+                  />
+                  <span className="fixed-expense-toggle-track" />
+                </label>
               </td>
             </tr>
             {availableYears.length > 0 && (

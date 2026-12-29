@@ -1337,3 +1337,13 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .vz-flowlist-kids { margin: 0 0 0 16px; }
 .vz-flowlist-kids > li { border-top: 1px solid var(--border); }
 .vz-flowlist-kids .vz-flowlist-row { min-height: 40px; }
+
+/* Settings › Monthly summary email */
+.summary-test {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.summary-test-error { color: var(--red); }
