@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
 import { isPayment } from '../lib/payments';
 import { matchesSearch } from '../lib/txnSearch';
-import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
 import { merchantNamer } from './views/data';
 import { extractMerchantPattern } from '../lib/categorize';
+import { applyMappingToUnconfirmed as applyMappingFor, saveMerchantMapping as saveMappingFor } from '../lib/merchantRules';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
 import { ScopeBar } from './ui/ScopeBar';
@@ -75,6 +76,10 @@ interface Props {
   /** Picks in the filter bar carry over to the Dashboard */
   onCardholderChange?: (cardholder: string) => void;
   onStatementChange?: (statement: string) => void;
+  /** Open the one-at-a-time review, for one statement or all of them */
+  onReview?: (statementId?: string) => void;
+  /** Goes up when purchases were changed elsewhere */
+  reloadSignal?: number;
   householdId: string;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
@@ -123,6 +128,8 @@ export function TransactionList({
   onCardChange,
   onCardholderChange,
   onStatementChange,
+  onReview,
+  reloadSignal,
   householdId,
   excludeReimbursed,
   monthBasis,
@@ -211,6 +218,11 @@ export function TransactionList({
     };
     load();
   }, [fetchTransactions, fetchStatements, fetchCardProfiles]);
+
+  // Changed somewhere else (the review window): fetch again, keeping filters and search as they are
+  useEffect(() => {
+    if (reloadSignal) fetchTransactions().catch((err) => console.error('Failed to reload transactions:', err));
+  }, [reloadSignal, fetchTransactions]);
 
   // Drop a statement filter that isn't part of the selected year
   useEffect(() => {
@@ -415,37 +427,10 @@ export function TransactionList({
     onUpdate();
   };
 
-  const saveMerchantMapping = async (pattern: string, category: string, cardProfileId?: string) => {
-    // Check if mapping already exists
-    const q = query(
-      collection(db, 'households', householdId, 'categoryMappings'),
-      where('merchantPattern', '==', pattern)
-    );
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      await updateDoc(snap.docs[0].ref, { category });
-    } else {
-      await addDoc(collection(db, 'households', householdId, 'categoryMappings'), {
-        merchantPattern: pattern,
-        category,
-        ...(cardProfileId ? { cardProfileId } : {}),
-      });
-    }
-  };
-
-  /** Same-store purchases still unconfirmed get the category too (and stay unconfirmed) */
-  const applyMappingToUnconfirmed = async (pattern: string, category: string) => {
-    const q = query(
-      collection(db, 'households', householdId, 'transactions'),
-      where('confirmed', '==', false)
-    );
-    const snap = await getDocs(q);
-    const matches = snap.docs.filter((d) => {
-      const data = d.data();
-      return !isLocked(data) && data.description.toLowerCase().includes(pattern.toLowerCase());
-    });
-    await writeInBatches(db, matches, (batch, d) => batch.update(d.ref, { category }));
-  };
+  const saveMerchantMapping = (pattern: string, category: string, cardProfileId?: string) =>
+    saveMappingFor(householdId, pattern, category, cardProfileId);
+  const applyMappingToUnconfirmed = (pattern: string, category: string) =>
+    applyMappingFor(householdId, pattern, category, isLocked);
 
   const unconfirmedCount = transactions.filter((t) => !t.confirmed && !isLocked(t)).length;
   const totalAmount = transactions
@@ -743,6 +728,11 @@ export function TransactionList({
                   Show all
                 </button>
               )}
+              {unconfirmedCount > 0 && onReview && (
+                <button type="button" className="btn btn-sm btn-save" onClick={() => onReview(filter.statement || undefined)}>
+                  Review one by one
+                </button>
+              )}
               {unconfirmedCount > 0 && (
                 <button type="button" className="btn btn-sm" onClick={confirmAll}>
                   Confirm all
@@ -750,6 +740,14 @@ export function TransactionList({
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Across every statement: just a way in to the review (the tab shows the count) */}
+      {!loading && onReview && !filter.statement && filter.confirmed !== 'false' && unconfirmedCount > 0 && (
+        <div className="txn-review-row">
+          <span><strong>{unconfirmedCount}</strong> {unconfirmedCount === 1 ? 'purchase' : 'purchases'} to review</span>
+          <button type="button" className="btn btn-sm btn-save" onClick={() => onReview()}>Review</button>
         </div>
       )}
 

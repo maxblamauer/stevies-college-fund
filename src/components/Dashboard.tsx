@@ -96,6 +96,8 @@ interface Props {
   onOpenTransactions: (focus: TxnFocus) => void;
   /** Go to Upload, to add a statement */
   onUploadStatement?: () => void;
+  /** Open the one-at-a-time review for a statement; without it, Review opens Transactions filtered */
+  onReview?: (statementId: string) => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
   restoreScroll?: number | null;
   onScrollRestored?: () => void;
@@ -129,6 +131,7 @@ export function Dashboard({
   onCategoryClick,
   onOpenTransactions,
   onUploadStatement,
+  onReview,
   restoreScroll,
   onScrollRestored,
   theme,
@@ -706,7 +709,7 @@ export function Dashboard({
           periodEnd={s.periodEnd}
           cardLabel={showCardFilter ? cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel : undefined}
           onOpen={() => onOpenTransactions({ statement: s.id })}
-          onReview={() => onOpenTransactions({ statement: s.id, unconfirmed: true })}
+          onReview={() => (onReview ? onReview(s.id) : onOpenTransactions({ statement: s.id, unconfirmed: true }))}
           onUpload={onUploadStatement}
           onClose={async () => {
             // Every purchase confirmed and the cycle over: the month joins the dashboard as it is.

@@ -14,6 +14,8 @@ import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
 import { TransactionList } from './components/TransactionList';
 import { Dashboard } from './components/Dashboard';
+import { ReviewSheet } from './components/ReviewSheet';
+import { useToReview } from './lib/useToReview';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
 import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
@@ -73,6 +75,9 @@ function App() {
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
   const [excludeReimbursed, setExcludeReimbursed] = useState(() => localStorage.getItem('excludeReimbursed') === 'true');
   const { theme, setTheme } = useTheme();
+  // Purchases to confirm: a count on the Transactions tab, and the one-at-a-time review window
+  const toReview = useToReview(householdId, closedYears, monthBasis, refreshKey);
+  const [reviewing, setReviewing] = useState<{ statementId?: string } | null>(null);
 
   const availableYears = useMemo(
     () => availableStatementYears(statementDates, monthBasis),
@@ -411,6 +416,9 @@ function App() {
               onClick={() => goToTab(id)}
             >
               {label}
+              {id === 'transactions' && toReview.items.length > 0 && (
+                <span className="tab-badge" aria-label={`, ${toReview.items.length} to review`}>{toReview.items.length}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -442,7 +450,12 @@ function App() {
             aria-current={activeTab === id ? 'page' : undefined}
             onClick={() => goToTab(id)}
           >
-            <Icon size={22} strokeWidth={activeTab === id ? 2 : 1.5} aria-hidden />
+            <span className="tabbar-icon">
+              <Icon size={22} strokeWidth={activeTab === id ? 2 : 1.5} aria-hidden />
+              {id === 'transactions' && toReview.items.length > 0 && (
+                <span className="tab-badge" aria-label={`${toReview.items.length} to review`}>{toReview.items.length}</span>
+              )}
+            </span>
             <span>{label}</span>
           </button>
         ))}
@@ -457,6 +470,7 @@ function App() {
             restoreScroll={restoreScroll}
             onScrollRestored={() => setRestoreScroll(null)}
             onUploadStatement={() => goToTab('upload')}
+            onReview={(statementId) => setReviewing({ statementId })}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}
@@ -493,6 +507,8 @@ function App() {
             onCardChange={setSelectedCard}
             onCardholderChange={setCardholder}
             onStatementChange={setSelectedStatement}
+            onReview={(statementId) => setReviewing({ statementId })}
+            reloadSignal={refreshKey}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
@@ -546,6 +562,16 @@ function App() {
         )}
         </Suspense>
       </main>
+      <ReviewSheet
+        open={reviewing !== null}
+        onClose={() => { setReviewing(null); refresh(); }}
+        householdId={householdId}
+        items={toReview.items}
+        cardLabels={toReview.cardLabels}
+        isLocked={toReview.isLocked}
+        statementId={reviewing?.statementId}
+        onChanged={toReview.reload}
+      />
       </BlurContext.Provider>
     </div>
   );

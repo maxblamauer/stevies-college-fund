@@ -49,7 +49,7 @@ export function ScopeBar({
         ariaLabel="Statement"
         value={statement}
         onChange={onStatement}
-        options={[{ value: '', label: year ? `All of ${year}` : 'All statements' }, ...statements]}
+        options={[{ value: '', label: 'All months' }, ...statements]}
       />
       {cards.length > 1 && (
         <FilterSelect
