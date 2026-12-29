@@ -51,6 +51,8 @@ interface Props {
   /** From a dashboard click: one merchant and/or one day */
   initialMerchant?: TxnFocus['merchant'];
   initialDate?: string;
+  /** Open showing only purchases still to confirm */
+  initialUnconfirmed?: boolean;
   /** Set when a dashboard click brought you here */
   onBack?: () => void;
   /** '' = all years */
@@ -97,6 +99,7 @@ export function TransactionList({
   initialCard = '',
   initialMerchant,
   initialDate,
+  initialUnconfirmed,
   onBack,
   selectedYear,
   closedYears,
@@ -111,7 +114,7 @@ export function TransactionList({
     category: initialCategory,
     cardholder: initialCardholder,
     card: initialCard,
-    confirmed: '',
+    confirmed: initialUnconfirmed ? 'false' : '',
     // A single day is more specific than a statement; don't let the statement hide it
     statement: initialDate ? '' : initialStatement,
   });

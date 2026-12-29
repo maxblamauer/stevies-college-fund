@@ -113,6 +113,8 @@ export interface TxnFocus {
   date?: string;
   /** The statement the chart was showing, when it differs from the dashboard's picker */
   statement?: string;
+  /** Only purchases still to confirm (the dashboard's "to review") */
+  unconfirmed?: boolean;
 }
 
 /** A category the household added (Settings › Categories). */

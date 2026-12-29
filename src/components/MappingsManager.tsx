@@ -138,10 +138,22 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   const [alertStatus, setAlertStatus] = useState<AlertStatus | null>(null);
   const [alertSetup, setAlertSetup] = useState<{ open: boolean; making?: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
   const [alertBusy, setAlertBusy] = useState(false);
+  const [cycleReminder, setCycleReminder] = useState(true);
+  const saveCycleReminder = async (on: boolean) => {
+    setCycleReminder(on);
+    try {
+      await updateDoc(doc(db, 'households', householdId), { cycleReminder: on });
+    } catch (err) {
+      console.error('Failed to save cycle reminder setting:', err);
+      setCycleReminder(!on);
+      alert('Could not save that setting. Please try again.');
+    }
+  };
   const loadAlertStatus = useCallback(async () => {
     try {
       const snap = await getDoc(doc(db, 'households', householdId));
       setAlertStatus((snap.get('alerts') as AlertStatus | undefined) ?? null);
+      setCycleReminder(snap.get('cycleReminder') !== false);
     } catch (err) {
       console.error('Failed to load automatic purchases status:', err);
     }
@@ -1085,6 +1097,25 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 </div>
               </td>
             </tr>
+            {alertStatus?.connectedAt && (
+              <tr>
+                <td className="mapping-cell-primary"><strong>Cycle has ended</strong></td>
+                <td className="mapping-cell-meta">The day after a card's billing cycle ends: how many of the purchases added from alerts still need a category, so you can close the month or upload the statement.</td>
+                <td className="mapping-cell-actions">
+                  <div className="summary-email-actions">
+                    <label className="fixed-expense-toggle" title={cycleReminder ? 'On' : 'Off'}>
+                      <input
+                        type="checkbox"
+                        aria-label="Cycle has ended email"
+                        checked={cycleReminder}
+                        onChange={(e) => { saveCycleReminder(e.target.checked); }}
+                      />
+                      <span className="fixed-expense-toggle-track" />
+                    </label>
+                  </div>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
-import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
+import { Timestamp, collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, query, orderBy, updateDoc } from 'firebase/firestore';
 import { withTimeout } from '../lib/withTimeout';
 import { StevieLoader } from './ui/StevieLoader';
 import { db } from '../firebase';
@@ -15,7 +15,7 @@ import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spen
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
-import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth, merchantNamer } from './views/data';
+import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
 import { TrendsView } from './views/TrendsView';
 import { CashFlowView } from './views/CashFlowView';
 import { CalendarView } from './views/CalendarView';
@@ -79,7 +79,7 @@ function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: 
 interface CategoryStat { category: string; total: number; count: number; }
 interface PieSlice { id: string; label: string; value: number; color: string; reimbPct: number }
 interface StatementInfo { id: string; statementDate: string; periodStart: string; periodEnd: string; totalBalance: number; filename: string; cardProfileId?: string; status?: string; }
-interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; }
+interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; confirmed?: boolean; }
 
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
@@ -88,6 +88,8 @@ interface Props {
   monthBasis: MonthBasis;
   onCategoryClick: (category: string) => void;
   onOpenTransactions: (focus: TxnFocus) => void;
+  /** Go to Upload, to add a statement */
+  onUploadStatement?: () => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
   restoreScroll?: number | null;
   onScrollRestored?: () => void;
@@ -117,6 +119,7 @@ const PIE_MAX_INDIVIDUAL_SLICES = 9;
 export function Dashboard({
   onCategoryClick,
   onOpenTransactions,
+  onUploadStatement,
   restoreScroll,
   onScrollRestored,
   theme,
@@ -778,6 +781,18 @@ export function Dashboard({
           periodEnd={s.periodEnd}
           cardLabel={showCardFilter ? cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel : undefined}
           onOpen={() => onOpenTransactions({ statement: s.id })}
+          onReview={() => onOpenTransactions({ statement: s.id, unconfirmed: true })}
+          onUpload={onUploadStatement}
+          onClose={async () => {
+            // Every purchase confirmed and the cycle over: the month joins the dashboard as it is.
+            // Uploading its statement later checks it and replaces it (see Upload).
+            await updateDoc(doc(db, 'households', householdId, 'statements', s.id), {
+              status: 'finalized',
+              closedWithoutStatement: true,
+              uploadedAt: Timestamp.now(),
+            });
+            setLoadAttempt((n) => n + 1);
+          }}
         />
       ))}
 
@@ -1360,8 +1375,13 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000);
 }
 
-/** This cycle's purchases from bank alerts, until the statement replaces them */
-function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, onOpen }: {
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * This cycle's purchases from bank alerts, kept out of every total until the month is closed: by uploading
+ * its statement, or (once the cycle is over and every purchase is confirmed) by closing it as it is.
+ */
+function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, onOpen, onReview, onUpload, onClose }: {
   total: number;
   /** An average statement's spending, to compare with */
   typical: number;
@@ -1370,74 +1390,105 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   periodEnd: string;
   cardLabel?: string;
   onOpen: () => void;
+  onReview: () => void;
+  onUpload?: () => void;
+  onClose: () => Promise<void>;
 }) {
-  const nameOf = merchantNamer(txns);
+  const [closing, setClosing] = useState(false);
   const today = todayIso();
   const cycleDays = Math.max(1, daysBetween(periodStart, periodEnd) + 1);
   const dayOf = Math.min(cycleDays, Math.max(1, daysBetween(periodStart, today) + 1));
   const left = Math.max(0, daysBetween(today, periodEnd));
+  const ended = today > periodEnd;
+  const toReview = txns.filter((t) => !t.confirmed).length;
   const first = txns.reduce((min, t) => (t.transDate < min ? t.transDate : min), txns[0]?.transDate ?? periodStart);
-  // Alerts only began partway through this cycle: the total isn't the whole cycle yet
+  // Alerts only began partway through this cycle: the total isn't the whole cycle
   const partial = daysBetween(periodStart, first) > 2;
   const spentPct = typical > 0 ? Math.min(100, (total / typical) * 100) : 0;
   const timePct = (dayOf / cycleDays) * 100;
   const ahead = typical > 0 && spentPct > timePct + 5;
+  // The month the spending belongs to, by where most of the cycle falls
+  const mid = new Date(Date.parse(`${periodStart}T12:00:00`) + (cycleDays / 2) * 86_400_000);
+  const monthName = MONTH_NAMES[mid.getMonth()];
+
+  const close = async () => {
+    if (!confirm(`Close ${monthName}? Its ${txns.length} purchases join your dashboard totals as they are. You can still upload the statement later to check them against BMO's.`)) return;
+    setClosing(true);
+    try {
+      await onClose();
+    } catch (err) {
+      console.error('Failed to close the month:', err);
+      alert('Could not close the month. Please try again.');
+      setClosing(false);
+    }
+  };
 
   return (
-    <section className="so-far-card" aria-label="Spending so far this cycle">
-      <header className="so-far-head">
-        <span className="so-far-label">
-          <span className="so-far-live" aria-hidden="true" />
-          This cycle so far{cardLabel ? ` · ${cardLabel}` : ''}
-        </span>
-        <span className="so-far-dates">
-          {shortDay(periodStart)} to {shortDay(periodEnd)} · {left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}
-        </span>
-        <button type="button" className="btn btn-sm so-far-open" onClick={onOpen}>See all</button>
-      </header>
-
-      <div className="so-far-main">
-        <div>
-          <strong className="so-far-total">{fmtMoney(total)}</strong>
-          <span className="so-far-sub">
-            {txns.length} purchase{txns.length !== 1 ? 's' : ''}
-            {partial ? ` since alerts started ${shortDay(first)}` : ''}
+    <section className={`so-far-card${ended ? ' so-far-card--ended' : ''}`} aria-label="Spending so far this cycle">
+      <div className="so-far-row">
+        <div className="so-far-what">
+          <span className="so-far-label">
+            <span className="so-far-live" aria-hidden="true" />
+            {ended ? `${monthName} cycle has ended` : 'This cycle so far'}{cardLabel ? ` · ${cardLabel}` : ''}
+          </span>
+          <span className="so-far-dates">
+            {shortDay(periodStart)} to {shortDay(periodEnd)}
+            {ended ? '' : ` · ${left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}`}
           </span>
         </div>
-        {typical > 0 && !partial && (
+
+        <button type="button" className="so-far-total-btn" onClick={onOpen} title="See this cycle's purchases">
+          <strong className="so-far-total">{fmtMoney(total)}</strong>
+          <span className="so-far-sub">
+            {txns.length} purchase{txns.length !== 1 ? 's' : ''}{partial ? ` since ${shortDay(first)}` : ''}
+          </span>
+        </button>
+
+        {typical > 0 && !partial && !ended && (
           <div className="so-far-pace">
             <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month, ${Math.round(timePct)}% of the way through the cycle`}>
               <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
               <span className="so-far-today" style={{ left: `${timePct}%` }} />
             </div>
             <span className="so-far-sub">
-              {fmtMoney(total)} of your usual {fmtMoney(typical)} · day {dayOf} of {cycleDays}
+              {Math.round(spentPct)}% of your usual month · day {dayOf} of {cycleDays}{ahead ? ' · ahead of pace' : ''}
             </span>
           </div>
         )}
-        {partial && (
-          <p className="so-far-sub so-far-partial">Alerts started partway through this cycle, so the total isn’t the whole month yet. Next cycle is complete.</p>
-        )}
-      </div>
 
-      <ul className="so-far-list">
-        {txns.slice(0, 4).map((t, i) => (
-          <li key={`${t.transDate}-${i}`}>
-            <span className="so-far-day">{shortDay(t.transDate)}</span>
-            <span className="so-far-dot" style={{ background: categoryColor(t.category) }} aria-hidden="true" />
-            <span className="so-far-desc" title={t.description}>{nameOf(t.description, t.description ?? '')}</span>
-            <span className="so-far-cat">{t.category}</span>
-            <span className="so-far-who">{t.cardholder ? t.cardholder.split(' ')[0] : ''}</span>
-            <span className="so-far-amt">{fmtMoney(t.amount)}</span>
-          </li>
-        ))}
-      </ul>
-      {txns.length > 4 && (
-        <button type="button" className="so-far-more" onClick={onOpen}>
-          {txns.length - 4} more
-        </button>
-      )}
-      <p className="so-far-note">From BMO purchase alerts. Not in the charts until your statement upload confirms them.</p>
+        <div className="so-far-actions">
+          {toReview > 0 ? (
+            <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
+              {toReview} to review
+            </button>
+          ) : (
+            <span className="so-far-reviewed">All confirmed</span>
+          )}
+          {ended && (
+            <>
+              <button
+                type="button"
+                className="btn btn-sm btn-save"
+                disabled={toReview > 0 || closing}
+                title={toReview > 0 ? 'Confirm every purchase first' : undefined}
+                onClick={close}
+              >
+                {closing ? 'Closing…' : 'Close this month'}
+              </button>
+              {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="so-far-note">
+        {ended
+          ? toReview > 0
+            ? `Confirm the ${toReview} left, then close the month, or upload BMO's statement to check everything first.`
+            : 'Close the month to add it to your totals, or upload BMO\u2019s statement to check it first.'
+          : partial
+            ? 'Alerts started partway through this cycle, so this isn\u2019t the whole month. Not in your totals until the month is closed.'
+            : 'From BMO purchase alerts. Not in your totals until the month is closed.'}
+      </p>
     </section>
   );
 }

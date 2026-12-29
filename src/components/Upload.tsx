@@ -34,6 +34,8 @@ interface StatementInfo {
   filename: string;
   cardProfileId?: string;
   status?: string;
+  /** Closed from purchase alerts alone; uploading its statement replaces it */
+  closedWithoutStatement?: boolean;
 }
 
 function formatStmtDate(dateStr: string): string {
@@ -140,7 +142,10 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         const existingSnap = await getDocs(
           query(collection(db, 'households', householdId, 'statements'), where('statementDate', '==', parsed.statementDate))
         );
-        const existingFinalized = existingSnap.docs.filter((d) => d.data().status !== 'in-progress');
+        // A month closed from purchase alerts alone isn't a statement yet: this PDF replaces it
+        const replaceable = (data: { status?: string; closedWithoutStatement?: boolean }) =>
+          data.status === 'in-progress' || data.closedWithoutStatement === true;
+        const existingFinalized = existingSnap.docs.filter((d) => !replaceable(d.data()));
         if (existingFinalized.length > 0) {
           setStatus('error');
           setMessage('Statement already uploaded');
@@ -148,10 +153,11 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         }
 
         // Reconcile any in-progress statements for this period
-        const allInProgressSnap = await getDocs(
-          query(collection(db, 'households', householdId, 'statements'), where('status', '==', 'in-progress'))
-        );
-        const overlapping = allInProgressSnap.docs.filter((d) => {
+        const [inProgressSnap, closedSnap] = await Promise.all([
+          getDocs(query(collection(db, 'households', householdId, 'statements'), where('status', '==', 'in-progress'))),
+          getDocs(query(collection(db, 'households', householdId, 'statements'), where('closedWithoutStatement', '==', true))),
+        ]);
+        const overlapping = [...inProgressSnap.docs, ...closedSnap.docs].filter((d) => {
           const data = d.data();
           if (selectedProfileId && data.cardProfileId !== selectedProfileId) return false;
           if (!selectedProfileId && data.cardProfileId) return false;
@@ -164,7 +170,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         let reconciledCount = 0;
         let live: LivePurchase[] = [];
         const inProgressIds = new Set([
-          ...existingSnap.docs.filter((d) => d.data().status === 'in-progress').map((d) => d.id),
+          ...existingSnap.docs.filter((d) => replaceable(d.data())).map((d) => d.id),
           ...overlapping.map((d) => d.id),
         ]);
 
@@ -383,20 +389,28 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                         <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
                         <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
                         <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
-                        <td className="stmt-cell-file">{s.filename}</td>
+                        <td className="stmt-cell-file">
+                          {s.closedWithoutStatement ? (
+                            <span title="Closed from purchase alerts. Upload this statement from the card to check it against BMO's own totals.">
+                              From purchase alerts · <em>upload the statement to check</em>
+                            </span>
+                          ) : s.filename}
+                        </td>
                         <td className="mapping-cell-actions">
                           {closed ? (
                             <span className="txn-locked-icon" title={`${year} is closed`}><Lock size={13} /></span>
                           ) : (
                             <div className="summary-email-actions">
-                              <button
-                                type="button"
-                                className="btn btn-xs"
-                                title="Read the PDF again and fix anything missed, keeping your edits"
-                                onClick={() => setRecheckTarget(s)}
-                              >
-                                Re-check
-                              </button>
+                              {!s.closedWithoutStatement && (
+                                <button
+                                  type="button"
+                                  className="btn btn-xs"
+                                  title="Read the PDF again and fix anything missed, keeping your edits"
+                                  onClick={() => setRecheckTarget(s)}
+                                >
+                                  Re-check
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="btn btn-xs btn-destructive"

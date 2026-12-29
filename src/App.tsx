@@ -254,7 +254,7 @@ function App() {
   // The one click rule: a thing clicked on the dashboard opens Transactions filtered to it
   const openTransactions = (focus: TxnFocus) => {
     setCategoryFilter(focus.category ?? '');
-    setTxnFocus(focus.merchant || focus.date || focus.statement ? focus : null);
+    setTxnFocus(focus.merchant || focus.date || focus.statement || focus.unconfirmed ? focus : null);
     setReturnTo(window.scrollY);
     setActiveTab('transactions');
     window.scrollTo({ top: 0 });
@@ -446,6 +446,7 @@ function App() {
             onOpenTransactions={openTransactions}
             restoreScroll={restoreScroll}
             onScrollRestored={() => setRestoreScroll(null)}
+            onUploadStatement={() => goToTab('upload')}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}
@@ -463,11 +464,12 @@ function App() {
         )}
         {activeTab === 'transactions' && (
           <TransactionList
-            key={`${householdId}-${categoryFilter || 'all'}-${txnFocus?.merchant?.name ?? ''}-${txnFocus?.date ?? ''}-${txnFocus?.statement ?? ''}`}
+            key={`${householdId}-${categoryFilter || 'all'}-${txnFocus?.merchant?.name ?? ''}-${txnFocus?.date ?? ''}-${txnFocus?.statement ?? ''}-${txnFocus?.unconfirmed ? 'review' : ''}`}
             onUpdate={refresh}
             initialCategory={categoryFilter}
             initialMerchant={txnFocus?.merchant}
             initialDate={txnFocus?.date}
+            initialUnconfirmed={txnFocus?.unconfirmed}
             onBack={returnTo !== null ? backToDashboard : undefined}
             initialStatement={txnFocus?.statement ?? selectedStatement}
             initialCardholder={cardholder}

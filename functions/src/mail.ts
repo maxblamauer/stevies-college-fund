@@ -1,5 +1,7 @@
 import { getAuth } from 'firebase-admin/auth';
-import type { Firestore } from 'firebase-admin/firestore';
+import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { torontoDay } from './alerts';
+import { reminderDue, renderReminder } from './reminder';
 import { createTransport } from 'nodemailer';
 import {
   buildSummary, monthToSend, prevMonth, renderSummary, statementMonth,
@@ -22,6 +24,15 @@ export async function approvedHouseholds(db: Firestore): Promise<string[]> {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
+/** Each member's verified sign-in address, not the member doc (which any member can edit) */
+async function memberEmails(uids: string[]): Promise<string[]> {
+  const emails: string[] = [];
+  if (uids.length === 0) return emails;
+  const { users } = await getAuth().getUsers(uids.slice(0, 100).map((uid) => ({ uid })));
+  for (const u of users) if (u.email && u.emailVerified && !u.disabled) emails.push(u.email);
+  return emails;
+}
+
 async function loadHousehold(db: Firestore, householdId: string) {
   const ref = db.doc(`households/${householdId}`);
   const [household, statementSnap, memberSnap] = await Promise.all([
@@ -41,13 +52,7 @@ async function loadHousehold(db: Firestore, householdId: string) {
         uploadedAt: uploadedAt && typeof uploadedAt.toMillis === 'function' ? uploadedAt.toMillis() : undefined,
       };
     });
-  // Each member's verified sign-in address, not the member doc (which any member can edit)
-  const emails: string[] = [];
-  const uids = memberSnap.docs.map((d) => d.id);
-  if (uids.length > 0) {
-    const { users } = await getAuth().getUsers(uids.slice(0, 100).map((uid) => ({ uid })));
-    for (const u of users) if (u.email && u.emailVerified && !u.disabled) emails.push(u.email);
-  }
+  const emails = await memberEmails(memberSnap.docs.map((d) => d.id));
   const custom = household.get('customCategories');
   return {
     ref,
@@ -148,4 +153,49 @@ export async function sendTestSummary(db: Firestore, login: MailLogin, household
   const mail = await composeFor(db, h, month);
   await send(login, [email], { ...mail, subject: `[Test] ${mail.subject}` });
   return month;
+}
+
+/**
+ * The daily check for cycle-end reminders: each in-progress statement (built from purchase alerts)
+ * whose cycle ended in the last week gets one email to the household, unless it's turned off.
+ */
+export async function sendCycleReminders(db: Firestore, login: MailLogin, now = new Date()): Promise<string[]> {
+  const sent: string[] = [];
+  const today = torontoDay(now);
+  for (const householdId of await approvedHouseholds(db)) {
+    try {
+      const ref = db.doc(`households/${householdId}`);
+      const household = await ref.get();
+      if (household.get('cycleReminder') === false) continue;
+      const live = await ref.collection('statements').where('status', '==', 'in-progress').get();
+      const due = live.docs.filter((d) => {
+        const periodStart = str(d.get('periodStart'));
+        const periodEnd = str(d.get('periodEnd'));
+        return periodStart && periodEnd && reminderDue({ periodStart, periodEnd, remindedAt: d.get('remindedAt') }, today);
+      });
+      if (due.length === 0) continue;
+      const emails = await memberEmails((await ref.collection('members').get()).docs.map((d) => d.id));
+      if (emails.length === 0) continue;
+      for (const stmt of due) {
+        const txns = await ref.collection('transactions').where('statementId', '==', stmt.id).get();
+        const purchases = txns.docs.filter((t) => t.get('isCredit') !== true);
+        const profileId = str(stmt.get('cardProfileId'));
+        const profile = profileId ? await ref.collection('cardProfiles').doc(profileId).get() : null;
+        const mail = renderReminder({
+          periodStart: stmt.get('periodStart'),
+          periodEnd: stmt.get('periodEnd'),
+          purchases: purchases.length,
+          toReview: purchases.filter((t) => t.get('confirmed') !== true).length,
+          cardName: str(profile?.get('cardLabel')),
+        }, APP_URL);
+        // Mark it first: a retry after a half-finished run should skip, not send twice
+        await stmt.ref.update({ remindedAt: FieldValue.serverTimestamp() });
+        await send(login, emails, mail);
+        sent.push(`${householdId} ${stmt.id}`);
+      }
+    } catch (err) {
+      console.error('Cycle reminder failed for', householdId, err);
+    }
+  }
+  return sent;
 }
