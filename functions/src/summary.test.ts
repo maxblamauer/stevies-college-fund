@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSummary, monthToSend, renderSummary, SETTLE_MS, type SummaryStatement, type SummaryTxn } from './summary';
+import { buildSummary, monthToSend, renderSummary, SETTLE_MS, tidyDescription, type SummaryStatement, type SummaryTxn } from './summary';
 
 const DAY = 86400000;
 const stmt = (id: string, start: string, end: string, uploadedAt = 0): SummaryStatement => ({ id, statementDate: end, periodStart: start, periodEnd: end, uploadedAt });
@@ -98,8 +98,16 @@ describe('renderSummary', () => {
     });
     const mail = renderSummary(s, 'https://example.com/');
     expect(mail.subject).toBe('Stevies College Fund: November 2026 spending $150.00');
-    expect(mail.text).toContain('$50.00 (50%) more than the month before');
-    expect(mail.html).toContain('&lt;b&gt;A&amp;W&lt;/b&gt;');
-    expect(mail.html).not.toContain('<b>A&W</b>');
+    expect(mail.text).toContain('$50 more than October (50%)');
+    expect(mail.html).toContain('&lt;b&gt;a&amp;w&lt;/b&gt;');
+    expect(mail.html).not.toMatch(/<b>a&w/i);
+  });
+});
+
+describe('tidyDescription', () => {
+  it('drops reference numbers and softens capitals', () => {
+    expect(tidyDescription('AIR CANADA 0141234567 WINNIPEG MB')).toBe('Air Canada Winnipeg MB');
+    expect(tidyDescription('AMZN MKTP CA*AB12CD3 WWW.AMAZON.CA ON')).toBe('Amzn Mktp CA Www.amazon.ca ON');
+    expect(tidyDescription('1234567')).toBe('1234567');
   });
 });

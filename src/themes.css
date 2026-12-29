@@ -1343,7 +1343,13 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 10px;
   flex-wrap: wrap;
 }
-.summary-test-error { color: var(--red); }
+.summary-test .btn { margin-right: 0; }
+.summary-test-status {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.summary-test-status--sent { color: var(--green); }
+.summary-test-status--error { color: var(--red); }

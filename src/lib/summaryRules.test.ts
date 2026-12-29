@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { BASE_PARENTS } from './categoryGroups';
+import { CATEGORY_COLORS } from './appearance';
 import { spendingMonth } from './spendingMonth';
-import { BUILT_IN_GROUPS, statementMonth } from '../../functions/src/summary';
+import { BUILT_IN_GROUPS, CATEGORY_COLORS as EMAIL_COLORS, statementMonth } from '../../functions/src/summary';
 
 // The summary email (functions/) keeps its own copies of these rules
 
@@ -26,4 +27,8 @@ it('works out statement months the same way as the app', () => {
       expect(statementMonth(s, basis), JSON.stringify([s, basis])).toBe(spendingMonth(s, basis));
     }
   }
+});
+
+it('colours categories the same way as the app', () => {
+  expect(EMAIL_COLORS).toEqual(CATEGORY_COLORS);
 });

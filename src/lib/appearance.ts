@@ -51,7 +51,7 @@ export const DEFAULT_THEME: ThemeId = 'classic';
 export const CHART_ACCENT: PerMode<string> = { dark: '#8b7fd4', light: '#7b6fc4' };
 
 /** The original hand-picked category colors. */
-const CATEGORY_COLORS: Record<string, string> = {
+export const CATEGORY_COLORS: Record<string, string> = {
   'Groceries': '#4da36a',
   'Restaurants & Dining': '#d48a3a',
   'Shopping - Clothing': '#9b7ed8',

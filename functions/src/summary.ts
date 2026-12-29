@@ -207,60 +207,176 @@ export function buildSummary(opts: {
 
 /* ── How it reads ── */
 
+export const APP_NAME = 'Stevies College Fund';
+
+/** Category colours, the same as CATEGORY_COLORS in src/lib/appearance.ts (the app's tests check). */
+export const CATEGORY_COLORS: Record<string, string> = {
+  'Groceries': '#4da36a',
+  'Restaurants & Dining': '#d48a3a',
+  'Shopping - Clothing': '#9b7ed8',
+  'Rides & Transit': '#d4b43a',
+  'Gas & Fuel': '#4a9ec4',
+  'Travel': '#d46a6a',
+  'Shopping - Online': '#3ab5a5',
+  'Utilities': '#b76ad4',
+  'Shopping - General': '#7a8ee0',
+  'Subscriptions': '#5aa0d4',
+  'Health': '#d4709a',
+  'Alcohol & Liquor': '#88b44a',
+  'Fees & Charges': '#8899aa',
+  'Payment': '#4abf8a',
+  'Cashback': '#5fb87a',
+  'Convenience Store': '#cc7a3a',
+  'Entertainment': '#aa80cc',
+  'Shopping - Home': '#c48a5a',
+  'Pets': '#6bc4a0',
+  'Auto & Maintenance': '#8a9ec2',
+  'Other': '#99a5b0',
+  'Shopping': '#7a8ee0',
+  'Transportation': '#4a9ec4',
+  'Food & Dining': '#d48a3a',
+  'Lifestyle': '#aa80cc',
+};
+const OWN_GROUP_COLORS = ['#a87a0c', '#16857c', '#b84a6f'];
+
+// The app's light theme
+const C = {
+  page: '#ecece6',
+  card: '#fbfbf8',
+  border: '#dcd9d2',
+  text: '#2c2c2c',
+  muted: '#5f6673',
+  faint: '#8a8f98',
+  track: '#e4e4de',
+  accent: '#5b7fa8',
+  green: '#4e8a61',
+  red: '#b05e5e',
+};
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (month: string) => `${MONTHS[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
+const monthOnly = (month: string) => MONTHS[+month.slice(5, 7) - 1];
 const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money0 = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${MONTHS[+iso.slice(5, 7) - 1].slice(0, 3)} ${+iso.slice(8, 10)}` : iso);
 
-function versus(now: number, then: number | null, what: string): string | null {
-  if (then === null || then <= 0) return null;
-  const diff = now - then;
-  if (Math.abs(diff) < 1) return `about the same as ${what}`;
-  const pct = Math.round((Math.abs(diff) / then) * 100);
-  return `${money(Math.abs(diff))} (${pct}%) ${diff > 0 ? 'more' : 'less'} than ${what}`;
+/** "AIR CANADA 0141234567 WINNIPEG MB" → "Air Canada Winnipeg MB": drop reference numbers, soften the capitals. */
+export function tidyDescription(raw: string): string {
+  const words = raw.replace(/[#*]\S*/g, ' ').replace(/\b\d{4,}\b/g, ' ').split(/\s+/).filter(Boolean);
+  const out = words.map((w) => (w.length <= 2 && /^[A-Z]+$/.test(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()));
+  return out.join(' ').trim() || raw.trim();
 }
 
-export const APP_NAME = 'Stevies College Fund';
+interface Change { text: string; up: boolean }
+
+function change(now: number, then: number | null, against: string): Change | null {
+  if (then === null || then <= 0) return null;
+  const diff = now - then;
+  if (Math.abs(diff) < 1) return { text: `Same as ${against}`, up: false };
+  const pct = Math.round((Math.abs(diff) / then) * 100);
+  return { text: `${money0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${against} (${pct}%)`, up: diff > 0 };
+}
 
 export function renderSummary(s: Summary, appUrl: string): { subject: string; text: string; html: string } {
   const name = monthName(s.month);
   const subject = `${APP_NAME}: ${name} spending ${money(s.spent)}`;
-  const comparisons = [versus(s.spent, s.previous, 'the month before'), versus(s.spent, s.average, 'your recent average')]
-    .filter((c): c is string => !!c);
-  const groupLine = (g: GroupLine) => {
-    const change = g.previous > 0 ? ` (${g.total >= g.previous ? '+' : '−'}${money(Math.abs(g.total - g.previous))})` : '';
-    return { label: g.name, value: `${money(g.total)}${change}` };
-  };
-  const groups = s.groups.slice(0, 6).map(groupLine);
-  const big = s.biggest.map((p) => ({ label: `${p.description} (${p.date.slice(5)})`, value: money(p.amount) }));
+  const prevName = monthOnly(prevMonth(s.month));
+  const changes = [change(s.spent, s.previous, prevName), change(s.spent, s.average, 'your recent average')]
+    .filter((c): c is Change => !!c);
+  const groups = s.groups.slice(0, 6);
+  const others = s.groups.slice(6);
+  const top = groups[0]?.total ?? 0;
+  let own = 0;
+  const colorOf = (g: string) => CATEGORY_COLORS[g] ?? OWN_GROUP_COLORS[own++ % OWN_GROUP_COLORS.length];
 
+  /* Plain text, for mail apps that don't show HTML */
   const text = [
-    `${name}: ${money(s.spent)} on the cards across ${s.purchases} purchases.`,
-    ...comparisons.map((c) => `That's ${c}.`),
-    s.refunds > 0 ? `Refunds and reimbursements: ${money(s.refunds)}.` : '',
+    `${APP_NAME} — ${name}`,
     '',
-    'Where it went:',
-    ...groups.map((g) => `  ${g.label}: ${g.value}`),
+    `Spent on the cards: ${money(s.spent)} across ${s.purchases} purchases`,
+    ...changes.map((c) => `${c.text}`),
+    s.refunds > 0 ? `Refunds and reimbursements: ${money(s.refunds)}` : null,
     '',
-    big.length ? 'Biggest purchases:' : '',
-    ...big.map((b) => `  ${b.label}: ${b.value}`),
+    'Where it went',
+    ...groups.map((g) => `  ${g.name}: ${money(g.total)}${g.previous > 0 ? ` (${prevName}: ${money(g.previous)})` : ''}`),
+    others.length ? `  ${others.length} more: ${money(others.reduce((a, g) => a + g.total, 0))}` : null,
     '',
-    `See it all: ${appUrl}`,
-  ].filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== '')).join('\n');
+    s.biggest.length ? 'Biggest purchases' : null,
+    ...s.biggest.map((b) => `  ${tidyDescription(b.description)}, ${shortDay(b.date)}: ${money(b.amount)}`),
+    '',
+    `Open ${APP_NAME}: ${appUrl}`,
+  ].filter((l): l is string => l !== null).join('\n').replace(/\n{3,}/g, '\n\n');
 
-  const rows = (items: { label: string; value: string }[]) => items
-    .map((r) => `<tr><td style="padding:4px 16px 4px 0">${esc(r.label)}</td><td style="padding:4px 0;text-align:right;white-space:nowrap">${esc(r.value)}</td></tr>`)
-    .join('');
-  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:520px">
-<h2 style="font-size:20px;margin:0 0 8px">${esc(name)}</h2>
-<p style="margin:0 0 4px"><strong style="font-size:24px">${esc(money(s.spent))}</strong> on the cards across ${s.purchases} purchases.</p>
-${comparisons.map((c) => `<p style="margin:0;color:#555">That's ${esc(c)}.</p>`).join('')}
-${s.refunds > 0 ? `<p style="margin:4px 0 0;color:#3c7a3c">Refunds and reimbursements: ${esc(money(s.refunds))}</p>` : ''}
-<h3 style="font-size:16px;margin:20px 0 4px">Where it went</h3>
-<table style="border-collapse:collapse">${rows(groups)}</table>
-${big.length ? `<h3 style="font-size:16px;margin:20px 0 4px">Biggest purchases</h3><table style="border-collapse:collapse">${rows(big)}</table>` : ''}
-<p style="margin:24px 0 0"><a href="${esc(appUrl)}">See it all in ${esc(APP_NAME)}</a></p>
-<p style="margin:16px 0 0;font-size:12px;color:#888">You get this because the monthly summary email is on in Settings. Anyone in the household can turn it off there.</p>
-</div>`;
+  /* HTML: tables and inline styles, which every mail app understands */
+  const td = (style: string, html: string, attrs = '') => `<td ${attrs}style="${style}">${html}</td>`;
+  const section = (title: string, body: string) => `
+<tr><td style="padding:28px 32px 0">
+  <div style="font:600 15px/1.4 ${FONT};color:${C.text};margin:0 0 12px">${esc(title)}</div>
+  ${body}
+</td></tr>`;
+
+  const chip = (c: Change) => `<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;font:500 13px/1.4 ${FONT};background:${c.up ? '#f4e6e4' : '#e4efe7'};color:${c.up ? C.red : C.green}">${c.up ? '▲' : '▼'} ${esc(c.text)}</span>`;
+
+  const groupRows = groups.map((g) => {
+    const pct = top > 0 ? Math.max(2, Math.round((g.total / top) * 100)) : 0;
+    const was = g.previous > 0 ? `<span style="font:400 12px/1.4 ${FONT};color:${C.faint};margin-right:8px">${esc(prevName)} ${esc(money0(g.previous))}</span>` : '';
+    return `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px">
+  <tr>
+    ${td(`font:500 14px/1.4 ${FONT};color:${C.text};padding:0 0 6px`, `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${colorOf(g.name)};margin-right:8px;vertical-align:1px"></span>${esc(g.name)}`, 'valign="bottom" ')}
+    ${td(`font:600 14px/1.4 ${FONT};color:${C.text};padding:0 0 6px;text-align:right;white-space:nowrap`, `${was}${esc(money(g.total))}`, 'valign="bottom" ')}
+  </tr>
+  <tr><td colspan="2" style="padding:0">
+    <div style="height:6px;border-radius:3px;background:${C.track}"><div style="height:6px;width:${pct}%;border-radius:3px;background:${colorOf(g.name)}"></div></div>
+  </td></tr>
+</table>`;
+  }).join('');
+  const othersRow = others.length
+    ? `<div style="font:400 13px/1.4 ${FONT};color:${C.muted}">And ${others.length} more categor${others.length === 1 ? 'y' : 'ies'}, ${esc(money(others.reduce((a, g) => a + g.total, 0)))}</div>`
+    : '';
+
+  const purchaseRows = s.biggest.map((b, i) => `
+<tr>
+  ${td(`padding:10px 0;${i ? `border-top:1px solid ${C.border};` : ''}font:500 14px/1.4 ${FONT};color:${C.text}`, `${esc(tidyDescription(b.description))}<div style="font:400 12px/1.4 ${FONT};color:${C.faint}">${esc(shortDay(b.date))} · ${esc(b.group)}</div>`)}
+  ${td(`padding:10px 0;${i ? `border-top:1px solid ${C.border};` : ''}font:600 14px/1.4 ${FONT};color:${C.text};text-align:right;white-space:nowrap`, esc(money(b.amount)), 'valign="top" ')}
+</tr>`).join('');
+
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:${C.page}">
+<div style="display:none;max-height:0;overflow:hidden">${esc(`${money(s.spent)} on the cards in ${name}${changes[0] ? `. ${changes[0].text}` : ''}`)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+  <tr><td style="padding:0 8px 16px">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td style="padding-right:10px"><img src="${esc(appUrl)}favicon.png" width="32" height="32" alt="" style="display:block;border-radius:16px"></td>
+      <td style="font:600 15px/1.2 ${FONT};color:${C.text}">${esc(APP_NAME)}</td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:${C.card};border:1px solid ${C.border};border-radius:14px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="padding:28px 32px 0">
+        <div style="font:500 14px/1.4 ${FONT};color:${C.muted}">${esc(name)} on the cards</div>
+        <div style="font:700 36px/1.15 ${FONT};color:${C.text};margin:6px 0 4px">${esc(money(s.spent))}</div>
+        <div style="font:400 14px/1.4 ${FONT};color:${C.muted};margin:0 0 14px">${s.purchases} purchase${s.purchases === 1 ? '' : 's'}${s.refunds > 0 ? ` · <span style="color:${C.green}">${esc(money(s.refunds))} back in refunds</span>` : ''}</div>
+        ${changes.map(chip).join('')}
+      </td></tr>
+      ${groups.length ? section('Where it went', groupRows + othersRow) : ''}
+      ${s.biggest.length ? section('Biggest purchases', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${purchaseRows}</table>`) : ''}
+      <tr><td style="padding:28px 32px 32px">
+        <a href="${esc(appUrl)}" style="display:inline-block;background:${C.accent};color:#ffffff;text-decoration:none;font:600 14px/1 ${FONT};padding:13px 20px;border-radius:8px">Open ${esc(APP_NAME)}</a>
+      </td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:16px 8px 0;font:400 12px/1.5 ${FONT};color:${C.faint}">
+    You get this because the monthly summary email is on in Settings. Anyone in the household can turn it off there.
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
   return { subject, text, html };
 }

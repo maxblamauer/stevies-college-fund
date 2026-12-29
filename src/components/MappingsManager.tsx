@@ -78,6 +78,25 @@ function monthRange(from: string, to: string): string {
   return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
 }
 
+/** What went wrong with a test summary, in words: the server's own message, or a plain one for its codes. */
+function summaryErrorText(err: unknown): string {
+  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: unknown }).code) : '';
+  const message = err instanceof Error ? err.message : '';
+  switch (code) {
+    case 'functions/failed-precondition':
+    case 'functions/permission-denied':
+    case 'functions/unavailable':
+      // These come with a message written for people (see functions/src/index.ts)
+      return message || 'The email could not be sent. Try again later.';
+    case 'functions/unauthenticated':
+      return 'Sign out and back in, then try again.';
+    case 'functions/deadline-exceeded':
+      return 'That took too long. Try again in a minute.';
+    default:
+      return 'Something went wrong sending it. Try again in a minute.';
+  }
+}
+
 export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, summaryEmail, onSummaryEmailChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
   const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
   const sendTestSummary = async () => {
@@ -85,9 +104,9 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     try {
       const call = httpsCallable<void, { month: string; email: string }>(functions, 'sendSummaryTest');
       const { data } = await call();
-      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}` });
+      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
     } catch (err) {
-      setSummaryTest({ state: 'error', message: err instanceof Error ? err.message : 'Could not send it' });
+      setSummaryTest({ state: 'error', message: summaryErrorText(err) });
     }
   };
   const [mappings, setMappings] = useState<Mapping[]>([]);
@@ -792,9 +811,13 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                 Once a month's statements have been uploaded for two days, email everyone in the household what was spent, how it compares and where it went.
                 <div className="summary-test">
                   <button type="button" className="btn btn-xs" disabled={summaryTest.state === 'sending'} onClick={sendTestSummary}>
-                    {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test'}
+                    {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test email'}
                   </button>
-                  {summaryTest.message && <span className={summaryTest.state === 'error' ? 'summary-test-error' : undefined}>{summaryTest.message}</span>}
+                  {summaryTest.message && (
+                    <span className={`summary-test-status summary-test-status--${summaryTest.state}`} role="status">
+                      {summaryTest.message}
+                    </span>
+                  )}
                 </div>
               </td>
               <td className="mapping-cell-actions">
