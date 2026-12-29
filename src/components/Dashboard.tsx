@@ -768,10 +768,11 @@ export function Dashboard({
         </div>
       </div>
 
-      {!loading && !loadError && soFar.map(({ statement: s, txns, total }) => (
+      {!loading && !loadError && !selectedStatement && soFar.map(({ statement: s, txns, total }) => (
         <SoFarCard
           key={s.id}
           total={total}
+          typical={avgSpending}
           txns={txns}
           periodStart={s.periodStart}
           periodEnd={s.periodEnd}
@@ -1349,9 +1350,21 @@ function shortDay(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
 }
 
+/** Today as YYYY-MM-DD, on this device's clock */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000);
+}
+
 /** This cycle's purchases from bank alerts, until the statement replaces them */
-function SoFarCard({ total, txns, periodStart, periodEnd, cardLabel, onOpen }: {
+function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, onOpen }: {
   total: number;
+  /** An average statement's spending, to compare with */
+  typical: number;
   txns: TransactionDoc[];
   periodStart: string;
   periodEnd: string;
@@ -1359,28 +1372,72 @@ function SoFarCard({ total, txns, periodStart, periodEnd, cardLabel, onOpen }: {
   onOpen: () => void;
 }) {
   const nameOf = merchantNamer(txns);
+  const today = todayIso();
+  const cycleDays = Math.max(1, daysBetween(periodStart, periodEnd) + 1);
+  const dayOf = Math.min(cycleDays, Math.max(1, daysBetween(periodStart, today) + 1));
+  const left = Math.max(0, daysBetween(today, periodEnd));
+  const first = txns.reduce((min, t) => (t.transDate < min ? t.transDate : min), txns[0]?.transDate ?? periodStart);
+  // Alerts only began partway through this cycle: the total isn't the whole cycle yet
+  const partial = daysBetween(periodStart, first) > 2;
+  const spentPct = typical > 0 ? Math.min(100, (total / typical) * 100) : 0;
+  const timePct = (dayOf / cycleDays) * 100;
+  const ahead = typical > 0 && spentPct > timePct + 5;
+
   return (
     <section className="so-far-card" aria-label="Spending so far this cycle">
-      <div className="so-far-head">
+      <header className="so-far-head">
+        <span className="so-far-label">
+          <span className="so-far-live" aria-hidden="true" />
+          This cycle so far{cardLabel ? ` · ${cardLabel}` : ''}
+        </span>
+        <span className="so-far-dates">
+          {shortDay(periodStart)} to {shortDay(periodEnd)} · {left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}
+        </span>
+        <button type="button" className="btn btn-sm so-far-open" onClick={onOpen}>See all</button>
+      </header>
+
+      <div className="so-far-main">
         <div>
-          <span className="so-far-label">So far this cycle{cardLabel ? ` · ${cardLabel}` : ''}</span>
           <strong className="so-far-total">{fmtMoney(total)}</strong>
           <span className="so-far-sub">
-            {txns.length} purchase{txns.length !== 1 ? 's' : ''} · {shortDay(periodStart)} to {shortDay(periodEnd)} · from bank alerts
+            {txns.length} purchase{txns.length !== 1 ? 's' : ''}
+            {partial ? ` since alerts started ${shortDay(first)}` : ''}
           </span>
         </div>
-        <button type="button" className="btn btn-sm so-far-open" onClick={onOpen}>See all</button>
+        {typical > 0 && !partial && (
+          <div className="so-far-pace">
+            <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month, ${Math.round(timePct)}% of the way through the cycle`}>
+              <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
+              <span className="so-far-today" style={{ left: `${timePct}%` }} />
+            </div>
+            <span className="so-far-sub">
+              {fmtMoney(total)} of your usual {fmtMoney(typical)} · day {dayOf} of {cycleDays}
+            </span>
+          </div>
+        )}
+        {partial && (
+          <p className="so-far-sub so-far-partial">Alerts started partway through this cycle, so the total isn’t the whole month yet. Next cycle is complete.</p>
+        )}
       </div>
+
       <ul className="so-far-list">
-        {txns.slice(0, 3).map((t, i) => (
+        {txns.slice(0, 4).map((t, i) => (
           <li key={`${t.transDate}-${i}`}>
             <span className="so-far-day">{shortDay(t.transDate)}</span>
+            <span className="so-far-dot" style={{ background: categoryColor(t.category) }} aria-hidden="true" />
             <span className="so-far-desc" title={t.description}>{nameOf(t.description, t.description ?? '')}</span>
+            <span className="so-far-cat">{t.category}</span>
+            <span className="so-far-who">{t.cardholder ? t.cardholder.split(' ')[0] : ''}</span>
             <span className="so-far-amt">{fmtMoney(t.amount)}</span>
           </li>
         ))}
       </ul>
-      <p className="so-far-note">Not in the charts yet. Your statement upload confirms these.</p>
+      {txns.length > 4 && (
+        <button type="button" className="so-far-more" onClick={onOpen}>
+          {txns.length - 4} more
+        </button>
+      )}
+      <p className="so-far-note">From BMO purchase alerts. Not in the charts until your statement upload confirms them.</p>
     </section>
   );
 }

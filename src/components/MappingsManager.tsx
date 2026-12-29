@@ -964,8 +964,14 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                   {alertStatus?.connectedAt && (
                     <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
                   )}
-                  <button type="button" className="btn btn-xs" onClick={openAlertSetup}>
-                    {alertStatus?.connectedAt ? 'Set up again' : 'Set up'}
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={openAlertSetup}
+                    disabled={!!alertStatus?.connectedAt}
+                    title={alertStatus?.connectedAt ? 'Already set up. To start over, Disconnect first.' : undefined}
+                  >
+                    Set up
                   </button>
                   {alertStatus?.connectedAt && (
                     <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
@@ -1022,7 +1028,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
             <li>In the menu at the top, pick <strong>setup</strong> and press <strong>Run</strong>. Google asks you to allow it to read your Gmail and connect to an outside service. Allow both.</li>
           </ol>
           <p className="hint">
-            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. Setting up again makes a new key, and the old script stops working.
+            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. The script is shown once. To start over later, use Disconnect, then Set up.
           </p>
           {alertSetup.script ? (
             <textarea className="alert-setup-script" readOnly value={alertSetup.script} onFocus={(e) => e.currentTarget.select()} aria-label="Gmail script" />
@@ -1031,12 +1037,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           ) : (
             <div className="alert-setup-make">
               {alertSetup.error && <p className="summary-preview-message summary-preview-message--error">{alertSetup.error}</p>}
-              {alertStatus?.connectedAt && (
-                <p className="hint">You're already connected. Making a new script stops the one in your Gmail working until you paste the new one in.</p>
-              )}
-              <button type="button" className="btn btn-save" onClick={makeAlertScript}>
-                {alertStatus?.connectedAt ? 'Make a new script' : 'Make my script'}
-              </button>
+              <button type="button" className="btn btn-save" onClick={makeAlertScript}>Make my script</button>
             </div>
           )}
         </ModalBodyPanel>
