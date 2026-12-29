@@ -9,6 +9,8 @@ import { merchantNamer } from './views/data';
 import { extractMerchantPattern } from '../lib/categorize';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
+import { ScopeBar } from './ui/ScopeBar';
+import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { Check, Download, Lock, Search, X } from 'lucide-react';
@@ -65,7 +67,13 @@ interface Props {
   /** '' = all years */
   selectedYear: string;
   closedYears: string[];
+  /** Years with statements, newest first, for the year picker */
+  availableYears: string[];
+  onYearChange: (year: string) => void;
   onCardChange?: (card: string) => void;
+  /** Picks in the filter bar carry over to the Dashboard */
+  onCardholderChange?: (cardholder: string) => void;
+  onStatementChange?: (statement: string) => void;
   householdId: string;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
@@ -109,7 +117,11 @@ export function TransactionList({
   onBack,
   selectedYear,
   closedYears,
+  availableYears,
+  onYearChange,
   onCardChange,
+  onCardholderChange,
+  onStatementChange,
   householdId,
   excludeReimbursed,
   monthBasis,
@@ -566,70 +578,45 @@ export function TransactionList({
             )}
           </div>
         )}
-        <div
-          className={`filters transactions-filters-top transactions-filters-top--no-year${showCardFilter ? ' transactions-filters-top--with-card' : ''}`}
-        >
-          {showCardFilter && (
-            <FilterSelect
-              value={filter.card}
-              onChange={(value) => {
-                // Clear statement if it doesn't belong to the new card
-                let newStatement = filter.statement;
-                if (value && filter.statement) {
-                  const stmt = statements.find((s) => s.id === filter.statement);
-                  if (stmt && stmt.cardProfileId !== value) newStatement = '';
-                }
-                setFilter({ ...filter, card: value, statement: newStatement });
-                onCardChange?.(value);
-              }}
-              options={[
-                { value: '', label: 'All Cards' },
-                ...cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel })),
-              ]}
-            />
-          )}
-          <FilterSelect
-            value={filter.statement}
-            // "To review" belongs to the statement it was opened from: a new statement shows everything
-            onChange={(value) => setFilter({ ...filter, statement: value, confirmed: '' })}
-            options={[
-              { value: '', label: 'All Statements' },
-              ...statements
-                .filter((s) => !filter.card || s.cardProfileId === filter.card)
-                .map((s) => {
-                  const card = showCardFilter && !filter.card && s.cardProfileId
-                    ? cardProfiles.find((p) => p.id === s.cardProfileId)
-                    : null;
-                  const cardSuffix = card ? ` · ${card.cardLabel}` : '';
-                  return {
-                    value: s.id,
-                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
-                  };
-                }),
-            ]}
-          />
-          <FilterSelect
-            value={filter.category}
-            onChange={(value) => setFilter({ ...filter, category: value })}
-            options={[
-              { value: '', label: 'All Categories' },
-              ...[
-                ...PARENT_CATEGORY_NAMES.map((p) => ({ value: p, label: `${p} (all)` })),
-                ...allCategories().filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
-              ].sort((a, b) => a.label.localeCompare(b.label)),
-            ]}
-          />
-          <FilterSelect
-            value={filter.cardholder}
-            onChange={(value) => setFilter({ ...filter, cardholder: value })}
-            options={[
-              { value: '', label: 'All Cardholders' },
-              ...Array.from(new Set(allTransactions.map((t) => t.cardholder).filter(Boolean)))
-                .sort((a, b) => a.localeCompare(b))
-                .map((name) => ({ value: name, label: name.split(' ')[0] || name })),
-            ]}
-          />
-        </div>
+        <ScopeBar
+          years={availableYears}
+          year={selectedYear}
+          onYear={onYearChange}
+          closedYears={closedYears}
+          statements={statements
+            .filter((s) => !filter.card || s.cardProfileId === filter.card)
+            .map((s) => {
+              const card = showCardFilter && !filter.card && s.cardProfileId
+                ? cardProfiles.find((p) => p.id === s.cardProfileId)
+                : null;
+              return { value: s.id, label: `${statementDropdownLabel(s, monthBasis)}${card ? ` · ${card.cardLabel}` : ''}` };
+            })}
+          statement={filter.statement}
+          // "To review" belongs to the statement it was opened from: a new statement shows everything
+          onStatement={(value) => {
+            setFilter({ ...filter, statement: value, confirmed: '' });
+            onStatementChange?.(value);
+          }}
+          cards={cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel }))}
+          card={filter.card}
+          onCard={(value) => {
+            // Clear statement if it doesn't belong to the new card
+            let newStatement = filter.statement;
+            if (value && filter.statement) {
+              const stmt = statements.find((s) => s.id === filter.statement);
+              if (stmt && stmt.cardProfileId !== value) newStatement = '';
+            }
+            setFilter({ ...filter, card: value, statement: newStatement });
+            onCardChange?.(value);
+            if (newStatement !== filter.statement) onStatementChange?.(newStatement);
+          }}
+          people={peopleOptions(allTransactions.map((t) => t.cardholder))}
+          person={filter.cardholder}
+          onPerson={(value) => {
+            setFilter({ ...filter, cardholder: value });
+            onCardholderChange?.(value);
+          }}
+        />
       </div>
       <div className="transactions-toolbar">
         <div className="monthly-summary-compact">
@@ -704,6 +691,19 @@ export function TransactionList({
           </button>
         )}
       </div>
+        <FilterSelect
+          className="filter-pill txn-category-pick"
+          ariaLabel="Category"
+          value={filter.category}
+          onChange={(value) => setFilter({ ...filter, category: value })}
+          options={[
+            { value: '', label: 'All categories' },
+            ...[
+              ...PARENT_CATEGORY_NAMES.map((p) => ({ value: p, label: `${p} (all)` })),
+              ...allCategories().filter((c) => !PARENT_CATEGORY_NAMES.includes(c)).map((c) => ({ value: c, label: c })),
+            ].sort((a, b) => a.label.localeCompare(b.label)),
+          ]}
+        />
         <button
           type="button"
           className="btn txn-export"

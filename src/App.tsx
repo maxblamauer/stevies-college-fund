@@ -9,7 +9,7 @@ import { auth, db } from './firebase';
 import { withTimeout } from './lib/withTimeout';
 import type { CustomCategory, TxnFocus } from './types';
 import { setCustomCategories } from './lib/categoryGroups';
-import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut, Eye, EyeOff } from 'lucide-react';
 import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
 import { TransactionList } from './components/TransactionList';
@@ -21,6 +21,7 @@ import stevieMoodGood from './assets/stevie-mood-happy.png';
 import './App.css';
 import './unslop.css';
 import './themes.css';
+import './streamline.css';
 
 const APP_BRAND_NAME = 'Stevies College Fund';
 
@@ -196,7 +197,7 @@ function App() {
 
   const refresh = () => setRefreshKey((k) => k + 1);
 
-  // Statement dates drive the year picker in Settings
+  // Statement dates drive the year picker in the filter bar
   useEffect(() => {
     if (!householdId) return;
     getDocs(collection(db, 'households', householdId, 'statements'))
@@ -401,11 +402,6 @@ function App() {
           </div>
           <h1>{householdName}</h1>
         </div>
-        {/* Phones: sign out sits top right (on desktop it lives in Settings › Account) */}
-        <button type="button" className="header-signout" onClick={handleLogout}>
-          <LogOut size={18} strokeWidth={1.5} aria-hidden />
-          <span>Sign out</span>
-        </button>
         <nav className="tabs" aria-label="Sections">
           {TABS.map(({ id, label }) => (
             <button
@@ -418,6 +414,23 @@ function App() {
             </button>
           ))}
         </nav>
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`header-icon-btn${blurAmounts ? ' is-on' : ''}`}
+            onClick={() => toggleBlurAmounts(!blurAmounts)}
+            aria-pressed={blurAmounts}
+            aria-label={blurAmounts ? 'Show amounts' : 'Hide amounts'}
+            title={blurAmounts ? 'Show amounts' : 'Hide amounts on this device'}
+          >
+            {blurAmounts ? <EyeOff size={18} strokeWidth={1.5} aria-hidden /> : <Eye size={18} strokeWidth={1.5} aria-hidden />}
+          </button>
+          {/* Phones: sign out sits top right (on desktop it lives in Settings › Account) */}
+          <button type="button" className="header-signout" onClick={handleLogout}>
+            <LogOut size={18} strokeWidth={1.5} aria-hidden />
+            <span>Sign out</span>
+          </button>
+        </div>
       </header>
       {/* Phones: the same sections as a tab bar along the bottom, within thumb reach */}
       <nav className="tabbar" aria-label="Sections">
@@ -449,6 +462,9 @@ function App() {
             selectedStatement={selectedStatement}
             onStatementChange={setSelectedStatement}
             selectedYear={selectedYear}
+            availableYears={availableYears}
+            onYearChange={changeYear}
+            closedYears={closedYears}
             cardholder={cardholder}
             onCardholderChange={setCardholder}
             selectedCard={selectedCard}
@@ -472,7 +488,11 @@ function App() {
             initialCard={selectedCard}
             selectedYear={selectedYear}
             closedYears={closedYears}
+            availableYears={availableYears}
+            onYearChange={changeYear}
             onCardChange={setSelectedCard}
+            onCardholderChange={setCardholder}
+            onStatementChange={setSelectedStatement}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
@@ -506,13 +526,9 @@ function App() {
           <MappingsManager
             key={refreshKey}
             householdId={householdId}
-            blurAmounts={blurAmounts}
-            onBlurAmountsChange={toggleBlurAmounts}
             excludeReimbursed={excludeReimbursed}
             onExcludeReimbursedChange={toggleExcludeReimbursed}
             availableYears={availableYears}
-            selectedYear={selectedYear}
-            onYearChange={changeYear}
             closedYears={closedYears}
             onYearClosedChange={setYearClosed}
             monthBasis={monthBasis}

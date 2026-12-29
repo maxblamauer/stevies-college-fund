@@ -11,7 +11,7 @@ import { type SettingsProps } from './shared';
 
 
 
-export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
+export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
   const dialogs = useDialogs();
   const [yearBusy, setYearBusy] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
@@ -43,16 +43,6 @@ export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChang
               </thead>
               <tbody>
                 <tr>
-                  <td className="mapping-cell-primary"><strong>Blur amounts</strong></td>
-                  <td className="mapping-cell-meta">Hide amounts on this device.</td>
-                  <td className="mapping-cell-actions">
-                    <label className="fixed-expense-toggle">
-                      <input type="checkbox" checked={blurAmounts} onChange={(e) => onBlurAmountsChange(e.target.checked)} />
-                      <span className="fixed-expense-toggle-track" />
-                    </label>
-                  </td>
-                </tr>
-                <tr>
                   <td className="mapping-cell-primary"><strong>Exclude reimbursed</strong></td>
                   <td className="mapping-cell-meta">Count only what you paid, not money paid back.</td>
                   <td className="mapping-cell-actions">
@@ -81,22 +71,6 @@ export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChang
                     />
                   </td>
                 </tr>
-                {availableYears.length > 0 && (
-                  <tr>
-                    <td className="mapping-cell-primary"><strong>Year</strong></td>
-                    <td className="mapping-cell-meta">The year the app shows.</td>
-                    <td className="mapping-cell-actions">
-                      <FilterSelect
-                        value={selectedYear}
-                        onChange={onYearChange}
-                        options={[
-                          ...availableYears.map((y) => ({ value: y, label: closedYears.includes(y) ? `${y} (closed)` : y })),
-                          { value: '', label: 'All years' },
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>

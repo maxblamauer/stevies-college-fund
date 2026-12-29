@@ -9,7 +9,8 @@ import { Timestamp, collection, doc, getDoc, getDocFromCache, getDocs, getDocsFr
 import { withTimeout } from '../lib/withTimeout';
 import { StevieLoader } from './ui/StevieLoader';
 import { db } from '../firebase';
-import { FilterSelect } from './ui/FilterSelect';
+import { ScopeBar } from './ui/ScopeBar';
+import { peopleOptions } from '../lib/peopleOptions';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
@@ -103,6 +104,10 @@ interface Props {
   onStatementChange: (id: string) => void;
   /** '' = all years */
   selectedYear: string;
+  /** Years with statements, newest first, for the year picker */
+  availableYears: string[];
+  onYearChange: (year: string) => void;
+  closedYears: string[];
   cardholder: string;
   onCardholderChange: (cardholder: string) => void;
   selectedCard: string;
@@ -130,6 +135,9 @@ export function Dashboard({
   selectedStatement,
   onStatementChange,
   selectedYear,
+  availableYears,
+  onYearChange,
+  closedYears,
   cardholder,
   onCardholderChange,
   selectedCard,
@@ -660,53 +668,35 @@ export function Dashboard({
             </button>
           ))}
         </div>
-        <div className="filters dashboard-filters">
-          {showCardFilter && (
-            <FilterSelect
-              value={selectedCard}
-              onChange={(value) => {
-                onCardChange(value);
-                if (value && selectedStatement) {
-                  const stmt = statements.find((s) => s.id === selectedStatement);
-                  if (stmt && stmt.cardProfileId !== value) onStatementChange('');
-                }
-              }}
-              options={[
-                { value: '', label: 'All Cards' },
-                ...cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel })),
-              ]}
-            />
-          )}
-          <FilterSelect
-            value={selectedStatement}
-            onChange={onStatementChange}
-            options={[
-              { value: '', label: themeView === 'trends' ? 'Latest month' : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All Statements' },
-              ...statements
-                .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
-                .map((s) => {
-                  const card = showCardFilter && !selectedCard && s.cardProfileId
-                    ? cardProfiles.find((p) => p.id === s.cardProfileId)
-                    : null;
-                  const cardSuffix = card ? ` · ${card.cardLabel}` : '';
-                  return {
-                    value: s.id,
-                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
-                  };
-                }),
-            ]}
-          />
-          <FilterSelect
-            value={cardholder}
-            onChange={onCardholderChange}
-            options={[
-              { value: '', label: 'All Cardholders' },
-              ...Array.from(new Set(effectiveTransactions.map((t) => t.cardholder).filter(Boolean)))
-                .sort((a, b) => a.localeCompare(b))
-                .map((name) => ({ value: name, label: name.split(' ')[0] || name })),
-            ]}
-          />
-        </div>
+        <ScopeBar
+          years={availableYears}
+          year={selectedYear}
+          onYear={onYearChange}
+          closedYears={closedYears}
+          allStatementsLabel={themeView === 'trends' ? 'Latest month' : themeView === 'cashflow' ? (selectedYear ? `All of ${selectedYear}` : 'Whole year') : 'All statements'}
+          statements={statements
+            .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
+            .map((s) => {
+              const card = showCardFilter && !selectedCard && s.cardProfileId
+                ? cardProfiles.find((p) => p.id === s.cardProfileId)
+                : null;
+              return { value: s.id, label: `${statementDropdownLabel(s, monthBasis)}${card ? ` · ${card.cardLabel}` : ''}` };
+            })}
+          statement={selectedStatement}
+          onStatement={onStatementChange}
+          cards={cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel }))}
+          card={selectedCard}
+          onCard={(value) => {
+            onCardChange(value);
+            if (value && selectedStatement) {
+              const stmt = statements.find((s) => s.id === selectedStatement);
+              if (stmt && stmt.cardProfileId !== value) onStatementChange('');
+            }
+          }}
+          people={peopleOptions(effectiveTransactions.map((t) => t.cardholder))}
+          person={cardholder}
+          onPerson={onCardholderChange}
+        />
       </div>
 
       {!loading && !loadError && !selectedStatement && soFar.map(({ statement: s, txns, total }) => (

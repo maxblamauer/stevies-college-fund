@@ -20,6 +20,10 @@ npm run dev        # http://localhost:5173
 The app talks to the real Firebase project (`spending-tracker-f1ea5`), so you sign in with Google and
 see your household's real data.
 
+To look at the screens without your real data, `npm run demo` (http://localhost:5174) runs the app on a
+made-up household, with Firebase swapped for in-memory stand-ins (`demo/`). Changes there are forgotten
+on reload, and the Claude features don't work.
+
 ## Checks
 
 ```sh

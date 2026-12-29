@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-spending-tracker 'vitest run --config vitest.rules.config.ts'"
+    "test:rules": "firebase emulators:exec --only firestore --project demo-spending-tracker 'vitest run --config vitest.rules.config.ts'",
+    "demo": "vite --config demo/vite.demo.config.ts"
   },
   "dependencies": {
     "@nivo/bar": "^0.99.0",

@@ -11,14 +11,9 @@ export interface Mapping {
 /** What every Settings group is given by App */
 export interface SettingsProps {
   householdId: string;
-  blurAmounts: boolean;
-  onBlurAmountsChange: (value: boolean) => void;
   excludeReimbursed: boolean;
   onExcludeReimbursedChange: (value: boolean) => void;
   availableYears: string[];
-  /** '' = all years */
-  selectedYear: string;
-  onYearChange: (year: string) => void;
   closedYears: string[];
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
   monthBasis: MonthBasis;
