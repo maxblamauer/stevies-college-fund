@@ -12,6 +12,7 @@ import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactio
 import { Lock } from 'lucide-react';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
+import { cycleProgress, sameDayIn, shortDay } from '../lib/cycle';
 
 interface Transaction {
   id: string;
@@ -414,11 +415,23 @@ export function TransactionList({
     return sameCardStatements[sameCardIdx + 1];
   })();
 
+  // A cycle still being added to from purchase alerts: more purchases can still arrive
+  const liveStatement = filter.statement
+    ? statements.find((s) => s.id === filter.statement && s.status === 'in-progress')
+    : undefined;
+  const live = liveStatement ? cycleProgress(liveStatement.periodStart, liveStatement.periodEnd) : null;
+  const liveOpen = Boolean(live && !live.ended);
+
+  const prevCharges = prevStatement
+    ? allTransactions.filter((t) => t.statementId === prevStatement.id && matchesNonStatementFilters(t) && !t.isCredit)
+    : [];
+  const prevFullSpending = prevStatement ? prevCharges.reduce((sum, t) => sum + t.amount, 0) : null;
+  // Mid-cycle, compare with the same number of days into the last cycle, not the whole of it
   const prevStatementSpending = (() => {
     if (!prevStatement) return null;
-    return allTransactions
-      .filter((t) => t.statementId === prevStatement.id && matchesNonStatementFilters(t) && !t.isCredit)
-      .reduce((sum, t) => sum + t.amount, 0);
+    if (!liveOpen || !live) return prevFullSpending;
+    const cutoff = sameDayIn(prevStatement.periodStart, live.daysIn);
+    return prevCharges.filter((t) => t.transDate <= cutoff).reduce((sum, t) => sum + t.amount, 0);
   })();
 
   const trendDelta = prevStatementSpending !== null ? currentStatementSpending - prevStatementSpending : 0;
@@ -435,8 +448,8 @@ export function TransactionList({
 
   const primaryLabel = filter.statement
     ? hasExtraFilters
-      ? 'In this view'
-      : 'Statement charges'
+      ? liveStatement ? 'In this view so far' : 'In this view'
+      : liveStatement ? 'Charges so far' : 'Statement charges'
     : hasAnyFilter
       ? 'Filtered charges'
       : 'All charges';
@@ -455,10 +468,11 @@ export function TransactionList({
   if (filter.confirmed === 'true') primarySubtitleParts.push('Confirmed');
   if (filter.confirmed === 'false') primarySubtitleParts.push('Unconfirmed');
   if (!filter.statement) primarySubtitleParts.push('All statements');
+  if (live) primarySubtitleParts.push(live.ended ? 'cycle has ended' : live.daysLeft === 0 ? 'last day of the cycle' : `${live.daysLeft} day${live.daysLeft === 1 ? '' : 's'} left`);
   const primarySubtitle =
     primarySubtitleParts.length > 0 ? primarySubtitleParts.join(' · ') : undefined;
 
-  const previousLabel = filter.statement ? 'Previous statement' : 'Period compare';
+  const previousLabel = filter.statement ? (liveOpen ? 'Last cycle, same point' : 'Previous statement') : 'Period compare';
 
   useEffect(() => {
     if (!onStevieMood) return;
@@ -536,7 +550,7 @@ export function TransactionList({
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${statementDropdownLabel(s, monthBasis)}${s.status === 'in-progress' ? ' (so far)' : ''}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s, monthBasis)}${s.status === 'in-progress' ? ' (in progress)' : ''}${cardSuffix}`,
                   };
                 }),
             ]}
@@ -586,7 +600,10 @@ export function TransactionList({
                     <span className="monthly-summary-value">{fmtMoney(prevStatementSpending!)}</span>
                     {trendPct !== undefined && (
                       <span className="monthly-summary-detail" style={{ color: trendPct <= 0 ? 'var(--green)' : 'var(--red)' }}>
-                        {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}% this statement
+                        {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}% {liveOpen ? 'so far' : 'this statement'}
+                        {liveOpen && prevFullSpending !== null && (
+                          <span className="txn-summary-aside"> · {fmtMoney(prevFullSpending)} by its end</span>
+                        )}
                       </span>
                     )}
                   </div>
@@ -610,6 +627,25 @@ export function TransactionList({
           })()}
         </div>
       </div>
+
+      {!loading && liveStatement && live && (
+        <div className={`live-cycle-note${live.ended ? ' live-cycle-note--ended' : ''}`} role="note">
+          <span className="live-cycle-dot" aria-hidden="true" />
+          <span>
+            {live.ended ? (
+              <>
+                <strong>This cycle ended {shortDay(liveStatement.periodEnd)}.</strong> Once every purchase is confirmed,
+                close it from the Dashboard, or upload the statement to check it against the bank's.
+              </>
+            ) : (
+              <>
+                <strong>This cycle is still open.</strong> New purchases are added as alerts arrive, until it
+                ends {shortDay(liveStatement.periodEnd)}. Until the month is closed, it stays out of your dashboard totals.
+              </>
+            )}
+          </span>
+        </div>
+      )}
 
       {!loading && selectedYearClosed && (
         <div className="year-locked-note" role="note">

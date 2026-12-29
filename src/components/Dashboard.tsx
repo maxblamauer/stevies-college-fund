@@ -15,6 +15,7 @@ import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spen
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
+import { daysBetween, todayIso } from '../lib/cycle';
 import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
 import { TrendsView } from './views/TrendsView';
 import { CashFlowView } from './views/CashFlowView';
@@ -1366,15 +1367,6 @@ function shortDay(iso: string): string {
 }
 
 /** Today as YYYY-MM-DD, on this device's clock */
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86_400_000);
-}
-
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**

@@ -384,13 +384,19 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                 >
                   {yearStmts.map((s) => {
                     const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
+                    const inProgress = s.status === 'in-progress';
                     return (
                       <tr key={s.id}>
                         <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
                         <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
-                        <td className="stmt-cell-balance">{fmtMoney(s.totalBalance)}</td>
+                        <td className="stmt-cell-balance">{inProgress ? '–' : fmtMoney(s.totalBalance)}</td>
                         <td className="stmt-cell-file">
-                          {s.closedWithoutStatement ? (
+                          {inProgress ? (
+                            <span className="stmt-in-progress" title="Purchases are added as alerts arrive. Upload this statement once it's out to check every line.">
+                              <span className="live-cycle-dot" aria-hidden="true" />
+                              In progress · <em>purchases still being added from alerts</em>
+                            </span>
+                          ) : s.closedWithoutStatement ? (
                             <span title="Closed from purchase alerts. Upload this statement from the card to check it against BMO's own totals.">
                               From purchase alerts · <em>upload the statement to check</em>
                             </span>
@@ -401,7 +407,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                             <span className="txn-locked-icon" title={`${year} is closed`}><Lock size={13} /></span>
                           ) : (
                             <div className="summary-email-actions">
-                              {!s.closedWithoutStatement && (
+                              {!s.closedWithoutStatement && !inProgress && (
                                 <button
                                   type="button"
                                   className="btn btn-xs"
