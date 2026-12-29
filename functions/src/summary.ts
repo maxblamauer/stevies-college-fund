@@ -282,7 +282,7 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
   const name = monthName(s.month);
   const subject = `${APP_NAME}: ${name} spending ${money(s.spent)}`;
   const prevName = monthOnly(prevMonth(s.month));
-  const changes = [change(s.spent, s.previous, prevName), change(s.spent, s.average, 'your recent average')]
+  const changes = [change(s.spent, s.previous, prevName), change(s.spent, s.average, 'your average')]
     .filter((c): c is Change => !!c);
   const groups = s.groups.slice(0, 6);
   const others = s.groups.slice(6);
@@ -312,7 +312,7 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
   /* HTML: tables and inline styles, which every mail app understands */
   const td = (style: string, html: string, attrs = '') => `<td ${attrs}style="${style}">${html}</td>`;
   const section = (title: string, body: string) => `
-<tr><td style="padding:28px 32px 0">
+<tr><td class="es-pad" style="padding:28px 32px 0">
   <div style="font:600 15px/1.4 ${FONT};color:${C.text};margin:0 0 12px">${esc(title)}</div>
   ${body}
 </td></tr>`;
@@ -348,9 +348,9 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
     subject,
     preheader: `${money(s.spent)} on the cards in ${name}${changes[0] ? `. ${changes[0].text}` : ''}`,
     body: `
-      <tr><td style="padding:28px 32px 0">
+      <tr><td class="es-pad" style="padding:28px 32px 0">
         <div style="font:500 14px/1.4 ${FONT};color:${C.muted}">${esc(name)} on the cards</div>
-        <div style="font:700 36px/1.15 ${FONT};color:${C.text};margin:6px 0 4px">${esc(money(s.spent))}</div>
+        <div class="es-big" style="font:700 36px/1.15 ${FONT};color:${C.text};margin:6px 0 4px">${esc(money(s.spent))}</div>
         <div style="font:400 14px/1.4 ${FONT};color:${C.muted};margin:0 0 14px">${s.purchases} purchase${s.purchases === 1 ? '' : 's'}${s.refunds > 0 ? ` · <span style="color:${C.green}">${esc(money(s.refunds))} back in refunds</span>` : ''}</div>
         ${s.reimbursed > 0 ? `<div style="font:400 13px/1.4 ${FONT};color:${C.faint};margin:-8px 0 14px">Leaves out ${esc(money(s.reimbursed))} that was reimbursed</div>` : ''}
         ${changes.map(chip).join('')}
