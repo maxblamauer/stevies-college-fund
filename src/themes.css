@@ -1576,18 +1576,21 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .settings-nav-item.is-active { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .settings-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-panel { min-width: 0; }
+.settings-nav-short { display: none; }
 .settings-panel > .mappings-page-section-title:first-child,
 .settings-panel > .section-head:first-child .mappings-page-section-title,
 .settings-panel > :first-child .mappings-page-section-title { margin-top: 0; }
 @media (max-width: 760px) {
   .settings-page { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .settings-nav {
-    position: static; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+    position: static; display: flex; gap: 2px;
     padding: 3px; border-radius: calc(var(--radius) + 3px);
     background: color-mix(in srgb, var(--text) 6%, transparent);
   }
-  .settings-nav-item { justify-content: center; padding: 8px 4px; font-size: 13px; white-space: nowrap; }
+  .settings-nav-item { flex: 1 1 auto; justify-content: center; padding: 8px 6px; font-size: 12.5px; white-space: nowrap; }
   .settings-nav-item svg { display: none; }
+  .settings-nav-long { display: none; }
+  .settings-nav-short { display: inline; }
   .settings-nav-item.is-active { background: var(--bg-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 }
 
@@ -1653,7 +1656,17 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   .txn-bulk-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* Settings › Household › Emails: each person's own switch, and who else gets it */
+/* Settings › Emails: each person's own switch, and who else gets it */
+.email-section { margin-top: 20px; }
+.email-section-title { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.email-section-off { margin: 0; }
+.email-settings-table td.mapping-cell-primary strong { display: block; }
+.email-what { display: block; margin-top: 2px; font-size: 13px; color: var(--text-muted); }
+.email-settings-table td.mapping-cell-actions { width: 1%; white-space: nowrap; vertical-align: middle; }
+/* Phones: the switch stays in reach, with Preview under it */
+@media (max-width: 520px) {
+  .email-settings-table .summary-email-actions { flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
+}
 .email-also { display: block; margin-top: 3px; font-size: 12px; color: var(--text-muted); opacity: 0.85; }
 .email-amount-field { display: inline-flex; align-items: center; gap: 1px; }
 .email-amount-field input {

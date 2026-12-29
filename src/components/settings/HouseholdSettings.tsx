@@ -2,43 +2,17 @@ import { useEffect, useState } from 'react';
 import { useDialogs } from '../ui/dialogContext';
 import { asMonthBasis } from '../../lib/spendingMonth';
 import { collection, getDocs } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '../../firebase';
+import { db } from '../../firebase';
 import { FilterSelect } from '../ui/FilterSelect';
 import { Modal, ModalBodyPanel } from '../ui/Modal';
 import { ThemeSettings } from '../ThemeSettings';
-import { EmailSettings } from './EmailSettings';
 
-import { summaryErrorText, type SettingsProps } from './shared';
+import { type SettingsProps } from './shared';
 
 
 
 export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
   const dialogs = useDialogs();
-  const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
-  const [summaryPreview, setSummaryPreview] = useState<{ open: boolean; data?: { subject: string; html: string }; error?: string }>({ open: false });
-  const openSummaryPreview = async () => {
-    setSummaryTest({ state: 'idle' });
-    setSummaryPreview({ open: true });
-    try {
-      const call = httpsCallable<void, { subject: string; html: string }>(functions, 'summaryPreview');
-      const { data } = await call();
-      setSummaryPreview((p) => (p.open ? { open: true, data } : p));
-    } catch (err) {
-      setSummaryPreview((p) => (p.open ? { open: true, error: summaryErrorText(err) } : p));
-    }
-  };
-  const closeSummaryPreview = () => setSummaryPreview({ open: false });
-  const sendTestSummary = async () => {
-    setSummaryTest({ state: 'sending' });
-    try {
-      const call = httpsCallable<void, { month: string; email: string }>(functions, 'sendSummaryTest');
-      const { data } = await call();
-      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
-    } catch (err) {
-      setSummaryTest({ state: 'error', message: summaryErrorText(err) });
-    }
-  };
   const [yearBusy, setYearBusy] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -126,8 +100,6 @@ export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChang
               </tbody>
             </table>
           </div>
-
-          <EmailSettings householdId={householdId} onPreviewSummary={openSummaryPreview} />
 
           {/* Year-end Section */}
           {availableYears.length > 0 && (
@@ -243,34 +215,6 @@ export function HouseholdSettings({ householdId, blurAmounts, onBlurAmountsChang
               </button>
             </div>
           </div>
-      <Modal
-        open={summaryPreview.open}
-        onClose={closeSummaryPreview}
-        title="Monthly summary"
-        description={summaryPreview.data ? summaryPreview.data.subject : 'The email for your latest month, as it would be sent.'}
-        panelClassName="modal-panel--summary-preview"
-      >
-        <div className="summary-preview-frame">
-          {summaryPreview.data ? (
-            <iframe title="Monthly summary email preview" sandbox="" srcDoc={summaryPreview.data.html} />
-          ) : (
-            <p className={`summary-preview-message${summaryPreview.error ? ' summary-preview-message--error' : ''}`}>
-              {summaryPreview.error ?? 'Making the preview…'}
-            </p>
-          )}
-        </div>
-        <div className="summary-preview-footer">
-          <span className={`summary-test-status summary-test-status--${summaryTest.state}`} role="status">
-            {summaryTest.message ?? 'Sent to everyone who has it on.'}
-          </span>
-          <div className="summary-preview-buttons">
-            <button type="button" className="btn" disabled={summaryTest.state === 'sending' || !summaryPreview.data} onClick={sendTestSummary}>
-              {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test'}
-            </button>
-            <button type="button" className="btn btn-save" onClick={closeSummaryPreview}>Done</button>
-          </div>
-        </div>
-      </Modal>
 
       <Modal
         open={showDeleteConfirm}

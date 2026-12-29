@@ -5,6 +5,7 @@
  * The month rules copy src/lib/spendingMonth.ts and the groups copy src/lib/categoryGroups.ts;
  * the app's tests check that they agree.
  */
+import { APP_NAME, C, FONT, emailShell, esc } from './emailShell';
 
 export type MonthBasis = 'spent' | 'paid';
 
@@ -220,7 +221,7 @@ export function buildSummary(opts: {
 
 /* ── How it reads ── */
 
-export const APP_NAME = 'Stevies College Fund';
+export { APP_NAME };
 
 /** Category colours, the same as CATEGORY_COLORS in src/lib/appearance.ts (the app's tests check). */
 export const CATEGORY_COLORS: Record<string, string> = {
@@ -252,27 +253,12 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 const OWN_GROUP_COLORS = ['#a87a0c', '#16857c', '#b84a6f'];
 
-// The app's light theme
-const C = {
-  page: '#ecece6',
-  card: '#fbfbf8',
-  border: '#dcd9d2',
-  text: '#2c2c2c',
-  muted: '#5f6673',
-  faint: '#8a8f98',
-  track: '#e4e4de',
-  accent: '#5b7fa8',
-  green: '#4e8a61',
-  red: '#b05e5e',
-};
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (month: string) => `${MONTHS[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
 const monthOnly = (month: string) => MONTHS[+month.slice(5, 7) - 1];
 const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const money0 = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${MONTHS[+iso.slice(5, 7) - 1].slice(0, 3)} ${+iso.slice(8, 10)}` : iso);
 
 /** "AIR CANADA 0141234567 WINNIPEG MB" → "Air Canada Winnipeg MB": drop reference numbers, soften the capitals. */
@@ -357,21 +343,11 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
   ${td(`padding:10px 0;${i ? `border-top:1px solid ${C.border};` : ''}font:600 14px/1.4 ${FONT};color:${C.text};text-align:right;white-space:nowrap`, esc(money(b.amount)), 'valign="top" ')}
 </tr>`).join('');
 
-  const html = `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:${C.page}">
-<div style="display:none;max-height:0;overflow:hidden">${esc(`${money(s.spent)} on the cards in ${name}${changes[0] ? `. ${changes[0].text}` : ''}`)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page}">
-<tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-  <tr><td style="padding:0 8px 16px">
-    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-      <td style="padding-right:10px"><img src="${esc(appUrl)}favicon.png" width="32" height="32" alt="" style="display:block;border-radius:16px"></td>
-      <td style="font:600 15px/1.2 ${FONT};color:${C.text}">${esc(APP_NAME)}</td>
-    </tr></table>
-  </td></tr>
-  <tr><td style="background:${C.card};border:1px solid ${C.border};border-radius:14px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  const html = emailShell({
+    appUrl,
+    subject,
+    preheader: `${money(s.spent)} on the cards in ${name}${changes[0] ? `. ${changes[0].text}` : ''}`,
+    body: `
       <tr><td style="padding:28px 32px 0">
         <div style="font:500 14px/1.4 ${FONT};color:${C.muted}">${esc(name)} on the cards</div>
         <div style="font:700 36px/1.15 ${FONT};color:${C.text};margin:6px 0 4px">${esc(money(s.spent))}</div>
@@ -381,17 +357,8 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
       </td></tr>
       ${groups.length ? section('Where it went', groupRows + othersRow) : ''}
       ${s.biggest.length ? section('Biggest purchases', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${purchaseRows}</table>`) : ''}
-      <tr><td style="padding:28px 32px 32px">
-        <a href="${esc(appUrl)}" style="display:inline-block;background:${C.accent};color:#ffffff;text-decoration:none;font:600 14px/1 ${FONT};padding:13px 20px;border-radius:8px">Open ${esc(APP_NAME)}</a>
-      </td></tr>
-    </table>
-  </td></tr>
-  <tr><td style="padding:16px 8px 0;font:400 12px/1.5 ${FONT};color:${C.faint}">
-    You get this because the monthly summary email is on in Settings. Anyone in the household can turn it off there.
-  </td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+`,
+    footer: 'You get this because the monthly summary is on for you.',
+  });
   return { subject, text, html };
 }

@@ -1,32 +1,75 @@
 import { useEffect, useState } from 'react';
+import { httpsCallable } from 'firebase/functions';
+import { Modal } from '../ui/Modal';
+import { summaryErrorText } from './shared';
 import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
-import { auth, db } from '../../firebase';
+import { auth, db, functions } from '../../firebase';
 import { DEFAULT_LARGE_PURCHASE, wantsEmail, type EmailKind } from '../../lib/emailPrefs';
 
 interface Member { id: string; name: string; emails?: Record<string, boolean> }
 
-const EMAILS: { kind: EmailKind; name: string; what: string; needsAlerts?: boolean }[] = [
-  { kind: 'summary', name: 'Monthly summary', what: 'Spending, how it compares and where it went. After each month’s last upload.' },
-  { kind: 'weekly', name: 'Weekly check-in', what: 'Sundays: the week’s spending and your pace.' },
-  { kind: 'budget', name: 'Budget warnings', what: 'When a budget reaches 80% or goes over.' },
-  { kind: 'subscriptions', name: 'Monthly charge changes', what: 'New, pricier or stopped, after each statement.' },
-  { kind: 'reimbursements', name: 'Money owed back', what: 'Mondays: purchases waiting two weeks or more.' },
-  { kind: 'largePurchase', name: 'Large purchase', what: 'Right after a purchase over', needsAlerts: true },
-  { kind: 'statementEnded', name: 'Statement period ended', what: 'How many purchases still need a look.', needsAlerts: true },
-  { kind: 'alertsStopped', name: 'Alerts stopped', what: 'If no card alert arrives for 5 days.', needsAlerts: true },
+interface EmailRow { kind: EmailKind; name: string; what: string }
+
+/** Three short lists: the regular ones, the ones about your money plan, and the ones that need card alerts */
+const SECTIONS: { title: string; needsAlerts?: boolean; rows: EmailRow[] }[] = [
+  {
+    title: 'Summaries',
+    rows: [
+      { kind: 'summary', name: 'Monthly summary', what: 'Where the month went. After its last statement.' },
+      { kind: 'weekly', name: 'Weekly check-in', what: 'Sundays: the week’s spending and your pace.' },
+    ],
+  },
+  {
+    title: 'Heads-ups',
+    rows: [
+      { kind: 'budget', name: 'Budget warnings', what: 'At 80% of a budget, and when it goes over.' },
+      { kind: 'subscriptions', name: 'Monthly charge changes', what: 'New, pricier or stopped, after each statement.' },
+      { kind: 'reimbursements', name: 'Money owed back', what: 'Mondays: purchases waiting two weeks or more.' },
+    ],
+  },
+  {
+    title: 'From card alerts',
+    needsAlerts: true,
+    rows: [
+      { kind: 'largePurchase', name: 'Large purchase', what: 'Right after a purchase over' },
+      { kind: 'statementEnded', name: 'Statement ended', what: 'How many purchases still need a look.' },
+      { kind: 'alertsStopped', name: 'Alerts stopped', what: 'If none arrive for 5 days.' },
+    ],
+  },
 ];
 
 const firstName = (m: Member) => (m.name || 'Someone').split(' ')[0];
 
 /**
- * Settings › Household › Emails: each person picks their own. You see who gets each one, and change only yours
+ * Settings › Emails: each person picks their own. You see who gets each one, and change only yours
  * (the database rules enforce that too).
  */
-export function EmailSettings({ householdId, onPreviewSummary }: {
-  householdId: string;
-  onPreviewSummary: () => void;
-}) {
+export function EmailSettings({ householdId, onOpenCards }: { householdId: string; onOpenCards: () => void }) {
   const me = auth.currentUser?.uid;
+  const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
+  const [summaryPreview, setSummaryPreview] = useState<{ open: boolean; data?: { subject: string; html: string }; error?: string }>({ open: false });
+  const openSummaryPreview = async () => {
+    setSummaryTest({ state: 'idle' });
+    setSummaryPreview({ open: true });
+    try {
+      const call = httpsCallable<void, { subject: string; html: string }>(functions, 'summaryPreview');
+      const { data } = await call();
+      setSummaryPreview((p) => (p.open ? { open: true, data } : p));
+    } catch (err) {
+      setSummaryPreview((p) => (p.open ? { open: true, error: summaryErrorText(err) } : p));
+    }
+  };
+  const closeSummaryPreview = () => setSummaryPreview({ open: false });
+  const sendTestSummary = async () => {
+    setSummaryTest({ state: 'sending' });
+    try {
+      const call = httpsCallable<void, { month: string; email: string }>(functions, 'sendSummaryTest');
+      const { data } = await call();
+      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
+    } catch (err) {
+      setSummaryTest({ state: 'error', message: summaryErrorText(err) });
+    }
+  };
   const [members, setMembers] = useState<Member[]>([]);
   const [household, setHousehold] = useState<{ summaryEmail?: unknown; cycleReminder?: unknown; largePurchaseAmount?: unknown; alertsConnected?: boolean }>({});
   const [amountText, setAmountText] = useState('');
@@ -72,68 +115,101 @@ export function EmailSettings({ householdId, onPreviewSummary }: {
     }
   };
 
-  const shown = EMAILS.filter((e) => !e.needsAlerts || household.alertsConnected);
   const others = members.filter((m) => m.id !== me);
+
+  const row = (e: EmailRow) => {
+    const on = wantsEmail(e.kind, mine?.emails, household);
+    const alsoOn = others.filter((m) => wantsEmail(e.kind, m.emails, household)).map(firstName);
+    return (
+      <tr key={e.kind}>
+        <td className="mapping-cell-primary">
+          <strong>{e.name}</strong>
+          <span className="email-what">
+            {e.kind === 'largePurchase' ? (
+              <span className="email-amount">
+                {e.what}{' '}
+                <span className="email-amount-field">
+                  $<input
+                    type="text"
+                    inputMode="numeric"
+                    value={amountText}
+                    onChange={(ev) => setAmountText(ev.target.value)}
+                    onBlur={saveAmount}
+                    onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }}
+                    aria-label="Large purchase amount"
+                  />
+                </span>
+              </span>
+            ) : e.what}
+          </span>
+          {others.length > 0 && (
+            <span className="email-also">{alsoOn.length ? `Also on for ${alsoOn.join(', ')}` : `Off for ${others.map(firstName).join(', ')}`}</span>
+          )}
+        </td>
+        <td className="mapping-cell-actions">
+          <div className="summary-email-actions">
+            {e.kind === 'summary' && (
+              <button type="button" className="btn btn-xs" onClick={openSummaryPreview}>Preview</button>
+            )}
+            <label className="fixed-expense-toggle" title={on ? 'On for you' : 'Off for you'}>
+              <input type="checkbox" aria-label={`${e.name} email for you`} checked={on} disabled={!mine} onChange={(ev) => setMine(e.kind, ev.target.checked)} />
+              <span className="fixed-expense-toggle-track" />
+            </label>
+          </div>
+        </td>
+      </tr>
+    );
+  };
 
   return (
     <>
       <h2 className="mappings-page-section-title">Emails</h2>
-      <p className="hint">Each person picks their own.{error && <span className="email-settings-error"> {error}</span>}</p>
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table email-settings-table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>What it says</th>
-              <th>You</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((e) => {
-              const on = wantsEmail(e.kind, mine?.emails, household);
-              const alsoOn = others.filter((m) => wantsEmail(e.kind, m.emails, household)).map(firstName);
-              return (
-                <tr key={e.kind}>
-                  <td className="mapping-cell-primary"><strong>{e.name}</strong></td>
-                  <td className="mapping-cell-meta">
-                    {e.kind === 'largePurchase' ? (
-                      <span className="email-amount">
-                        {e.what}{' '}
-                        <span className="email-amount-field">
-                          $<input
-                            type="text"
-                            inputMode="numeric"
-                            value={amountText}
-                            onChange={(ev) => setAmountText(ev.target.value)}
-                            onBlur={saveAmount}
-                            onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }}
-                            aria-label="Large purchase amount"
-                          />
-                        </span>
-                        .
-                      </span>
-                    ) : e.what}
-                    {others.length > 0 && (
-                      <span className="email-also">{alsoOn.length ? `Also on for ${alsoOn.join(', ')}` : `Off for ${others.map(firstName).join(', ')}`}</span>
-                    )}
-                  </td>
-                  <td className="mapping-cell-actions">
-                    <div className="summary-email-actions">
-                      {e.kind === 'summary' && (
-                        <button type="button" className="btn btn-xs" onClick={onPreviewSummary}>Preview</button>
-                      )}
-                      <label className="fixed-expense-toggle" title={on ? 'On for you' : 'Off for you'}>
-                        <input type="checkbox" aria-label={`${e.name} email for you`} checked={on} disabled={!mine} onChange={(ev) => setMine(e.kind, ev.target.checked)} />
-                        <span className="fixed-expense-toggle-track" />
-                      </label>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <p className="hint">Each person picks their own. Your switch is on the right.{error && <span className="email-settings-error"> {error}</span>}</p>
+      {SECTIONS.map((sec) => (
+        <section key={sec.title} className="email-section">
+          <h3 className="email-section-title">{sec.title}</h3>
+          {sec.needsAlerts && !household.alertsConnected ? (
+            <p className="hint email-section-off">
+              Connect card alerts in <a href="#settings/cards" onClick={(ev) => { ev.preventDefault(); onOpenCards(); }}>Cards</a> to get these.
+            </p>
+          ) : (
+            <div className="table-wrapper">
+              <table className="transactions-table fixed-expenses-table email-settings-table">
+                <tbody>{sec.rows.map(row)}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ))}
+
+      <Modal
+        open={summaryPreview.open}
+        onClose={closeSummaryPreview}
+        title="Monthly summary"
+        description={summaryPreview.data ? summaryPreview.data.subject : 'The email for your latest month, as it would be sent.'}
+        panelClassName="modal-panel--summary-preview"
+      >
+        <div className="summary-preview-frame">
+          {summaryPreview.data ? (
+            <iframe title="Monthly summary email preview" sandbox="" srcDoc={summaryPreview.data.html} />
+          ) : (
+            <p className={`summary-preview-message${summaryPreview.error ? ' summary-preview-message--error' : ''}`}>
+              {summaryPreview.error ?? 'Making the preview…'}
+            </p>
+          )}
+        </div>
+        <div className="summary-preview-footer">
+          <span className={`summary-test-status summary-test-status--${summaryTest.state}`} role="status">
+            {summaryTest.message ?? 'Sent to everyone who has it on.'}
+          </span>
+          <div className="summary-preview-buttons">
+            <button type="button" className="btn" disabled={summaryTest.state === 'sending' || !summaryPreview.data} onClick={sendTestSummary}>
+              {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test'}
+            </button>
+            <button type="button" className="btn btn-save" onClick={closeSummaryPreview}>Done</button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

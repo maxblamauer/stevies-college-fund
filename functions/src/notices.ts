@@ -4,6 +4,7 @@
  */
 import { addDays } from './alerts';
 import { tidyDescription } from './summary';
+import { block, emailShell, heading, para, rowsTable } from './emailShell';
 
 export type EmailKind =
   | 'summary'
@@ -31,14 +32,13 @@ export function wantsEmail(kind: EmailKind, memberEmails: unknown, household: { 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const shortDay = (day: string) => `${MONTHS[+day.slice(5, 7) - 1]} ${+day.slice(8, 10)}`;
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const DAY_MS = 86_400_000;
 
 export interface Mail { subject: string; text: string; html: string }
 
 /** One look for every notice: a title, a line under it, a few rows, and a link to the app. */
 function compose(appUrl: string, title: string, lead: string, rows: [string, string][], note?: string): Mail {
-  const settings = `${appUrl}#settings/household`;
+  const settings = `${appUrl}#settings/emails`;
   const text = [
     title,
     lead,
@@ -48,19 +48,15 @@ function compose(appUrl: string, title: string, lead: string, rows: [string, str
     '',
     appUrl,
     '',
-    `Change your emails in Settings › Household: ${settings}`,
+    `Turn it off in Settings › Emails: ${settings}`,
   ].join('\n');
-  const rowHtml = rows.map(([a, b]) =>
-    `<tr><td style="padding:6px 0;color:#555">${esc(a)}</td><td style="padding:6px 0;text-align:right;font-weight:600;white-space:nowrap">${esc(b)}</td></tr>`).join('');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2b2b2b">
-<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-<h1 style="font-size:20px;margin:0 0 4px">${esc(title)}</h1>
-<p style="margin:0 0 16px;color:#777;font-size:14px">${esc(lead)}</p>
-${rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px">${rowHtml}</table>` : ''}
-${note ? `<p style="margin:0 0 20px;font-size:14px">${esc(note)}</p>` : ''}
-<a href="${esc(appUrl)}" style="display:inline-block;background:#2b2b2b;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Open Stevies College Fund</a>
-<p style="margin:24px 0 0;color:#999;font-size:12px">Change your emails in <a href="${esc(settings)}" style="color:#999">Settings › Household</a>.</p>
-</div></body></html>`;
+  const html = emailShell({
+    appUrl,
+    subject: title,
+    preheader: lead,
+    body: block(heading(title, lead)) + (rows.length ? block(rowsTable(rows), 20) : '') + (note ? block(para(note), 20) : ''),
+    footer: 'You get this because it’s on for you.',
+  });
   return { subject: title, text, html };
 }
 

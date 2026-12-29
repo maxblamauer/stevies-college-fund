@@ -3,6 +3,7 @@
  * one email to the household saying how many purchases still need a look, and how to close the month.
  */
 import { addDays } from './alerts';
+import { block, emailShell, heading, para } from './emailShell';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_MS = 86_400_000;
@@ -38,7 +39,6 @@ export interface ReminderInput {
   cardName?: string;
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const shortDate = (day: string) => `${MONTHS[+day.slice(5, 7) - 1].slice(0, 3)} ${+day.slice(8, 10)}`;
 
@@ -61,16 +61,14 @@ export function renderReminder(r: ReminderInput, appUrl: string): { subject: str
     '',
     appUrl,
     '',
-    `Turn this email off in Settings › Household: ${appUrl}#settings/household`,
+    `Turn it off in Settings › Emails: ${appUrl}#settings/emails`,
   ].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2b2b2b">
-<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-<h1 style="font-size:20px;margin:0 0 4px">Your ${esc(month)} statement period has ended</h1>
-<p style="margin:0 0 16px;color:#777;font-size:14px">${esc(dates)}${esc(card)}</p>
-<p style="margin:0 0 8px;font-size:15px"><strong>${esc(status)}</strong></p>
-<p style="margin:0 0 20px;font-size:15px">${esc(next)}</p>
-<a href="${esc(appUrl)}" style="display:inline-block;background:#2b2b2b;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Open Stevies College Fund</a>
-<p style="margin:24px 0 0;color:#999;font-size:12px">Turn this email off in <a href="${esc(appUrl)}#settings/household" style="color:#999">Settings › Household</a>.</p>
-</div></body></html>`;
+  const html = emailShell({
+    appUrl,
+    subject,
+    preheader: status,
+    body: block(heading(subject, `${dates}${card}`)) + block(para(status, true), 20) + block(para(next), 8),
+    footer: 'You get this because it’s on for you.',
+  });
   return { subject, text, html };
 }

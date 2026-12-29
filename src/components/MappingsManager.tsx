@@ -4,14 +4,16 @@ import { CardsSettings } from './settings/CardsSettings';
 import { PlanSettings } from './settings/PlanSettings';
 import { RulesSettings } from './settings/RulesSettings';
 import { HouseholdSettings } from './settings/HouseholdSettings';
-import { CreditCard, House, Tags, Wallet } from 'lucide-react';
+import { CreditCard, House, Mail, Tags, Wallet } from 'lucide-react';
+import { EmailSettings } from './settings/EmailSettings';
 
 /** Settings is split into four groups; the open one is kept in the address (#settings/cards) so it can be linked to */
-export type SettingsGroup = 'cards' | 'plan' | 'categories' | 'household';
-const SETTINGS_GROUPS: { id: SettingsGroup; label: string; Icon: typeof CreditCard }[] = [
+export type SettingsGroup = 'cards' | 'plan' | 'categories' | 'emails' | 'household';
+const SETTINGS_GROUPS: { id: SettingsGroup; label: string; short?: string; Icon: typeof CreditCard }[] = [
   { id: 'cards', label: 'Cards', Icon: CreditCard },
-  { id: 'plan', label: 'Money plan', Icon: Wallet },
+  { id: 'plan', label: 'Money plan', short: 'Plan', Icon: Wallet },
   { id: 'categories', label: 'Categories', Icon: Tags },
+  { id: 'emails', label: 'Emails', Icon: Mail },
   { id: 'household', label: 'Household', Icon: House },
 ];
 function groupFromHash(): SettingsGroup {
@@ -51,7 +53,8 @@ export function MappingsManager(props: Props) {
             onClick={() => openGroup(g.id)}
           >
             <g.Icon size={16} aria-hidden="true" />
-            {g.label}
+            <span className="settings-nav-long">{g.label}</span>
+            <span className="settings-nav-short">{g.short ?? g.label}</span>
           </button>
         ))}
       </nav>
@@ -60,6 +63,7 @@ export function MappingsManager(props: Props) {
         {group === 'cards' && <CardsSettings {...props} />}
         {group === 'plan' && <PlanSettings {...props} />}
         {group === 'categories' && <RulesSettings {...props} />}
+        {group === 'emails' && <EmailSettings householdId={props.householdId} onOpenCards={() => openGroup('cards')} />}
         {group === 'household' && <HouseholdSettings {...props} />}
       </div>
     </div>
