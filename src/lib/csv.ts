@@ -10,9 +10,11 @@ export interface CsvTxn {
   reimbursed?: boolean;
   partialPayAmount?: number;
   reimbursePending?: boolean;
+  note?: string;
+  tags?: string[];
 }
 
-const HEADER = ['Date', 'Store', 'Original description', 'Amount', 'Category', 'Cardholder', 'Status', 'Confirmed'];
+const HEADER = ['Date', 'Store', 'Original description', 'Amount', 'Category', 'Cardholder', 'Status', 'Confirmed', 'Tags', 'Note'];
 
 /** Quote a cell when it needs it, and defuse cells a spreadsheet would run as a formula. */
 export function csvCell(value: string): string {
@@ -38,6 +40,8 @@ export function toCsv(txns: CsvTxn[], nameOf: (description: string) => string = 
     t.cardholder || '',
     statusOf(t),
     t.confirmed ? 'Yes' : 'No',
+    (t.tags ?? []).join(', '),
+    t.note ?? '',
   ]);
   return [HEADER, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
