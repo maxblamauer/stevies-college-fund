@@ -207,7 +207,7 @@ export function TransactionList({
   const nameOf = useMemo(() => merchantNamer(allTransactions), [allTransactions]);
 
   // Rows confirmed while looking at unconfirmed ones stay on screen until the filter changes,
-  // so an edit doesn't make them (and same-store rows) vanish mid-review
+  // so they don't vanish mid-review
   const [justConfirmed, setJustConfirmed] = useState<Set<string>>(() => new Set());
   const keepOnScreen = (ids: string[]) => setJustConfirmed((s) => new Set([...s, ...ids]));
   useEffect(() => { setJustConfirmed(new Set()); }, [filter]);
@@ -235,12 +235,12 @@ export function TransactionList({
     const pattern = extractMerchantPattern(description);
     const txnRef = doc(db, 'households', householdId, 'transactions', id);
     const txn = allTransactions.find((t) => t.id === id);
-    await updateDoc(txnRef, { category: newCategory, confirmed: true });
-    keepOnScreen([id]);
+    // A new category isn't a confirmation: that's its own step
+    await updateDoc(txnRef, { category: newCategory });
 
     if (pattern) {
       await saveMerchantMapping(pattern, newCategory, txn?.cardProfileId);
-      keepOnScreen(await applyMappingToUnconfirmed(pattern, newCategory));
+      await applyMappingToUnconfirmed(pattern, newCategory);
     }
 
     fetchTransactions();
@@ -354,8 +354,8 @@ export function TransactionList({
     }
   };
 
-  /** Same-store purchases still unconfirmed get the category too; returns their ids */
-  const applyMappingToUnconfirmed = async (pattern: string, category: string): Promise<string[]> => {
+  /** Same-store purchases still unconfirmed get the category too (and stay unconfirmed) */
+  const applyMappingToUnconfirmed = async (pattern: string, category: string) => {
     const q = query(
       collection(db, 'households', householdId, 'transactions'),
       where('confirmed', '==', false)
@@ -365,8 +365,7 @@ export function TransactionList({
       const data = d.data();
       return !isLocked(data) && data.description.toLowerCase().includes(pattern.toLowerCase());
     });
-    await writeInBatches(db, matches, (batch, d) => batch.update(d.ref, { category, confirmed: true }));
-    return matches.map((d) => d.id);
+    await writeInBatches(db, matches, (batch, d) => batch.update(d.ref, { category }));
   };
 
   const unconfirmedCount = transactions.filter((t) => !t.confirmed && !isLocked(t)).length;
