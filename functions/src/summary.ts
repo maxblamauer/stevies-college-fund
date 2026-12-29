@@ -134,11 +134,13 @@ export interface Purchase { date: string; description: string; amount: number; g
 
 export interface Summary {
   month: string;
-  /** Card purchases, before refunds */
+  /** What was paid for card purchases: reimbursed ones left out, partly reimbursed ones at what was paid */
   spent: number;
   purchases: number;
-  /** Refunds, cashback and reimbursements */
+  /** Refunds and cashback credited to the cards */
   refunds: number;
+  /** Purchases (or the parts of them) that were reimbursed, left out of everything else */
+  reimbursed: number;
   previous: number | null;
   /** Average of up to three months before, when there are any */
   average: number | null;
@@ -147,6 +149,13 @@ export interface Summary {
 }
 
 const NOT_SPENDING = new Set(['Payment', 'Cashback']);
+
+/** What was really paid for a purchase: nothing if reimbursed, the paid part if partly reimbursed. */
+function paidPart(t: SummaryTxn): number {
+  if (t.reimbursed) return 0;
+  if (t.partialPayAmount != null && t.partialPayAmount > 0) return Math.min(t.partialPayAmount, t.amount);
+  return t.amount;
+}
 
 export function buildSummary(opts: {
   month: string;
@@ -162,6 +171,7 @@ export function buildSummary(opts: {
   const prev = prevMonth(opts.month);
   let purchases = 0;
   let refunds = 0;
+  let reimbursed = 0;
   const biggest: Purchase[] = [];
 
   for (const t of opts.txns) {
@@ -172,18 +182,20 @@ export function buildSummary(opts: {
       continue;
     }
     if (NOT_SPENDING.has(t.category)) continue;
-    spentIn.set(m, (spentIn.get(m) ?? 0) + t.amount);
+    // Count only what was really paid, as the app does with "Exclude reimbursed" on
+    const paid = paidPart(t);
+    if (m === opts.month) reimbursed += t.amount - paid;
+    if (paid <= 0) continue;
+    spentIn.set(m, (spentIn.get(m) ?? 0) + paid);
     if (m !== opts.month && m !== prev) continue;
     const name = groupOf(t.category);
     const line = groups.get(name) ?? { name, total: 0, previous: 0 };
     if (m === opts.month) {
-      line.total += t.amount;
+      line.total += paid;
       purchases += 1;
-      if (t.reimbursed) refunds += t.amount;
-      else if (t.partialPayAmount != null && t.partialPayAmount > 0) refunds += t.amount - t.partialPayAmount;
-      biggest.push({ date: t.transDate, description: t.description, amount: t.amount, group: name });
+      biggest.push({ date: t.transDate, description: t.description, amount: paid, group: name });
     } else {
-      line.previous += t.amount;
+      line.previous += paid;
     }
     groups.set(name, line);
   }
@@ -195,6 +207,7 @@ export function buildSummary(opts: {
     spent: round(spentIn.get(opts.month) ?? 0),
     purchases,
     refunds: round(refunds),
+    reimbursed: round(reimbursed),
     previous: spentIn.has(prev) ? round(spentIn.get(prev)!) : null,
     average: before.length ? round(before.reduce((s, m) => s + spentIn.get(m)!, 0) / before.length) : null,
     groups: [...groups.values()]
@@ -297,7 +310,8 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
     '',
     `Spent on the cards: ${money(s.spent)} across ${s.purchases} purchases`,
     ...changes.map((c) => `${c.text}`),
-    s.refunds > 0 ? `Refunds and reimbursements: ${money(s.refunds)}` : null,
+    s.refunds > 0 ? `Refunds and cashback: ${money(s.refunds)}` : null,
+    s.reimbursed > 0 ? `Left out because it was reimbursed: ${money(s.reimbursed)}` : null,
     '',
     'Where it went',
     ...groups.map((g) => `  ${g.name}: ${money(g.total)}${g.previous > 0 ? ` (${prevName}: ${money(g.previous)})` : ''}`),
@@ -362,6 +376,7 @@ export function renderSummary(s: Summary, appUrl: string): { subject: string; te
         <div style="font:500 14px/1.4 ${FONT};color:${C.muted}">${esc(name)} on the cards</div>
         <div style="font:700 36px/1.15 ${FONT};color:${C.text};margin:6px 0 4px">${esc(money(s.spent))}</div>
         <div style="font:400 14px/1.4 ${FONT};color:${C.muted};margin:0 0 14px">${s.purchases} purchase${s.purchases === 1 ? '' : 's'}${s.refunds > 0 ? ` · <span style="color:${C.green}">${esc(money(s.refunds))} back in refunds</span>` : ''}</div>
+        ${s.reimbursed > 0 ? `<div style="font:400 13px/1.4 ${FONT};color:${C.faint};margin:-8px 0 14px">Leaves out ${esc(money(s.reimbursed))} that was reimbursed</div>` : ''}
         ${changes.map(chip).join('')}
       </td></tr>
       ${groups.length ? section('Where it went', groupRows + othersRow) : ''}

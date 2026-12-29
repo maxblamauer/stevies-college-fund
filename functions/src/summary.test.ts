@@ -46,20 +46,29 @@ describe('buildSummary', () => {
     buy('dec', 250, 'Restaurants & Dining', 'SUSHI'),
     buy('dec', 50, 'Convenience Store', 'CORNER STORE'),
     buy('dec', 2000, 'Travel', 'AIR CANADA'),
-    buy('dec', 100, 'Health', 'PHARMACY', { reimbursed: true }),
+    buy('dec', 1500, 'Shopping - Clothing', 'BABY STORE', { reimbursed: true }),
+    buy('dec', 100, 'Health', 'PHARMACY', { partialPayAmount: 30 }),
+    buy('nov', 500, 'Travel', 'HOTEL', { reimbursed: true }),
     buy('dec', 5000, 'Payment', 'PAYMENT THANK YOU', { isCredit: true }),
     buy('dec', 40, 'Shopping - Online', 'AMAZON REFUND', { isCredit: true }),
     buy('dec', 12, 'Cashback', 'CASHBACK', { isCredit: true }),
   ];
   const s = buildSummary({ month: '2026-11', statements, txns, basis: 'spent' });
 
-  it('totals the month’s purchases, leaving out payments', () => {
-    expect(s.spent).toBe(3600);
+  it('totals what was paid for the month’s purchases, leaving out payments', () => {
+    // 1200 + 250 + 50 + 2000, plus the $30 paid of the partly reimbursed pharmacy bill
+    expect(s.spent).toBe(3530);
     expect(s.purchases).toBe(5);
   });
 
-  it('counts refunds, cashback and reimbursements, not payments', () => {
-    expect(s.refunds).toBe(40 + 12 + 100);
+  it('leaves reimbursed purchases out, and says how much', () => {
+    expect(s.reimbursed).toBe(1500 + 70);
+    expect(s.biggest.map((b) => b.description)).not.toContain('BABY STORE');
+    expect(s.groups.map((g) => g.name)).not.toContain('Shopping');
+  });
+
+  it('counts refunds and cashback, not payments', () => {
+    expect(s.refunds).toBe(40 + 12);
   });
 
   it('compares with the month before and the recent average', () => {
@@ -72,7 +81,7 @@ describe('buildSummary', () => {
       ['Travel', 2000, 0],
       ['Groceries', 1200, 1000],
       ['Food & Dining', 300, 300],
-      ['Health', 100, 0],
+      ['Health', 30, 0],
     ]);
   });
 
