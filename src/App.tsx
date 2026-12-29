@@ -16,7 +16,7 @@ import { MappingsManager } from './components/MappingsManager';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
 import { OnboardingMappingSetup } from './components/OnboardingMappingSetup';
-import { availableStatementYears, spendingYear, type StatementDates } from './lib/spendingMonth';
+import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
 import type { StevieMoodReport } from './lib/stevieMood';
 import './App.css';
@@ -58,6 +58,8 @@ function App() {
   });
   const [statementDates, setStatementDates] = useState<StatementDates[]>([]);
   const [closedYears, setClosedYears] = useState<string[]>([]);
+  // Household-wide: group statements by the month money was spent, or the month the bill is paid
+  const [monthBasis, setMonthBasisState] = useState<MonthBasis>('spent');
   const [cardholder, setCardholder] = useState('');
   const [selectedCard, setSelectedCard] = useState('');
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
@@ -65,8 +67,8 @@ function App() {
   const { theme, setTheme } = useTheme();
 
   const availableYears = useMemo(
-    () => availableStatementYears(statementDates),
-    [statementDates],
+    () => availableStatementYears(statementDates, monthBasis),
+    [statementDates, monthBasis],
   );
   const currentYear = String(new Date().getFullYear());
   const defaultYear = availableYears.includes(currentYear) ? currentYear : (availableYears[0] ?? '');
@@ -156,6 +158,7 @@ function App() {
               .then((inv) => (inv.exists() ? undefined : setDoc(doc(db, 'invites', code), { householdId: data.householdId })))
               .catch((err) => console.warn('Could not register invite code:', err));
           }
+          setMonthBasisState(asMonthBasis(hData.monthBasis));
           setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
           setCustomCats(Array.isArray(hData.customCategories)
             ? hData.customCategories.filter((c: unknown): c is CustomCategory => !!c && typeof (c as CustomCategory).name === 'string')
@@ -212,6 +215,19 @@ function App() {
       closedYears: closed ? arrayUnion(year) : arrayRemove(year),
     });
     setClosedYears((prev) => (closed ? Array.from(new Set([...prev, year])) : prev.filter((y) => y !== year)));
+  };
+
+  const setMonthBasis = async (basis: MonthBasis) => {
+    if (!householdId) return;
+    const previous = monthBasis;
+    setMonthBasisState(basis);
+    setSelectedStatement('');
+    try {
+      await updateDoc(doc(db, 'households', householdId), { monthBasis: basis });
+    } catch (err) {
+      setMonthBasisState(previous);
+      throw err;
+    }
   };
 
   const goToTab = (tab: Tab) => {
@@ -429,6 +445,7 @@ function App() {
             onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
+            monthBasis={monthBasis}
           />
         )}
         {activeTab === 'transactions' && (
@@ -449,6 +466,7 @@ function App() {
             onStevieMood={setStevieMood}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
+            monthBasis={monthBasis}
           />
         )}
         {activeTab === 'upload' && (
@@ -460,7 +478,7 @@ function App() {
                 try {
                   const snap = await getDoc(doc(db, 'households', householdId, 'statements', newStatementId));
                   const data = snap.data();
-                  if (data && typeof data.statementDate === 'string') changeYear(spendingYear(data as StatementDates));
+                  if (data && typeof data.statementDate === 'string') changeYear(spendingYear(data as StatementDates, monthBasis));
                 } catch { /* ignore */ }
                 setSelectedStatement(newStatementId);
                 setCategoryFilter('');
@@ -470,6 +488,7 @@ function App() {
             householdId={householdId}
             closedYears={closedYears}
             selectedYear={selectedYear}
+            monthBasis={monthBasis}
           />
         )}
         {activeTab === 'settings' && (
@@ -485,6 +504,8 @@ function App() {
             onYearChange={changeYear}
             closedYears={closedYears}
             onYearClosedChange={setYearClosed}
+            monthBasis={monthBasis}
+            onMonthBasisChange={setMonthBasis}
             householdName={householdName}
             customCategories={customCats}
             onCustomCategoriesChange={setCustomCats}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from './statementPeriod';
 import {
   availableStatementYears, buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel,
-  spendingMonth, spendingYear, statementDropdownLabel, transactionYear,
+  asMonthBasis, spendingMonth, spendingYear, statementDropdownLabel, transactionYear,
 } from './spendingMonth';
 
 describe('reconcileBillingPeriod', () => {
@@ -60,6 +60,33 @@ describe('spending month', () => {
     // A "period" of a year is a parsing mistake
     expect(spendingMonth({ statementDate: '2026-04-03', periodStart: '2025-04-04', periodEnd: '2026-04-03' })).toBe('2026-04');
     expect(spendingMonth({ statementDate: '' })).toBe('');
+  });
+});
+
+describe('grouping by the month paid', () => {
+  const decStmt = { id: 's1', statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03' };
+
+  it('counts a statement in the month after it was spent', () => {
+    expect(spendingMonth(decStmt, 'paid')).toBe('2026-01');
+    expect(spendingMonth({ statementDate: '2026-06-03', periodStart: '2026-05-04', periodEnd: '2026-06-03' }, 'paid')).toBe('2026-06');
+    expect(spendingMonth({ statementDate: '' }, 'paid')).toBe('');
+  });
+
+  it('moves the year with it', () => {
+    expect(spendingYear(decStmt, 'paid')).toBe('2026');
+    expect(buildStatementYearMap([decStmt], 'paid').get('s1')).toBe('2026');
+    expect(availableStatementYears([decStmt], 'paid')).toEqual(['2026']);
+    expect(spendingYear({ statementDate: '2025-12-20', periodStart: '2025-11-21', periodEnd: '2025-12-20' }, 'paid')).toBe('2026');
+  });
+
+  it('labels the picker with the month paid', () => {
+    expect(statementDropdownLabel(decStmt, 'paid')).toBe('Jan 2026 (Dec 4 to Jan 3)');
+  });
+
+  it('treats anything but "paid" as the month spent', () => {
+    expect(asMonthBasis('paid')).toBe('paid');
+    expect(asMonthBasis(undefined)).toBe('spent');
+    expect(asMonthBasis('junk')).toBe('spent');
   });
 });
 

@@ -7,7 +7,7 @@ import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter 
 import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { StevieMoodReport } from '../lib/stevieMood';
-import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear } from '../lib/spendingMonth';
+import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { Lock } from 'lucide-react';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
@@ -40,6 +40,8 @@ interface StatementInfo {
 }
 
 interface Props {
+  /** Whether statements count in the month money was spent or the month the bill is paid */
+  monthBasis: MonthBasis;
   onUpdate: () => void;
   initialCategory?: string;
   initialStatement?: string;
@@ -101,6 +103,7 @@ export function TransactionList({
   householdId,
   onStevieMood,
   excludeReimbursed,
+  monthBasis,
 }: Props) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [filter, setFilter] = useState({
@@ -121,14 +124,14 @@ export function TransactionList({
 
   // Scope to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
-    () => buildStatementYearMap(rawStatements),
-    [rawStatements],
+    () => buildStatementYearMap(rawStatements, monthBasis),
+    [rawStatements, monthBasis],
   );
   const statements = useMemo(
     () => selectedYear
-      ? rawStatements.filter((s) => spendingYear(s) === selectedYear)
+      ? rawStatements.filter((s) => spendingYear(s, monthBasis) === selectedYear)
       : rawStatements,
-    [rawStatements, selectedYear],
+    [rawStatements, selectedYear, monthBasis],
   );
   const allTransactions = useMemo(
     () => selectedYear
@@ -516,7 +519,7 @@ export function TransactionList({
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${statementDropdownLabel(s)}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
                   };
                 }),
             ]}

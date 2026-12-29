@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { asMonthBasis, type MonthBasis } from '../lib/spendingMonth';
 import { CategoriesSettings } from './CategoriesSettings';
 import type { CustomCategory } from '../types';
 import { allCategories, categoriesVersion } from '../lib/categoryGroups';
@@ -34,6 +35,8 @@ interface Props {
   onYearChange: (year: string) => void;
   closedYears: string[];
   onYearClosedChange: (year: string, closed: boolean) => Promise<void>;
+  monthBasis: MonthBasis;
+  onMonthBasisChange: (basis: MonthBasis) => Promise<void>;
   householdName: string;
   inviteCode: string;
   customCategories: CustomCategory[];
@@ -73,7 +76,7 @@ function monthRange(from: string, to: string): string {
   return from.slice(0, 4) === to.slice(0, 4) ? `${short(from)} to ${monthName(to)}` : `${monthName(from)} to ${monthName(to)}`;
 }
 
-export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
@@ -749,6 +752,25 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                   <input type="checkbox" checked={excludeReimbursed} onChange={(e) => onExcludeReimbursedChange(e.target.checked)} />
                   <span className="fixed-expense-toggle-track" />
                 </label>
+              </td>
+            </tr>
+            <tr>
+              <td className="mapping-cell-primary"><strong>Statement month</strong></td>
+              <td className="mapping-cell-meta">Count each statement in the month you spent the money, or the month you pay the bill (e.g. a Dec 4 – Jan 3 statement is December spending, paid in January). Applies to everyone in the household.</td>
+              <td className="mapping-cell-actions">
+                <FilterSelect
+                  value={monthBasis}
+                  onChange={(v) => {
+                    onMonthBasisChange(asMonthBasis(v)).catch((err) => {
+                      console.error('Failed to save statement month setting:', err);
+                      alert('Could not save that setting. Please try again.');
+                    });
+                  }}
+                  options={[
+                    { value: 'spent', label: 'Month spent' },
+                    { value: 'paid', label: 'Month paid' },
+                  ]}
+                />
               </td>
             </tr>
             {availableYears.length > 0 && (

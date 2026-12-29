@@ -11,7 +11,7 @@ import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/state
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import type { StevieMoodReport } from '../lib/stevieMood';
-import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear } from '../lib/spendingMonth';
+import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
@@ -89,6 +89,8 @@ interface TransactionDoc { statementId: string; transDate: string; amount: numbe
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
 interface Props {
+  /** Whether statements count in the month money was spent or the month the bill is paid */
+  monthBasis: MonthBasis;
   onCategoryClick: (category: string) => void;
   onOpenTransactions: (focus: TxnFocus) => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
@@ -133,6 +135,7 @@ export function Dashboard({
   onCardChange,
   onStevieMood,
   excludeReimbursed,
+  monthBasis,
 }: Props) {
   const { appearance, themeId, setThemeId } = useTheme();
   const colorOf = (category: string) => categoryColor(category);
@@ -213,14 +216,14 @@ export function Dashboard({
 
   // Scope everything to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
-    () => buildStatementYearMap(rawStatements),
-    [rawStatements],
+    () => buildStatementYearMap(rawStatements, monthBasis),
+    [rawStatements, monthBasis],
   );
   const statements = useMemo(
     () => selectedYear
-      ? rawStatements.filter((s) => spendingYear(s) === selectedYear)
+      ? rawStatements.filter((s) => spendingYear(s, monthBasis) === selectedYear)
       : rawStatements,
-    [rawStatements, selectedYear],
+    [rawStatements, selectedYear, monthBasis],
   );
   const allTransactions = useMemo(
     () => selectedYear
@@ -405,7 +408,7 @@ export function Dashboard({
       .reduce((sum, t) => sum + t.amount, 0);
     return {
       id: s.id,
-      label: monthLabel(spendingMonth(s)),
+      label: monthLabel(spendingMonth(s, monthBasis)),
       statementDate: s.statementDate,
       total: Math.round(total * 100) / 100,
     };
@@ -580,7 +583,7 @@ export function Dashboard({
   const periods: Period[] = (() => {
     const byKey = new Map<string, Period>();
     for (const s of chartStmts) {
-      const key = spendingMonth(s);
+      const key = spendingMonth(s, monthBasis);
       if (!key) continue;
       const d = new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, 1);
       const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
@@ -728,7 +731,7 @@ export function Dashboard({
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${statementDropdownLabel(s)}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
                   };
                 }),
             ]}
@@ -841,10 +844,10 @@ export function Dashboard({
               const monthKey = periods.find((p) => p.statementIds.includes(selectedStatement))?.key ?? new Date().toISOString().slice(0, 7);
               const fixedMonthly = fixedForMonth(fixedExpenses, monthKey).reduce((sum, e) => sum + e.amount, 0);
               const selectedStmtInfo = focusStmt;
-              const selectedMonth = selectedStmtInfo ? spendingMonth(selectedStmtInfo) : '';
+              const selectedMonth = selectedStmtInfo ? spendingMonth(selectedStmtInfo, monthBasis) : '';
               const sameMonthStmtIds = new Set(
                 statements
-                  .filter((s) => spendingMonth(s) === selectedMonth)
+                  .filter((s) => spendingMonth(s, monthBasis) === selectedMonth)
                   .map((s) => s.id)
               );
               const allCardsMonthlySpending = effectiveTransactions
@@ -994,7 +997,7 @@ export function Dashboard({
                       tickPadding: 14,
                       tickRotation: -32,
                       tickValues: trendChartTickDates,
-                      format: (v) => monthAxisLabel(spendingMonth(chartStmts.find((s) => s.statementDate === String(v)) ?? { statementDate: String(v) })),
+                      format: (v) => monthAxisLabel(spendingMonth(chartStmts.find((s) => s.statementDate === String(v)) ?? { statementDate: String(v) }, monthBasis)),
                     }}
                     gridYValues={5}
                     enableGridX={false}
@@ -1019,7 +1022,7 @@ export function Dashboard({
                       const iso = typeof xRaw === 'string' ? xRaw : String(xRaw);
                       return (
                         <div className="nivo-tip">
-                          {monthFullLabel(spendingMonth(chartStmts.find((s) => s.statementDate === iso) ?? { statementDate: iso }))}: <strong>{fmtMoney(Number(slice.points[0].data.y))}</strong>
+                          {monthFullLabel(spendingMonth(chartStmts.find((s) => s.statementDate === iso) ?? { statementDate: iso }, monthBasis))}: <strong>{fmtMoney(Number(slice.points[0].data.y))}</strong>
                         </div>
                       );
                     }}
