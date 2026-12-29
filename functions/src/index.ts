@@ -1,4 +1,5 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -7,6 +8,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
+import { sendDueSummaries, sendTestSummary } from './mail';
 
 /** Signed in, and a member of a household approved in config/access */
 async function requireMember(uid: string | undefined): Promise<string> {
@@ -226,5 +228,42 @@ Also:
 
     result.transactions = result.transactions.filter((t) => isoDate(t.date) && t.description.trim() && Number.isFinite(t.amount));
     return result;
+  },
+);
+
+/* ── Monthly summary email ── */
+
+// A Gmail address and an app password for it (Google Account › Security › App passwords)
+const mailUser = defineSecret('MAIL_USER');
+const mailAppPassword = defineSecret('MAIL_APP_PASSWORD');
+
+/** Every morning: email each household that has it turned on, once per month, after its statements settle. */
+export const monthlySummaries = onSchedule(
+  { schedule: 'every day 09:00', timeZone: 'America/Toronto', secrets: [mailUser, mailAppPassword], maxInstances: 1 },
+  async () => {
+    if (getApps().length === 0) initializeApp();
+    const sent = await sendDueSummaries(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
+    console.log(sent.length ? `Sent monthly summaries: ${sent.join(', ')}` : 'No monthly summaries due');
+  },
+);
+
+/** Settings › "Send me a test summary": the newest month's summary, to the signed-in person only. */
+export const sendSummaryTest = onCall(
+  { secrets: [mailUser, mailAppPassword], cors: true, maxInstances: 1 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    const email = request.auth?.token.email;
+    if (!email || request.auth?.token.email_verified !== true) {
+      throw new HttpsError('failed-precondition', 'Your account has no verified email address');
+    }
+    let month: string | null;
+    try {
+      month = await sendTestSummary(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() }, householdId, email);
+    } catch (err) {
+      console.error('Test summary failed', err);
+      throw new HttpsError('unavailable', 'The email could not be sent. Try again later.');
+    }
+    if (!month) throw new HttpsError('failed-precondition', 'Upload a statement first');
+    return { month, email };
   },
 );

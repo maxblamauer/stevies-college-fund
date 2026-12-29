@@ -78,6 +78,21 @@ on every push too):
 npm run test:rules
 ```
 
+## Monthly summary email
+
+Settings › Monthly summary email turns it on for a household. Every morning at 9:00 (Toronto) the
+`monthlySummaries` function checks each household in `config/access.claudeHouseholds` with it on: once
+the newest month's statements have been uploaded for two days, it emails that month's summary to every
+member's verified Google address, once (`summaryLastSent` on the household records the month).
+"Send me a test" sends the newest month to you only.
+
+It sends from a Gmail account with an app password. Set both once before deploying the functions:
+
+```sh
+firebase functions:secrets:set MAIL_USER          # the Gmail address it sends from
+firebase functions:secrets:set MAIL_APP_PASSWORD  # Google Account › Security › App passwords (needs 2-Step Verification)
+```
+
 ## How the data is organized
 
 Everything belongs to a household: `households/{id}/…` holds `statements`, `transactions`,

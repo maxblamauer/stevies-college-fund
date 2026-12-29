@@ -1,7 +1,7 @@
 import { CATEGORIES, type CustomCategory } from '../types';
 
 /** Built-in parent rollups for dashboard pie / bars; children are stored on each transaction. */
-const BASE_PARENTS: Record<string, readonly string[]> = {
+export const BASE_PARENTS: Record<string, readonly string[]> = {
   Shopping: ['Shopping - Home', 'Shopping - General', 'Shopping - Clothing', 'Shopping - Online'],
   Groceries: ['Groceries', 'Alcohol & Liquor'],
   Utilities: ['Utilities', 'Fees & Charges', 'Auto & Maintenance'],
