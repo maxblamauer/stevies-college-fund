@@ -90,10 +90,43 @@ export function budgetLevels(goals: { category: string; monthlyAmount: number }[
   });
 }
 
+/* ── Month-end forecast (same rules as the app's src/lib/forecast.ts) ── */
+
+/** Before a week in, one big purchase swings the guess too far to be useful */
+export const FORECAST_AFTER_DAYS = 7;
+
+/** Where spending ends if the rest of the period goes like the days so far; null while it's too early to say */
+export function projectTotal(spent: number, daysIn: number, days: number): number | null {
+  if (days <= 0 || daysIn < FORECAST_AFTER_DAYS) return null;
+  return Math.round((spent / Math.min(daysIn, days)) * days * 100) / 100;
+}
+
+export interface BudgetForecast { category: string; spent: number; projected: number; limit: number }
+
+/** Budgets this period's pace will take past their limit, furthest over first */
+export function budgetForecasts(lines: BudgetLine[], daysIn: number, days: number): BudgetForecast[] {
+  const out: BudgetForecast[] = [];
+  for (const l of lines) {
+    const projected = projectTotal(l.spent, daysIn, days);
+    if (projected !== null && projected > l.limit) out.push({ category: l.category, spent: l.spent, projected, limit: l.limit });
+  }
+  return out.sort((a, b) => b.projected - b.limit - (a.projected - a.limit));
+}
+
+const dollars = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;
+
+/** "Dining Out is heading for about $520 of $400." — at most two, then how many more */
+export function forecastNote(f: BudgetForecast[]): string {
+  if (f.length === 0) return '';
+  const named = f.slice(0, 2).map((x) => `${x.category} is heading for about ${dollars(x.projected)} of ${dollars(x.limit)}`);
+  const more = f.length > 2 ? ` ${f.length - 2} more budget${f.length - 2 === 1 ? ' is' : 's are'} heading over too.` : '';
+  return `At this pace: ${named.join('; ')}.${more}`;
+}
+
 /** Budgets that crossed 80% or 100% since the last warning this period */
 export const budgetNews = (lines: BudgetLine[], warned: Record<string, number>) => lines.filter((l) => l.level > (warned[l.category] ?? 0));
 
-export function renderBudget(lines: BudgetLine[], daysLeft: number, appUrl: string): Mail {
+export function renderBudget(lines: BudgetLine[], daysLeft: number, appUrl: string, forecasts: BudgetForecast[] = []): Mail {
   const over = lines.filter((l) => l.level === 100);
   const title = lines.length === 1
     ? `${lines[0].category} is ${lines[0].level === 100 ? 'over' : 'at 80% of'} its budget`
@@ -101,7 +134,8 @@ export function renderBudget(lines: BudgetLine[], daysLeft: number, appUrl: stri
       ? `${over.length} budget${over.length === 1 ? ' is' : 's are'} over this period`
       : `${lines.length} budgets are at 80%`;
   const left = daysLeft === 0 ? 'Last day of this statement period.' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left in this statement period.`;
-  return compose(appUrl, title, left, lines.map((l) => [l.category, `${money(l.spent)} of ${money(l.limit)}`]));
+  const ahead = forecasts.filter((f) => lines.some((l) => l.category === f.category));
+  return compose(appUrl, title, left, lines.map((l) => [l.category, `${money(l.spent)} of ${money(l.limit)}`]), forecastNote(ahead) || undefined);
 }
 
 /* ── Weekly check-in ── */
@@ -112,7 +146,8 @@ export function renderWeekly(w: {
   spent: number;
   purchases: number;
   top: { name: string; total: number }[];
-  pace?: { spent: number; usualByNow: number; daysLeft: number } | null;
+  pace?: { spent: number; usualByNow: number; daysLeft: number; projected?: number | null } | null;
+  forecasts?: BudgetForecast[];
   toReview: number;
 }, appUrl: string): Mail {
   const lead = `${shortDay(w.from)} – ${shortDay(w.to)} · ${w.purchases} purchase${w.purchases === 1 ? '' : 's'}`;
@@ -120,12 +155,14 @@ export function renderWeekly(w: {
   if (w.pace) {
     rows.push(['This statement so far', money(w.pace.spent)]);
     rows.push(['A usual month by now', money(w.pace.usualByNow)]);
+    if (w.pace.projected != null) rows.push(['At this pace, by the end', money(w.pace.projected)]);
   }
   const notes: string[] = [];
   if (w.pace) {
     const diff = w.pace.spent - w.pace.usualByNow;
     notes.push(Math.abs(diff) < w.pace.usualByNow * 0.05 ? 'On pace with a usual month.' : diff > 0 ? `${money(diff)} ahead of a usual month.` : `${money(-diff)} under a usual month.`);
   }
+  if (w.forecasts?.length) notes.push(forecastNote(w.forecasts));
   if (w.toReview > 0) notes.push(`${w.toReview} purchase${w.toReview === 1 ? '' : 's'} to review.`);
   return compose(appUrl, `Your week: ${money(w.spent)}`, lead, rows, notes.join(' ') || undefined);
 }

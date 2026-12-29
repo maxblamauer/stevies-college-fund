@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   alertsQuiet, budgetLevels, budgetNews, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet,
-  renderBudget, renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, subscriptionChanges, wantsEmail,
+  budgetForecasts, forecastNote, projectTotal, renderBudget, renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, subscriptionChanges, wantsEmail,
 } from './notices';
 
 import { wantsEmail as appWants } from '../../src/lib/emailPrefs';
+import { projectTotal as appProject } from '../../src/lib/forecast';
 
 const URL = 'https://example.test/';
 const DAY = 86_400_000;
@@ -163,5 +164,37 @@ describe('alerts stopped', () => {
 
   it('counts the days', () => {
     expect(renderAlertsQuiet(now - 6 * DAY, '2026-06-10', URL).text).toContain('for 6 days');
+  });
+});
+
+describe('month-end forecast', () => {
+  it('projects the same way as the app', () => {
+    for (const [spent, daysIn, days] of [[300, 6, 30], [300, 7, 30], [1234.56, 18, 31], [900, 40, 30], [0, 12, 30]]) {
+      expect(projectTotal(spent, daysIn, days)).toBe(appProject(spent, daysIn, days));
+    }
+  });
+  it('names the budgets heading over, two at most', () => {
+    const lines = [
+      { category: 'Dining Out', spent: 260, limit: 400, level: 0 as const },
+      { category: 'Groceries', spent: 300, limit: 650, level: 0 as const },
+      { category: 'Pets', spent: 90, limit: 100, level: 80 as const },
+      { category: 'Gas', spent: 120, limit: 150, level: 80 as const },
+    ];
+    const f = budgetForecasts(lines, 15, 30);
+    expect(f.map((x) => x.category)).toEqual(['Dining Out', 'Gas', 'Pets']);
+    expect(forecastNote(f)).toBe('At this pace: Dining Out is heading for about $520 of $400; Gas is heading for about $240 of $150. 1 more budget is heading over too.');
+  });
+  it('adds the projection to the weekly check-in and the budget warning', () => {
+    const weekly = renderWeekly({
+      from: '2026-05-03', to: '2026-05-09', spent: 100, purchases: 2, top: [],
+      pace: { spent: 1500, usualByNow: 1200, daysLeft: 10, projected: 2250 },
+      forecasts: [{ category: 'Dining Out', spent: 260, projected: 520, limit: 400 }], toReview: 0,
+    }, URL);
+    expect(weekly.text).toContain('At this pace, by the end: $2,250.00');
+    expect(weekly.text).toContain('Dining Out is heading for about $520 of $400');
+    const budget = renderBudget([{ category: 'Pets', spent: 90, limit: 100, level: 80 }], 12, URL,
+      [{ category: 'Pets', spent: 90, projected: 180, limit: 100 }, { category: 'Gas', spent: 1, projected: 999, limit: 10 }]);
+    expect(budget.text).toContain('Pets is heading for about $180 of $100');
+    expect(budget.text).not.toContain('Gas');
   });
 });

@@ -3,7 +3,7 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { addDays, torontoDay } from './alerts';
 import { reminderDue, renderReminder } from './reminder';
 import {
-  alertsQuiet, budgetLevels, budgetNews, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet, renderBudget,
+  alertsQuiet, budgetForecasts, budgetLevels, budgetNews, projectTotal, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet, renderBudget,
   renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, subscriptionChanges, wantsEmail,
   type EmailKind, type Mail, type Spend,
 } from './notices';
@@ -256,6 +256,15 @@ export async function sendLargePurchase(db: Firestore, login: MailLogin, househo
   return true;
 }
 
+/** How far into the current statement period today is (by the one that ends first, when there are several cards) */
+function periodDays(current: FirebaseFirestore.QueryDocumentSnapshot[], today: string): { daysIn: number; days: number } {
+  const s = [...current].sort((a, b) => String(a.get('periodEnd')).localeCompare(String(b.get('periodEnd'))))[0];
+  const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+  const start = String(s.get('periodStart'));
+  const end = String(s.get('periodEnd'));
+  return { daysIn: Math.round((at(today) - at(start)) / 86_400_000) + 1, days: Math.round((at(end) - at(start)) / 86_400_000) + 1 };
+}
+
 /** Every morning: whichever notices are due for each household. Returns what was sent, for the logs. */
 export async function sendDailyNotices(db: Firestore, login: MailLogin, now = new Date()): Promise<string[]> {
   const sent: string[] = [];
@@ -298,12 +307,14 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
           const key = current.map((s) => s.id).sort().join(',');
           const prev = household.get('budgetWarned');
           const warned: Record<string, number> = prev && prev.key === key ? prev.levels ?? {} : {};
-          const news = budgetNews(budgetLevels(goals, await txnsOf(ref, current.map((s) => s.id)), group), warned);
+          const levels = budgetLevels(goals, await txnsOf(ref, current.map((s) => s.id)), group);
+          const news = budgetNews(levels, warned);
           if (news.length === 0) return null;
           await ref.set({ budgetWarned: { key, levels: { ...warned, ...Object.fromEntries(news.map((l) => [l.category, l.level])) } } }, { merge: true });
           const end = current.map((s) => str(s.get('periodEnd'))!).sort()[0];
           const daysLeft = Math.max(0, Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000));
-          return renderBudget(news, daysLeft, APP_URL);
+          const { daysIn, days } = periodDays(current, today);
+          return renderBudget(news, daysLeft, APP_URL, budgetForecasts(levels, daysIn, days));
         });
       }
 
@@ -320,6 +331,7 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
           for (const t of week) byGroup.set(group(t.category), (byGroup.get(group(t.category)) ?? 0) + paidOf(t));
           const top = [...byGroup].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, total]) => ({ name, total }));
           let pace = null;
+          let forecasts: ReturnType<typeof budgetForecasts> = [];
           let toReview = 0;
           if (current.length) {
             const liveTxns = await txnsOf(ref, current.map((s) => s.id));
@@ -343,10 +355,14 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
                 usualByNow += (pastTxns.reduce((a, t) => a + paidOf(t), 0) / past.length) * (daysIn / days);
               }
             }
-            if (usualByNow > 0) pace = { spent, usualByNow, daysLeft };
+            const { daysIn, days } = periodDays(current, today);
+            if (usualByNow > 0) pace = { spent, usualByNow, daysLeft, projected: projectTotal(spent, daysIn, days) };
+            const goals = (await ref.collection('budgetGoals').get()).docs
+              .map((d) => ({ category: str(d.get('category')) ?? '', monthlyAmount: num(d.get('monthlyAmount')) ?? 0 }));
+            if (goals.length) forecasts = budgetForecasts(budgetLevels(goals, liveTxns, group), daysIn, days);
           }
           if (week.length === 0 && !pace) return null;
-          return renderWeekly({ from, to: to7, spent: week.reduce((a, t) => a + paidOf(t), 0), purchases: week.length, top, pace, toReview }, APP_URL);
+          return renderWeekly({ from, to: to7, spent: week.reduce((a, t) => a + paidOf(t), 0), purchases: week.length, top, pace, forecasts, toReview }, APP_URL);
         });
       }
 
