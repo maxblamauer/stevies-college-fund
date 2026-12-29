@@ -170,13 +170,14 @@ const DATE_PATTERNS = [
 const FX = '(?:USD|EUR|GBP|JPY|AUD|NZD|MXN|CHF|CNY|HKD|INR|KRW|SGD|THB|SEK|NOK|DKK|PLN|CZK|HUF|ISK|ZAR|BRL|AED|TRY|PHP|IDR|VND|TWD|ILS|COP|PEN|CLP|ARS|CRC|DOP|JMD|XCD|BSD)';
 
 /**
- * The amount ending a line: "45.67", "$1,020.00", "500.00 CR", "-12.00". Not a foreign amount ("23.45 USD @ 1.3812"),
- * and not the start of a longer number (an exchange rate).
+ * The amount ending a line: "45.67", "$1,020.00", "500.00 CR", "-12.00". Not a foreign amount ("23.45 USD @ 1.3812",
+ * or BMO's "USD 23.45@1.3812"), and not the start of a longer number (an exchange rate like 0.077123).
  */
-const AMOUNT = `(-\\s?)?\\$?([\\d,]+\\.\\d{2})(?!\\d)(?!\\s*${FX}\\b)\\s*(CR|cr|-)?`;
+const AMOUNT = `(-\\s?)?\\$?([\\d,]+\\.\\d{2})(?!\\d)(?!\\s*${FX}\\b)(?!\\s*@)\\s*(CR|cr|-)?`;
 
-/** A foreign amount and rate left in the description: "23.45 USD @ 1.381236" */
+/** A foreign amount and rate left in the description: "23.45 USD @ 1.381236", or BMO's "MXN 250@0.0771234" in front */
 const FX_DETAIL = new RegExp(`\\s*[\\d,]+\\.\\d{2}\\s*${FX}\\b\\s*@?\\s*(?:[A-Za-z ]{0,20}\\s)?[\\d.]*`, 'g');
+const FX_PREFIX = new RegExp(`^${FX}\\s+[\\d,.]+\\s*@\\s*[\\d.]*\\s*`);
 
 /** Column headings and statement totals that look like a transaction line. Whole phrases, so a store
  * whose name starts with one of these words ("NEW YORK FRIES", "POSTMATES") is still kept. */
@@ -457,7 +458,7 @@ function buildTransaction(
   if (isNaN(amount) || amount <= 0) return null;
 
   // A foreign purchase's own currency and rate stay out of the name
-  const desc = description.replace(FX_DETAIL, ' ').replace(/\s{2,}/g, ' ').trim();
+  const desc = description.replace(FX_PREFIX, '').replace(FX_DETAIL, ' ').replace(/\s{2,}/g, ' ').trim();
 
   // Headings and totals, not purchases
   if (desc.length < 3) return null;

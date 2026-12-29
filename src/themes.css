@@ -1468,3 +1468,13 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
   border-radius: 8px;
 }
+
+/* Transactions: tidy store name, with the statement's own line underneath */
+.desc-cell .desc-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.desc-cell .desc-raw {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: var(--text-muted);
+}

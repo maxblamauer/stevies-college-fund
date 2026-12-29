@@ -15,7 +15,7 @@ import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spen
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
 import type { Period, ViewData, ViewTxn } from './views/data';
-import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
+import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth, merchantNamer } from './views/data';
 import { TrendsView } from './views/TrendsView';
 import { CashFlowView } from './views/CashFlowView';
 import { CalendarView } from './views/CalendarView';
@@ -1358,6 +1358,7 @@ function SoFarCard({ total, txns, periodStart, periodEnd, cardLabel, onOpen }: {
   cardLabel?: string;
   onOpen: () => void;
 }) {
+  const nameOf = merchantNamer(txns);
   return (
     <section className="so-far-card" aria-label="Spending so far this cycle">
       <div className="so-far-head">
@@ -1374,7 +1375,7 @@ function SoFarCard({ total, txns, periodStart, periodEnd, cardLabel, onOpen }: {
         {txns.slice(0, 3).map((t, i) => (
           <li key={`${t.transDate}-${i}`}>
             <span className="so-far-day">{shortDay(t.transDate)}</span>
-            <span className="so-far-desc">{t.description}</span>
+            <span className="so-far-desc" title={t.description}>{nameOf(t.description, t.description ?? '')}</span>
             <span className="so-far-amt">{fmtMoney(t.amount)}</span>
           </li>
         ))}

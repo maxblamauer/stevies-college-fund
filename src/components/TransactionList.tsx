@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
+import { merchantNamer } from './views/data';
 import { extractMerchantPattern } from '../lib/categorize';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../lib/categoryGroups';
 import { FilterSelect } from './ui/FilterSelect';
@@ -198,6 +199,9 @@ export function TransactionList({
   }, [loading, statements, filter.statement]);
 
   const showCardFilter = cardProfiles.length > 1;
+
+  // Tidy store names ("NO FRILLS #3121 HAMILTON ON" → "No Frills"); the statement's own line stays underneath
+  const nameOf = useMemo(() => merchantNamer(allTransactions), [allTransactions]);
 
   // Filter client-side to avoid composite index requirements
   useEffect(() => {
@@ -657,7 +661,15 @@ export function TransactionList({
                 <td className="txn-index-cell">{index + 1}</td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
-                  {txn.description}
+                  {(() => {
+                    const name = nameOf(txn.description, txn.description);
+                    return name === txn.description ? name : (
+                      <>
+                        <span className="desc-name">{name}</span>
+                        <span className="desc-raw">{txn.description}</span>
+                      </>
+                    );
+                  })()}
                 </td>
                 <td>{txn.cardholder.split(' ')[0]}</td>
                 <td className={`amount-cell ${txn.isCredit || txn.reimbursed ? 'credit' : 'charge'}`}>

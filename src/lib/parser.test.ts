@@ -257,6 +257,18 @@ describe('lines that used to go missing', () => {
     expect(fx).toMatchObject({ description: 'WEB SHOP US', amount: 32.39 });
   });
 
+  it('reads BMO’s foreign purchases, where the foreign amount comes first', () => {
+    const text = lines(
+      'Statement date Feb. 3, 2026 Statement period Jan. 4, 2026 - Feb. 3, 2026',
+      'Jan. 20 Jan. 21 MXN 250@0.077123456 TACO STAND CANCUN 19.28',
+      'Jan. 21 Jan. 22 USD 23.45@1.381236 WEB SHOP 32.39',
+    );
+    expect(parseStatementText(text, []).transactions.map((t) => [t.description, t.amount])).toEqual([
+      ['WEB SHOP', 32.39],
+      ['TACO STAND CANCUN', 19.28],
+    ]);
+  });
+
   it('keeps payments, as credits', () => {
     expect(parsed.transactions.find((t) => t.description.startsWith('PAYMENT'))).toMatchObject({ isCredit: true, category: 'Payment' });
   });

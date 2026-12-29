@@ -200,6 +200,8 @@ function merchantWords(raw: string): string[] | string {
   const s0 = raw.toUpperCase().trim();
   for (const [re, name] of BRANDS) if (re.test(s0)) return name;
   const s = s0
+    // A foreign purchase as BMO prints it: "MXN 250@0.0771234 STORE"
+    .replace(/^[A-Z]{3}\s+[\d.,]+\s*@\s*[\d.]*\s*/, '')
     .replace(/^(SQ|TST|SP|PP|PAYPAL|IC|DD|WWW)\s*\*\s*/, '')
     .replace(/\*.*$/, '')
     .replace(/#\s*\d+.*$/, '')
