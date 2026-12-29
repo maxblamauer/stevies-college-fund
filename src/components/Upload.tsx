@@ -10,6 +10,7 @@ import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { CardProfile } from '../types';
 import { spendingYear, type MonthBasis } from '../lib/spendingMonth';
 import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
+import { reconcile, type LivePurchase, type Reconciled } from '../lib/reconcile';
 import { Lock } from 'lucide-react';
 
 interface Props {
@@ -53,6 +54,8 @@ function fmtMoney(n: number): string {
 export function Upload({ onUploaded, householdId, closedYears, selectedYear, monthBasis }: Props) {
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
+  // What changed against the purchases that came in from alerts, shown until Done
+  const [recon, setRecon] = useState<{ summary: Reconciled<never>['summary']; statementId: string } | null>(null);
   const [fileName, setFileName] = useState('');
   const [statements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfile[]>([]);
@@ -153,6 +156,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         });
 
         let reconciledCount = 0;
+        let live: LivePurchase[] = [];
         const inProgressIds = new Set([
           ...existingSnap.docs.filter((d) => d.data().status === 'in-progress').map((d) => d.id),
           ...overlapping.map((d) => d.id),
@@ -162,6 +166,19 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           // Only the in-progress statements' transactions, not the whole history
           const inProgressTxns = await transactionsOfStatements(db, householdId, [...inProgressIds]);
           reconciledCount = inProgressTxns.length;
+          // Purchases from alert emails: match them to the statement so fixes made meanwhile carry over
+          live = inProgressTxns
+            .map((d) => d.data())
+            .filter((t) => t.source === 'alert' && typeof t.amount === 'number' && typeof t.transDate === 'string')
+            .map((t) => ({
+              transDate: t.transDate,
+              amount: t.amount,
+              description: String(t.description ?? ''),
+              category: String(t.category ?? 'Other'),
+              confirmed: t.confirmed === true,
+              reimbursed: t.reimbursed === true,
+              partialPayAmount: typeof t.partialPayAmount === 'number' ? t.partialPayAmount : undefined,
+            }));
           await deleteAll(db, [
             ...inProgressTxns.map((d) => d.ref),
             ...[...inProgressIds].map((stmtId) => doc(db, 'households', householdId, 'statements', stmtId)),
@@ -179,10 +196,12 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           ...(selectedProfileId ? { cardProfileId: selectedProfileId } : {}),
         });
 
+        const reconciled = reconcile(live, parsed.transactions);
+        const lines = reconciled.lines;
         const txnCol = collection(db, 'households', householdId, 'transactions');
-        for (let i = 0; i < parsed.transactions.length; i += 500) {
+        for (let i = 0; i < lines.length; i += 500) {
           const batch = writeBatch(db);
-          const chunk = parsed.transactions.slice(i, i + 500);
+          const chunk = lines.slice(i, i + 500);
           for (const txn of chunk) {
             const ref = doc(txnCol);
             batch.set(ref, {
@@ -196,6 +215,8 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
               category: txn.category,
               confirmed: txn.confirmed,
               source: 'pdf',
+              ...(txn.reimbursed ? { reimbursed: true } : {}),
+              ...(txn.partialPayAmount != null ? { partialPayAmount: txn.partialPayAmount } : {}),
               ...(selectedProfileId ? { cardProfileId: selectedProfileId } : {}),
             });
           }
@@ -203,12 +224,19 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         }
 
         setStatus('success');
-        const reconMsg = reconciledCount > 0 ? ` (reconciled ${reconciledCount} in-progress transactions)` : '';
-        setMessage(`${parsed.transactions.length} transactions imported${reconMsg}`);
-        setTimeout(async () => {
+        if (live.length > 0) {
+          // Show what changed against the month's alert purchases; Done moves on
+          setMessage(`${lines.length} transactions added`);
+          setRecon({ summary: reconciled.summary, statementId: stmtRef.id });
           await fetchStatements();
-          onUploaded(stmtRef.id);
-        }, 800);
+        } else {
+          const reconMsg = reconciledCount > 0 ? ` (reconciled ${reconciledCount} in-progress transactions)` : '';
+          setMessage(`${lines.length} transactions imported${reconMsg}`);
+          setTimeout(async () => {
+            await fetchStatements();
+            onUploaded(stmtRef.id);
+          }, 800);
+        }
       } catch (err) {
         console.error('Parse error:', err);
         setStatus('error');
@@ -263,6 +291,11 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   const closeUploadModal = () => {
     if (status === 'uploading') return;
     setUploadModalCardId(null);
+    if (recon) {
+      const id = recon.statementId;
+      setRecon(null);
+      onUploaded(id);
+    }
   };
 
   return (
@@ -462,6 +495,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                   </svg>
                 </div>
                 <p>{message}</p>
+                {recon && <ReconSummary summary={recon.summary} />}
               </div>
             )}
             {status === 'error' && (
@@ -541,5 +575,48 @@ function YearRows({
       </tr>
       {expanded && children}
     </>
+  );
+}
+
+const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** After a statement replaces the month's alert purchases: what matched and what changed. */
+function ReconSummary({ summary: s }: { summary: Reconciled<never>['summary'] }) {
+  const rows: { mark: string; text: string; detail?: string[] }[] = [
+    { mark: '\u2713', text: `${plural(s.matched, 'purchase')} matched what came in during the month` },
+  ];
+  if (s.changed.length) {
+    rows.push({
+      mark: '~',
+      text: `${plural(s.changed.length, 'amount')} changed (tips, holds, exchange rates)`,
+      detail: s.changed.slice(0, 4).map((c) => `${c.description}: ${money(c.from)} \u2192 ${money(c.to)}`),
+    });
+  }
+  const only = [
+    s.statementOnly.refunds ? `${plural(s.statementOnly.refunds, 'refund')} (\u2212${money(s.statementOnly.refundTotal)})` : '',
+    s.statementOnly.other ? `${plural(s.statementOnly.other, 'other charge')} (fees, interest, under $1)` : '',
+  ].filter(Boolean);
+  if (only.length) rows.push({ mark: '+', text: `Only on the statement: ${only.join(', ')}` });
+  if (s.notCharged.length) {
+    rows.push({
+      mark: '\u2212',
+      text: `${plural(s.notCharged.length, 'charge')} never went through`,
+      detail: s.notCharged.slice(0, 4).map((c) => `${c.description}: ${money(c.amount)}`),
+    });
+  }
+  if (s.kept) rows.push({ mark: '\u2713', text: `Your category fixes and reimbursements kept on ${s.kept}` });
+  return (
+    <ul className="recon-summary">
+      {rows.map((r) => (
+        <li key={r.text}>
+          <span className="recon-mark" aria-hidden="true">{r.mark}</span>
+          <span>
+            {r.text}
+            {r.detail && <span className="recon-detail">{r.detail.join(' \u00b7 ')}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

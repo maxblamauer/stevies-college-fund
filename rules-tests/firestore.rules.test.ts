@@ -99,6 +99,17 @@ describe('config/access', () => {
   });
 });
 
+describe('alertKeys', () => {
+  it('cannot be read, listed or written from the app, even by members', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'alertKeys/abc'), { householdId: HOUSEHOLD }));
+    for (const db of [owner(), approved(), stranger()]) {
+      await assertFails(getDoc(doc(db, 'alertKeys/abc')));
+      await assertFails(getDocs(collection(db, 'alertKeys')));
+      await assertFails(setDoc(doc(db, 'alertKeys/mine'), { householdId: HOUSEHOLD }));
+    }
+  });
+});
+
 describe('a stranger', () => {
   it('cannot see the household, its members or its money', async () => {
     const db = stranger();

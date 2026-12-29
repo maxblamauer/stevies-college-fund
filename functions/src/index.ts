@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
 import Anthropic from '@anthropic-ai/sdk';
@@ -9,6 +9,8 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
 import { previewSummary, sendDueSummaries, sendTestSummary } from './mail';
+import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
+import { bearerKey } from './alerts';
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
@@ -290,5 +292,73 @@ export const sendSummaryTest = onCall(
     }
     if (!month) throw new HttpsError('failed-precondition', 'Upload a statement first');
     return { month, email };
+  },
+);
+
+/* ── Purchases from BMO alert emails ── */
+
+/** Settings › Automatic purchases › Set up: a new key for the Gmail script (replaces any old one). */
+export const createAlertConnection = onCall(
+  { cors: true, maxInstances: 1 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    return { key: await createAlertKey(getFirestore(), householdId, request.auth!.uid) };
+  },
+);
+
+/** Settings › Automatic purchases › Disconnect: the script's key stops working. */
+export const removeAlertConnection = onCall(
+  { cors: true, maxInstances: 1 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    await disconnectAlerts(getFirestore(), householdId);
+    return { ok: true };
+  },
+);
+
+/** Read one alert email with Claude: is it a purchase, for how much, where, on which card. */
+async function readAlertWithClaude(text: string, categories: string[]): Promise<ReadAlert> {
+  const schema = z.object({
+    kind: z.enum(['purchase', 'refund', 'other']),
+    amount: z.number(),
+    merchant: z.string(),
+    date: z.string(),
+    cardEnding: z.string(),
+    category: z.string(),
+  });
+  return askForJson(
+    `This is an email from BMO Bank of Montreal. Decide whether it reports a single card purchase (an authorized transaction).
+- kind: "purchase" for a purchase or authorization, "refund" for a refund or credit, "other" for anything else (payments, statements, offers, security notices).
+- amount: the purchase amount in dollars, a positive number (0 if not a purchase).
+- merchant: the merchant exactly as written in the email, or "" if it isn't named.
+- date: the purchase date as YYYY-MM-DD if the email states it, else "".
+- cardEnding: the last four digits of the card if shown, else "".
+- category: the best fit for this merchant from: ${categories.join(', ')}. Use "Other" if unsure.
+
+${text}`,
+    schema,
+  );
+}
+
+/** The Gmail script posts each BMO email here, with the household's key. */
+export const ingestAlert = onRequest(
+  { secrets: [anthropicKey], maxInstances: 2, timeoutSeconds: 60 },
+  async (req, res) => {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+    const key = bearerKey(req.get('authorization'));
+    startAdmin();
+    const db = getFirestore();
+    const householdId = key ? await householdForKey(db, key) : null;
+    if (!householdId) { res.status(401).json({ error: 'Unknown key. Set it up again in Settings.' }); return; }
+    try {
+      const email = readAlertEmail(req.body);
+      const result = await ingestAlertEmail(db, householdId, email, readAlertWithClaude);
+      res.status(200).json(result);
+    } catch (err) {
+      if (err instanceof HttpsError && err.code === 'invalid-argument') { res.status(400).json({ error: err.message }); return; }
+      console.error('Alert ingest failed', err);
+      // 5xx: the script keeps the email and tries again next time
+      res.status(503).json({ error: 'Try again later' });
+    }
   },
 );

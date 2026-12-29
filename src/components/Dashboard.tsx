@@ -136,7 +136,9 @@ export function Dashboard({
   const colorOf = (category: string) => categoryColor(category);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
-  const [rawTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
+  const [fetchedTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
+  // Purchases from bank alerts that no statement covers yet
+  const [liveStatements, setLiveStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpense[]>([]);
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
@@ -171,11 +173,11 @@ export function Dashboard({
 
     const apply = ([stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap]: Awaited<ReturnType<typeof fetchAll>>) => {
       if (!alive) return;
-      setStatements(
-        stmtSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
-          .filter((s) => s.periodStart && s.periodEnd && s.status !== 'in-progress'),
-      );
+      const stmts = stmtSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
+        .filter((s) => s.periodStart && s.periodEnd);
+      setStatements(stmts.filter((s) => s.status !== 'in-progress'));
+      setLiveStatements(stmts.filter((s) => s.status === 'in-progress'));
       setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc));
       setCardProfiles(cpSnap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
       setFixedExpenses(feSnap ? feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)) : []);
@@ -208,6 +210,24 @@ export function Dashboard({
     load();
     return () => { alive = false; };
   }, [householdId, loadAttempt]);
+
+  // Charts only count statements; alert purchases are shown on their own until the statement arrives
+  const liveIds = useMemo(() => new Set(liveStatements.map((s) => s.id)), [liveStatements]);
+  const rawTransactions = useMemo(
+    () => fetchedTransactions.filter((t) => !liveIds.has(t.statementId)),
+    [fetchedTransactions, liveIds],
+  );
+  const soFar = useMemo(() => liveStatements
+    .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
+    .map((s) => {
+      const txns = fetchedTransactions
+        .filter((t) => t.statementId === s.id && !t.isCredit && (!cardholder || t.cardholder === cardholder))
+        .sort((a, b) => b.transDate.localeCompare(a.transDate));
+      const total = txns.reduce((sum, t) => sum + (excludeReimbursed && t.reimbursed ? 0
+        : excludeReimbursed && t.partialPayAmount != null && t.partialPayAmount > 0 ? t.partialPayAmount : t.amount), 0);
+      return { statement: s, txns, total };
+    })
+    .filter((x) => x.txns.length > 0), [liveStatements, fetchedTransactions, selectedCard, cardholder, excludeReimbursed]);
 
   // Scope everything to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
@@ -743,6 +763,18 @@ export function Dashboard({
           />
         </div>
       </div>
+
+      {!loading && !loadError && soFar.map(({ statement: s, txns, total }) => (
+        <SoFarCard
+          key={s.id}
+          total={total}
+          txns={txns}
+          periodStart={s.periodStart}
+          periodEnd={s.periodEnd}
+          cardLabel={showCardFilter ? cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel : undefined}
+          onOpen={() => onOpenTransactions({ statement: s.id })}
+        />
+      ))}
 
       {loadError ? (
         <div className="load-error" role="alert">
@@ -1305,5 +1337,45 @@ export function Dashboard({
         </>
       )}
     </div>
+  );
+}
+
+function shortDay(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+}
+
+/** This cycle's purchases from bank alerts, until the statement replaces them */
+function SoFarCard({ total, txns, periodStart, periodEnd, cardLabel, onOpen }: {
+  total: number;
+  txns: TransactionDoc[];
+  periodStart: string;
+  periodEnd: string;
+  cardLabel?: string;
+  onOpen: () => void;
+}) {
+  return (
+    <section className="so-far-card" aria-label="Spending so far this cycle">
+      <div className="so-far-head">
+        <div>
+          <span className="so-far-label">So far this cycle{cardLabel ? ` · ${cardLabel}` : ''}</span>
+          <strong className="so-far-total">{fmtMoney(total)}</strong>
+          <span className="so-far-sub">
+            {txns.length} purchase{txns.length !== 1 ? 's' : ''} · {shortDay(periodStart)} to {shortDay(periodEnd)} · from bank alerts
+          </span>
+        </div>
+        <button type="button" className="btn btn-sm so-far-open" onClick={onOpen}>See all</button>
+      </div>
+      <ul className="so-far-list">
+        {txns.slice(0, 3).map((t, i) => (
+          <li key={`${t.transDate}-${i}`}>
+            <span className="so-far-day">{shortDay(t.transDate)}</span>
+            <span className="so-far-desc">{t.description}</span>
+            <span className="so-far-amt">{fmtMoney(t.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="so-far-note">Not in the charts yet. Your statement upload confirms these.</p>
+    </section>
   );
 }

@@ -37,7 +37,7 @@ export default defineConfig((env) => {
     plugins: [react(), injectBaseInIndexHtml(base)],
     test: {
       // Security rule tests need the Firestore emulator: `npm run test:rules`
-      exclude: [...configDefaults.exclude, 'rules-tests/**', 'functions/lib/**'],
+      exclude: [...configDefaults.exclude, 'rules-tests/**', 'functions/lib/**', 'functions/src/**/*.emulator.test.ts'],
     },
   }
 })

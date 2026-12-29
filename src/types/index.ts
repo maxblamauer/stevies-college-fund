@@ -43,6 +43,8 @@ export interface CardProfile {
   hasSections: boolean;         // true if statement splits transactions by cardholder
   useTwoDateFormat: boolean;    // true if transactions have trans date + posting date
   creditIndicator: string;      // "CR", "-", etc.
+  /** Last four digits in BMO purchase alerts → whose card it is (Settings › Automatic purchases) */
+  alertEndings?: Record<string, string>;
 }
 
 export interface FixedExpense {

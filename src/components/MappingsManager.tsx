@@ -3,7 +3,7 @@ import { asMonthBasis, type MonthBasis } from '../lib/spendingMonth';
 import { CategoriesSettings } from './CategoriesSettings';
 import type { CustomCategory } from '../types';
 import { allCategories, categoriesVersion } from '../lib/categoryGroups';
-import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
+import { collection, getDoc, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
 import { useDropzone } from 'react-dropzone';
@@ -15,6 +15,17 @@ import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { BudgetGoal, CardProfile, FixedExpense, IncomeSource } from '../types';
 import { ThemeSettings } from './ThemeSettings';
+import alertScriptTemplate from '../../scripts/gmail-alerts.gs?raw';
+
+/** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
+const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
+
+interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[] }
+
+function whenText(t?: Timestamp): string {
+  if (!t) return '';
+  return t.toDate().toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
 
 interface Mapping {
   id: string;
@@ -120,6 +131,76 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       setSummaryTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
     } catch (err) {
       setSummaryTest({ state: 'error', message: summaryErrorText(err) });
+    }
+  };
+  // Automatic purchases: BMO alert emails, sent by a script in Gmail
+  const [alertStatus, setAlertStatus] = useState<AlertStatus | null>(null);
+  const [alertSetup, setAlertSetup] = useState<{ open: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
+  const [alertBusy, setAlertBusy] = useState(false);
+  const loadAlertStatus = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'households', householdId));
+      setAlertStatus((snap.get('alerts') as AlertStatus | undefined) ?? null);
+    } catch (err) {
+      console.error('Failed to load automatic purchases status:', err);
+    }
+  }, [householdId]);
+  useEffect(() => { loadAlertStatus(); }, [loadAlertStatus]);
+  const openAlertSetup = async () => {
+    setAlertSetup({ open: true });
+    try {
+      const call = httpsCallable<void, { key: string }>(functions, 'createAlertConnection');
+      const { data } = await call();
+      const script = alertScriptTemplate.replace('__ENDPOINT__', ALERT_ENDPOINT).replace('__KEY__', data.key);
+      setAlertSetup((a) => (a.open ? { open: true, script } : a));
+      loadAlertStatus();
+    } catch (err) {
+      setAlertSetup((a) => (a.open ? { open: true, error: summaryErrorText(err) } : a));
+    }
+  };
+  const copyAlertScript = async () => {
+    if (!alertSetup.script) return;
+    try {
+      await navigator.clipboard.writeText(alertSetup.script);
+      setAlertSetup((a) => ({ ...a, copied: true }));
+    } catch {
+      setAlertSetup((a) => ({ ...a, error: 'Couldn’t copy. Select the script and copy it yourself.' }));
+    }
+  };
+  const disconnectAlerts = async () => {
+    if (!confirm('Stop adding purchases from BMO alerts? Purchases already added stay until your statement replaces them. You can also delete the script in Google Apps Script.')) return;
+    setAlertBusy(true);
+    try {
+      await httpsCallable(functions, 'removeAlertConnection')();
+      await loadAlertStatus();
+    } catch (err) {
+      alert(summaryErrorText(err));
+    } finally {
+      setAlertBusy(false);
+    }
+  };
+  /** Whose card an alert's last four digits are: saved on that card, and filled in on purchases already added */
+  const assignCardEnding = async (ending: string, value: string) => {
+    const [profileId, ...rest] = value.split('|');
+    const name = rest.join('|');
+    const batch = writeBatch(db);
+    for (const p of cardProfiles) {
+      const ref = doc(db, 'households', householdId, 'cardProfiles', p.id);
+      if (p.id === profileId) batch.update(ref, { [`alertEndings.${ending}`]: name });
+      else if (p.alertEndings && ending in p.alertEndings) batch.update(ref, { [`alertEndings.${ending}`]: deleteField() });
+    }
+    if (profileId) {
+      const txns = await getDocs(query(collection(db, 'households', householdId, 'transactions'), where('cardEnding', '==', ending)));
+      for (const t of txns.docs) {
+        if (t.get('source') === 'alert' && t.get('cardProfileId') === profileId) batch.update(t.ref, { cardholder: name });
+      }
+    }
+    try {
+      await batch.commit();
+      await fetchCardProfiles();
+    } catch (err) {
+      console.error('Failed to save card ending:', err);
+      alert('Could not save that. Please try again.');
     }
   };
   const [mappings, setMappings] = useState<Mapping[]>([]);
@@ -837,6 +918,100 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           </tbody>
         </table>
       </div>
+
+      {/* Automatic purchases Section */}
+      <h2 className="mappings-page-section-title">Automatic purchases</h2>
+      <p className="hint">
+        BMO emails you when your cards are used. A small script in your Gmail sends those emails here, so purchases show up as they happen. Your monthly statement upload still confirms them.
+      </p>
+      <div className="table-wrapper">
+        <table className="transactions-table fixed-expenses-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
+              <td className="mapping-cell-meta">
+                {!alertStatus?.connectedAt
+                  ? 'Not set up'
+                  : alertStatus.lastReceivedAt
+                    ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
+                    : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
+              </td>
+              <td className="mapping-cell-actions">
+                <div className="summary-email-actions">
+                  {alertStatus?.connectedAt && (
+                    <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
+                  )}
+                  <button type="button" className="btn btn-xs" onClick={openAlertSetup}>
+                    {alertStatus?.connectedAt ? 'Set up again' : 'Set up'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {(alertStatus?.endingsSeen ?? []).map((ending) => {
+              const owner = cardProfiles.find((p) => p.alertEndings && ending in p.alertEndings);
+              const value = owner ? `${owner.id}|${owner.alertEndings![ending]}` : '';
+              return (
+                <tr key={ending}>
+                  <td className="mapping-cell-primary">Card ending {ending}</td>
+                  <td className="mapping-cell-meta">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
+                  <td className="mapping-cell-actions">
+                    <FilterSelect
+                      value={value}
+                      onChange={(v) => assignCardEnding(ending, v)}
+                      options={[
+                        { value: '', label: 'Not assigned' },
+                        ...cardProfiles.flatMap((p) => p.cardholders.map((name) => ({
+                          value: `${p.id}|${name}`,
+                          label: cardProfiles.length > 1 ? `${name.split(' ')[0] || name} · ${p.cardLabel}` : name,
+                        }))),
+                      ]}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={alertSetup.open}
+        onClose={() => setAlertSetup({ open: false })}
+        title="Set up automatic purchases"
+        description="Do this once, on a computer, signed in to the Gmail that gets your BMO alerts."
+        panelClassName="modal-panel--alert-setup"
+      >
+        <ModalBodyPanel>
+          <ol className="alert-setup-steps">
+            <li>Copy the script below. It has your household's own key in it, so keep it to yourself.</li>
+            <li>Go to <a href="https://script.google.com/home/projects/create" target="_blank" rel="noreferrer">script.google.com</a> to make a new project. Replace everything in it with the script, then save.</li>
+            <li>In the menu at the top, pick <strong>setup</strong> and press <strong>Run</strong>. Google asks you to allow it to read your Gmail and connect to an outside service. Allow both.</li>
+          </ol>
+          <p className="hint">
+            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. Setting up again makes a new key, and the old script stops working.
+          </p>
+          {alertSetup.script ? (
+            <textarea className="alert-setup-script" readOnly value={alertSetup.script} onFocus={(e) => e.currentTarget.select()} aria-label="Gmail script" />
+          ) : (
+            <p className={`summary-preview-message${alertSetup.error ? ' summary-preview-message--error' : ''}`}>
+              {alertSetup.error ?? 'Making your key…'}
+            </p>
+          )}
+        </ModalBodyPanel>
+        <div className="edit-card-panel-actions">
+          <button type="button" className="btn" disabled={!alertSetup.script} onClick={copyAlertScript}>
+            {alertSetup.copied ? 'Copied' : 'Copy script'}
+          </button>
+          <button type="button" className="btn btn-save" onClick={() => setAlertSetup({ open: false })}>Done</button>
+        </div>
+      </Modal>
 
       {/* Emails Section */}
       <h2 className="mappings-page-section-title">Emails</h2>

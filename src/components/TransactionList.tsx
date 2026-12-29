@@ -519,7 +519,7 @@ export function TransactionList({
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s, monthBasis)}${s.status === 'in-progress' ? ' (so far)' : ''}${cardSuffix}`,
                   };
                 }),
             ]}

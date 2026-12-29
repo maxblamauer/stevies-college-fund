@@ -1402,3 +1402,55 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 }
 .summary-test-status--sent { color: var(--green); }
 .summary-test-status--error { color: var(--red); }
+
+/* Upload: what changed against the month's alert purchases */
+.recon-summary {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+  display: grid;
+  gap: 8px;
+  max-width: 380px;
+}
+.recon-summary li { display: flex; gap: 10px; }
+.recon-mark { width: 12px; flex: none; text-align: center; color: var(--text-muted); font-weight: 600; }
+.recon-detail { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+/* Dashboard: this cycle's purchases from bank alerts, before the statement arrives */
+.so-far-card {
+  background: var(--bg-card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.so-far-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.so-far-label { display: block; font-size: 12px; color: var(--text-muted); }
+.so-far-total { display: block; font-size: 22px; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.so-far-sub { display: block; font-size: 12px; color: var(--text-muted); }
+.so-far-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.so-far-list li { display: flex; gap: 10px; align-items: baseline; }
+.so-far-day { width: 52px; flex: none; color: var(--text-muted); font-size: 12px; }
+.so-far-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-far-amt { font-variant-numeric: tabular-nums; }
+.so-far-note { margin: 10px 0 0; font-size: 12px; color: var(--text-muted); }
+
+/* Settings: setting up automatic purchases */
+.modal-panel--alert-setup { width: min(640px, calc(100vw - 32px)); }
+.alert-setup-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.alert-setup-script {
+  width: 100%;
+  height: 180px;
+  margin-top: 12px;
+  padding: 10px;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  resize: vertical;
+  box-sizing: border-box;
+}
