@@ -2052,18 +2052,21 @@ tr:hover {
   }
 
   /* Hide cardholder column on mobile */
-  .transactions-table td:nth-child(4) {
+  .transactions-table:not(.txn-table) td:nth-child(4),
+  .txn-table td.txn-holder-cell {
     display: none;
   }
 
   /* Row 3: category | status — aligned on same row */
-  .transactions-table td:nth-child(6) {
+  .transactions-table:not(.txn-table) td:nth-child(6),
+  .txn-table td.txn-cat-cell {
     grid-column: 1;
     grid-row: 3;
     align-self: center;
   }
 
-  .transactions-table td:nth-child(7) {
+  .transactions-table:not(.txn-table) td:nth-child(7),
+  .txn-table td.txn-status-cell {
     grid-column: 2;
     grid-row: 3;
     justify-self: end;

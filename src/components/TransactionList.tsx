@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isPayment } from '../lib/payments';
+import { matchesSearch } from '../lib/txnSearch';
 import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
@@ -10,7 +11,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Lock } from 'lucide-react';
+import { Check, Lock, Search, X } from 'lucide-react';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
 import { cycleProgress, sameDayIn, shortDay } from '../lib/cycle';
@@ -213,7 +214,12 @@ export function TransactionList({
   // so they don't vanish mid-review
   const [justConfirmed, setJustConfirmed] = useState<Set<string>>(() => new Set());
   const keepOnScreen = (ids: string[]) => setJustConfirmed((s) => new Set([...s, ...ids]));
-  useEffect(() => { setJustConfirmed(new Set()); }, [filter]);
+  useEffect(() => { setJustConfirmed(new Set()); setSelected(new Set()); }, [filter]);
+
+  // Search: store name, the statement's own line, category, cardholder or amount ("quince", "55.42")
+  const [search, setSearch] = useState('');
+  // Rows ticked for a bulk confirm or category change
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
   // Filter client-side to avoid composite index requirements
   useEffect(() => {
@@ -231,8 +237,9 @@ export function TransactionList({
     if (filter.statement) filtered = filtered.filter((t) => t.statementId === filter.statement);
     if (merchantFocus) filtered = filtered.filter((t) => merchantLines.has(t.description));
     if (dateFocus) filtered = filtered.filter((t) => t.transDate === dateFocus);
+    if (search.trim()) filtered = filtered.filter((t) => matchesSearch(t, search, nameOf(t.description, t.description)));
     setTransactions(filtered);
-  }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus, justConfirmed]);
+  }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus, justConfirmed, search, nameOf]);
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
     const pattern = extractMerchantPattern(description);
@@ -325,6 +332,46 @@ export function TransactionList({
     if (status === 'reimbursed') return 'Reimbursed';
     if (status === 'confirmed') return 'Confirmed';
     return 'Unconfirmed';
+  };
+
+  const selectedRows = transactions.filter((t) => selected.has(t.id) && !isLocked(t));
+  const selectable = transactions.filter((t) => !isLocked(t));
+  const canSelect = selectable.some((t) => !t.confirmed) || selectedRows.length > 0;
+  const allSelected = selectable.length > 0 && selectable.every((t) => selected.has(t.id));
+  const toggleRow = (id: string) => setSelected((s) => {
+    const next = new Set(s);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable.map((t) => t.id)));
+  const [bulkBusy, setBulkBusy] = useState(false);
+  /** Each store's rule, once per store */
+  const saveRulesFor = async (rows: Transaction[], category?: string) => {
+    const seen = new Set<string>();
+    for (const t of rows) {
+      const pattern = extractMerchantPattern(t.description);
+      if (!pattern || seen.has(pattern)) continue;
+      seen.add(pattern);
+      await saveMerchantMapping(pattern, category ?? t.category, t.cardProfileId);
+    }
+  };
+  const bulkUpdate = async (change: { confirmed: true } | { category: string }) => {
+    const rows = selectedRows;
+    if (rows.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await writeInBatches(db, rows, (batch, t) => batch.update(doc(db, 'households', householdId, 'transactions', t.id), change));
+      await saveRulesFor(rows, 'category' in change ? change.category : undefined);
+      if ('confirmed' in change) keepOnScreen(rows.map((t) => t.id));
+      setSelected(new Set());
+      fetchTransactions();
+      onUpdate();
+    } catch (err) {
+      console.error('Bulk update failed:', err);
+      alert('Could not save those changes. Please try again.');
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const confirmAll = async () => {
@@ -440,6 +487,9 @@ export function TransactionList({
   const trendPct = prevStatementSpending !== null && prevStatementSpending > 0
     ? (trendDelta / prevStatementSpending) * 100
     : 0;
+
+  // Only worth a column when there's more than one person in view
+  const showHolder = new Set(transactions.map((t) => t.cardholder).filter(Boolean)).size > 1;
 
   const chargeRows = transactions.filter((t) => !t.isCredit);
   const chargeCount = chargeRows.length;
@@ -638,6 +688,22 @@ export function TransactionList({
         </div>
       )}
 
+      <div className="txn-search">
+        <Search size={15} aria-hidden="true" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search store, category or amount"
+          aria-label="Search transactions"
+        />
+        {search && (
+          <button type="button" className="txn-search-clear" onClick={() => setSearch('')} aria-label="Clear search">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
       {/* Only for one statement: across all of them the count is noise */}
       {!loading && ((filter.statement && (liveStatement || unconfirmedCount > 0)) || filter.confirmed === 'false') && (
         <div className="txn-status-bar" role="region" aria-label="Statement status">
@@ -698,10 +764,15 @@ export function TransactionList({
         <table className="transactions-table txn-table">
           <thead>
             <tr>
+              {canSelect && (
+                <th className="txn-select-col">
+                  <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all" />
+                </th>
+              )}
               <th className="txn-index-col">#</th>
               <th>Date</th>
               <th>Description</th>
-              <th>Cardholder</th>
+              {showHolder && <th>Cardholder</th>}
               <th className="amount-col">Amount</th>
               <th>Category</th>
               <th>Status</th>
@@ -712,7 +783,14 @@ export function TransactionList({
             {transactions.map((txn, index) => {
               const locked = isLocked(txn);
               return (
-              <tr key={txn.id} className={`${txn.isCredit ? 'credit-row' : ''}${locked ? ' locked-row' : ''}`}>
+              <tr key={txn.id} className={`${txn.isCredit ? 'credit-row' : ''}${locked ? ' locked-row' : ''}${selected.has(txn.id) ? ' is-selected' : ''}`}>
+                {canSelect && (
+                  <td className="txn-select-cell">
+                    {!locked && (
+                      <input type="checkbox" checked={selected.has(txn.id)} onChange={() => toggleRow(txn.id)} aria-label={`Select ${nameOf(txn.description, txn.description)}`} />
+                    )}
+                  </td>
+                )}
                 <td className="txn-index-cell">{index + 1}</td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
@@ -726,7 +804,7 @@ export function TransactionList({
                     );
                   })()}
                 </td>
-                <td>{txn.cardholder.split(' ')[0]}</td>
+                {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
                 <td className={`amount-cell ${txn.isCredit || txn.reimbursed ? 'credit' : 'charge'}`}>
                   {txn.partialPayAmount != null && txn.partialPayAmount > 0 ? (
                     excludeReimbursed ? (
@@ -741,7 +819,7 @@ export function TransactionList({
                     formatTxnAmount(txn.amount, txn.isCredit)
                   )}
                 </td>
-                <td>
+                <td className="txn-cat-cell">
                   <span className="category-cell-wrapper">
                     <span className={`category-badge clickable-badge cat-${txn.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>
                       {txn.category}
@@ -763,7 +841,7 @@ export function TransactionList({
                     </select>}
                   </span>
                 </td>
-                <td>
+                <td className="txn-status-cell">
                   <span className="status-cell-wrapper">
                     <span className={getStatusValue(txn) === 'confirmed' ? 'status-quiet' : `${getStatusValue(txn)}-badge`}>
                       {getStatusLabel(txn)}
@@ -783,6 +861,17 @@ export function TransactionList({
                       <option value="partial">Partial pay...</option>
                     </select>}
                   </span>
+                  {!locked && getStatusValue(txn) === 'unconfirmed' && (
+                    <button
+                      type="button"
+                      className="txn-quick-confirm"
+                      title="Confirm"
+                      aria-label={`Confirm ${nameOf(txn.description, txn.description)}`}
+                      onClick={() => updateStatus(txn.id, txn.description, 'confirmed')}
+                    >
+                      <Check size={14} />
+                    </button>
+                  )}
                 </td>
                 <td className="txn-delete-cell">
                   {locked ? (
@@ -810,6 +899,28 @@ export function TransactionList({
           </tbody>
         </table>
       </div>
+      )}
+
+      {selectedRows.length > 0 && (
+        <div className="txn-bulk-bar" role="region" aria-label="Selected transactions">
+          <span className="txn-bulk-count"><strong>{selectedRows.length}</strong> selected</span>
+          <select
+            className="txn-bulk-category"
+            value=""
+            disabled={bulkBusy}
+            aria-label="Set category for selected"
+            onChange={(e) => { if (e.target.value) bulkUpdate({ category: e.target.value }); }}
+          >
+            <option value="" disabled>Set category…</option>
+            {allCategories().sort((a, b) => a.localeCompare(b)).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <button type="button" className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkUpdate({ confirmed: true })}>
+            {bulkBusy ? 'Saving…' : 'Confirm'}
+          </button>
+          <button type="button" className="btn btn-sm" disabled={bulkBusy} onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
       )}
       {!loading && transactions.length === 0 && (
         <p className="empty-state">
