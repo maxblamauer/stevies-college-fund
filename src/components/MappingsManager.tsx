@@ -16,6 +16,20 @@ import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { BudgetGoal, CardProfile, FixedExpense, IncomeSource } from '../types';
 import { ThemeSettings } from './ThemeSettings';
 import alertScriptTemplate from '../../scripts/gmail-alerts.gs?raw';
+import { CreditCard, House, Tags, Wallet } from 'lucide-react';
+
+/** Settings is split into four groups; the open one is kept in the address (#settings/cards) so it can be linked to */
+export type SettingsGroup = 'cards' | 'plan' | 'categories' | 'household';
+const SETTINGS_GROUPS: { id: SettingsGroup; label: string; Icon: typeof CreditCard }[] = [
+  { id: 'cards', label: 'Cards', Icon: CreditCard },
+  { id: 'plan', label: 'Money plan', Icon: Wallet },
+  { id: 'categories', label: 'Categories', Icon: Tags },
+  { id: 'household', label: 'Household', Icon: House },
+];
+function groupFromHash(): SettingsGroup {
+  const id = window.location.hash.replace(/^#settings\/?/, '');
+  return SETTINGS_GROUPS.some((g) => g.id === id) ? (id as SettingsGroup) : 'cards';
+}
 
 /** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
 const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
@@ -110,6 +124,17 @@ function summaryErrorText(err: unknown): string {
 }
 
 export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange, excludeReimbursed, onExcludeReimbursedChange, availableYears, selectedYear, onYearChange, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, summaryEmail, onSummaryEmailChange, householdName, inviteCode, customCategories, onCustomCategoriesChange, onLogout, onDeleteAccount, userName }: Props) {
+  const [group, setGroup] = useState<SettingsGroup>(groupFromHash);
+  const openGroup = (g: SettingsGroup) => {
+    setGroup(g);
+    window.history.replaceState(null, '', `#settings/${g}`);
+    window.scrollTo({ top: 0 });
+  };
+  // Keep the address in step while Settings is open; leaving Settings clears it
+  useEffect(() => {
+    window.history.replaceState(null, '', `#settings/${groupFromHash()}`);
+    return () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
   const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
   const [summaryPreview, setSummaryPreview] = useState<{ open: boolean; data?: { subject: string; html: string }; error?: string }>({ open: false });
   const openSummaryPreview = async () => {
@@ -541,7 +566,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       return;
     }
     if (mappingPatternTaken(normalized, editingMappingId)) {
-      setEditMappingError('Another mapping already uses this pattern.');
+      setEditMappingError('Another rule already uses this pattern.');
       return;
     }
     if (!categorySelectOptions.some((o) => o.value === editMappingCategory)) {
@@ -622,7 +647,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     const m = mappings.find((x) => x.id === deleteTarget.id);
     return m
       ? `The mapping “${m.merchantPattern}” → ${m.category} will be removed.`
-      : 'This mapping will be removed.';
+      : 'This rule will be removed.';
   }, [deleteTarget, cardProfiles, mappings, fixedExpenses, budgetGoals, incomeSources]);
 
   const onDrop = useCallback(async (files: File[]) => {
@@ -870,162 +895,745 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   }, [showDeleteConfirm, householdId]);
 
   return (
-    <div className="mappings-page">
-      <ThemeSettings />
+    <div className="mappings-page settings-page">
+      <nav className="settings-nav" aria-label="Settings">
+        {SETTINGS_GROUPS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={`settings-nav-item${group === g.id ? ' is-active' : ''}`}
+            aria-current={group === g.id ? 'page' : undefined}
+            onClick={() => openGroup(g.id)}
+          >
+            <g.Icon size={16} aria-hidden="true" />
+            {g.label}
+          </button>
+        ))}
+      </nav>
 
-      {/* Display Section */}
-      <h2 className="mappings-page-section-title">Display</h2>
-      <p className="hint">How amounts and statements show across the app.</p>
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>Description</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Blur amounts</strong></td>
-              <td className="mapping-cell-meta">Hide dollar values throughout the app for privacy</td>
-              <td className="mapping-cell-actions">
-                <label className="fixed-expense-toggle">
-                  <input type="checkbox" checked={blurAmounts} onChange={(e) => onBlurAmountsChange(e.target.checked)} />
-                  <span className="fixed-expense-toggle-track" />
-                </label>
-              </td>
-            </tr>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Exclude reimbursed</strong></td>
-              <td className="mapping-cell-meta">Hide fully reimbursed transactions and show only the paid amount for partial reimbursements</td>
-              <td className="mapping-cell-actions">
-                <label className="fixed-expense-toggle">
-                  <input type="checkbox" checked={excludeReimbursed} onChange={(e) => onExcludeReimbursedChange(e.target.checked)} />
-                  <span className="fixed-expense-toggle-track" />
-                </label>
-              </td>
-            </tr>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Statement month</strong></td>
-              <td className="mapping-cell-meta">Count each statement in the month you spent the money, or the month you pay the bill (e.g. a Dec 4 – Jan 3 statement is December spending, paid in January). Applies to everyone in the household.</td>
-              <td className="mapping-cell-actions">
-                <FilterSelect
-                  value={monthBasis}
-                  onChange={(v) => {
-                    onMonthBasisChange(asMonthBasis(v)).catch((err) => {
-                      console.error('Failed to save statement month setting:', err);
-                      alert('Could not save that setting. Please try again.');
-                    });
-                  }}
-                  options={[
-                    { value: 'spent', label: 'Month spent' },
-                    { value: 'paid', label: 'Month paid' },
-                  ]}
-                />
-              </td>
-            </tr>
-            {availableYears.length > 0 && (
-              <tr>
-                <td className="mapping-cell-primary"><strong>Year</strong></td>
-                <td className="mapping-cell-meta">Which year the Dashboard, Transactions and Statements pages show</td>
-                <td className="mapping-cell-actions">
-                  <FilterSelect
-                    value={selectedYear}
-                    onChange={onYearChange}
-                    options={[
-                      ...availableYears.map((y) => ({ value: y, label: closedYears.includes(y) ? `${y} (closed)` : y })),
-                      { value: '', label: 'All years' },
-                    ]}
-                  />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <div className="settings-panel">
+        {group === 'cards' && (
+          <>
+          {/* Card Profiles Section */}
+          <div className="section-head">
+            <div className="section-head-text">
+              <h2 className="mappings-page-section-title">Credit cards</h2>
+              <p className="hint">
+                How each card's statements are read.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm section-head-action"
+              onClick={startAddCard}
+              disabled={addCardStep !== 'idle'}
+            >
+              Add card
+            </button>
+          </div>
 
-      {/* Automatic purchases Section */}
-      <h2 className="mappings-page-section-title">Automatic purchases</h2>
-      <p className="hint">
-        BMO emails you when your cards are used. A small script in your Gmail sends those emails here, so purchases show up as they happen. Your monthly statement upload still confirms them.
-      </p>
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Source</th>
-              <th>Status</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
-              <td className="mapping-cell-meta">
-                {!alertStatus?.connectedAt
-                  ? 'Not set up'
-                  : alertStatus.off
-                    ? 'Off. New alerts are ignored and the dashboard doesn’t show purchases so far.'
-                  : alertStatus.lastReceivedAt
-                    ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
-                    : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
-              </td>
-              <td className="mapping-cell-actions">
-                <div className="summary-email-actions">
-                  {alertStatus?.connectedAt && (
-                    <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-xs"
-                    onClick={openAlertSetup}
-                    disabled={!!alertStatus?.connectedAt}
-                    title={alertStatus?.connectedAt ? 'Already set up. To start over, Disconnect first.' : undefined}
-                  >
-                    Set up
-                  </button>
-                  {alertStatus?.connectedAt && (
-                    <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
-                      <input
-                        type="checkbox"
-                        aria-label="Automatic purchases"
-                        checked={!alertStatus.off}
-                        onChange={(e) => setAlertsOn(e.target.checked)}
-                      />
+          <div className="table-wrapper">
+            <table className="transactions-table mappings-cards-table">
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  <th>Bank</th>
+                  <th>Cardholders</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {cardProfiles.map((p) => (
+                  <tr key={p.id}>
+                    <td className="mapping-cell-primary">
+                      <strong>{p.cardLabel}</strong>
+                    </td>
+                    <td className="mapping-cell-meta">{p.bankName}</td>
+                    <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
+                    <td className="mapping-cell-actions">
+                      <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-destructive"
+                        onClick={() => setDeleteTarget({ kind: 'card', id: p.id })}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Automatic purchases Section */}
+          <h2 className="mappings-page-section-title">Automatic purchases</h2>
+          <p className="hint">
+                Purchases from BMO alert emails show up as they happen. Your statement upload still checks them.
+              </p>
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
+                  <td className="mapping-cell-meta">
+                    {!alertStatus?.connectedAt
+                      ? 'Not set up'
+                      : alertStatus.off
+                        ? 'Off. New alerts are ignored.'
+                      : alertStatus.lastReceivedAt
+                        ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
+                        : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
+                  </td>
+                  <td className="mapping-cell-actions">
+                    <div className="summary-email-actions">
+                      {alertStatus?.connectedAt && (
+                        <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-xs"
+                        onClick={openAlertSetup}
+                        disabled={!!alertStatus?.connectedAt}
+                        title={alertStatus?.connectedAt ? 'Already set up. To start over, Disconnect first.' : undefined}
+                      >
+                        Set up
+                      </button>
+                      {alertStatus?.connectedAt && (
+                        <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
+                          <input
+                            type="checkbox"
+                            aria-label="Automatic purchases"
+                            checked={!alertStatus.off}
+                            onChange={(e) => setAlertsOn(e.target.checked)}
+                          />
+                          <span className="fixed-expense-toggle-track" />
+                        </label>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {(alertStatus?.endingsSeen ?? []).map((ending) => {
+                  const owner = cardProfiles.find((p) => p.alertEndings && ending in p.alertEndings);
+                  const value = owner ? `${owner.id}|${owner.alertEndings![ending]}` : '';
+                  return (
+                    <tr key={ending}>
+                      <td className="mapping-cell-primary">Card ending {ending}</td>
+                      <td className="mapping-cell-meta">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
+                      <td className="mapping-cell-actions">
+                        <FilterSelect
+                          value={value}
+                          onChange={(v) => assignCardEnding(ending, v)}
+                          options={[
+                            { value: '', label: 'Not assigned' },
+                            ...cardProfiles.flatMap((p) => p.cardholders.map((name) => ({
+                              value: `${p.id}|${name}`,
+                              label: cardProfiles.length > 1 ? `${name.split(' ')[0] || name} · ${p.cardLabel}` : name,
+                            }))),
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+
+        {group === 'plan' && (
+          <>
+          {/* Income Section */}
+          <div className="section-head">
+            <div className="section-head-text">
+              <h2 className="mappings-page-section-title">Income</h2>
+              <p className="hint">
+                Monthly income per person, for the surplus on the dashboard.
+              </p>
+            </div>
+            <button type="button" className="btn btn-sm section-head-action" onClick={openAddIncome}>
+              Add income
+            </button>
+          </div>
+
+          <div className="table-wrapper">
+            <table className="transactions-table mappings-income-table">
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Monthly income</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {incomeSources.map((inc) => (
+                  <tr key={inc.id}>
+                    <td className="mapping-cell-primary">
+                      <strong>{inc.person}</strong>
+                    </td>
+                    <td className="mapping-cell-meta income-amount">
+                      <span className="income-now">
+                        ${inc.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
+                        {(inc.earlier ?? []).length > 0 && (
+                          <span className="income-badge">Current, since {monthName(nextMonth(inc.earlier![inc.earlier!.length - 1].until))}</span>
+                        )}
+                      </span>
+                      {/* Earlier amounts, newest first, each with the months it covered */}
+                      {[...(inc.earlier ?? [])].map((e, i, all) => ({ e, from: i > 0 ? nextMonth(all[i - 1].until) : null })).reverse().map(({ e, from }) => (
+                        <span key={e.until} className="income-earlier">
+                          ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo, {from ? monthRange(from, e.until) : `until ${monthName(e.until)}`}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="mapping-cell-actions">
+                      <button type="button" className="btn btn-xs" onClick={() => openEditIncome(inc)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-destructive"
+                        onClick={() => setDeleteTarget({ kind: 'income', id: inc.id })}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {incomeSources.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
+                      No income sources yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Fixed Expenses Section */}
+          <div className="section-head">
+            <div className="section-head-text">
+              <h2 className="mappings-page-section-title">Fixed expenses</h2>
+              <p className="hint">
+                Bills paid outside your cards, like rent and utilities. Counted in your spending.
+              </p>
+            </div>
+            <button type="button" className="btn btn-sm section-head-action" onClick={openAddExpense}>
+              Add expense
+            </button>
+          </div>
+
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Expense</th>
+                  <th>Amount</th>
+                  <th>Category</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {fixedExpenses.map((e) => (
+                  <tr key={e.id}>
+                    <td className="mapping-cell-primary">
+                      <strong>{e.label}</strong>
+                      {e.endDate && e.endDate.slice(0, 7) <= thisMonth() && <span className="fixed-expense-ended"> (ended)</span>}
+                      {/* Totals only count a bill from its start month, so show it */}
+                      {e.startDate && (
+                        <span className="income-earlier">
+                          {e.endDate ? monthRange(e.startDate.slice(0, 7), e.endDate.slice(0, 7)) : `Since ${monthName(e.startDate.slice(0, 7))}`}
+                        </span>
+                      )}
+                    </td>
+                    <td className="mapping-cell-meta fixed-expense-amount">
+                      <span className="income-now">
+                        ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
+                        {(e.earlier ?? []).length > 0 && (
+                          <span className="income-badge">{e.endDate ? 'Last' : 'Current'}, since {monthName(nextMonth(e.earlier![e.earlier!.length - 1].until))}</span>
+                        )}
+                      </span>
+                      {/* Earlier amounts, newest first, each with the months it covered */}
+                      {[...(e.earlier ?? [])].map((x, i, all) => ({ x, from: i > 0 ? nextMonth(all[i - 1].until) : e.startDate.slice(0, 7) })).reverse().map(({ x, from }) => (
+                        <span key={x.until} className="income-earlier">
+                          ${x.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo, {monthRange(from, x.until)}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="mapping-cell-meta2">
+                      <span className={`category-badge cat-${e.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>
+                        {e.category}
+                      </span>
+                    </td>
+                    <td className="mapping-cell-actions">
+                      <button type="button" className="btn btn-xs" onClick={() => openEditExpense(e)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-destructive"
+                        onClick={() => setDeleteTarget({ kind: 'expense', id: e.id })}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {fixedExpenses.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
+                      No fixed expenses yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Budget Section */}
+          <div className="section-head">
+            <div className="section-head-text">
+              <h2 className="mappings-page-section-title">Budget</h2>
+              <p className="hint">
+                Monthly limits per category, marked on the dashboard.
+              </p>
+            </div>
+            <button type="button" className="btn btn-sm section-head-action" onClick={() => {
+              setAddingBudget(true);
+              setBudgetCategory('');
+              setBudgetAmount('');
+              setBudgetError('');
+            }}>
+              Add budget
+            </button>
+          </div>
+
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Monthly limit</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {budgetGoals.map((bg) => (
+                  <tr key={bg.id}>
+                    <td className="mapping-cell-primary">
+                      <strong>{bg.category}</strong>
+                    </td>
+                    <td className="mapping-cell-meta fixed-expense-amount">
+                      ${bg.monthlyAmount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
+                    </td>
+                    <td className="mapping-cell-actions">
+                      <button type="button" className="btn btn-xs" onClick={() => {
+                        setEditingBudgetId(bg.id);
+                        setBudgetCategory(bg.category);
+                        setBudgetAmount(String(bg.monthlyAmount));
+                        setBudgetError('');
+                      }}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-destructive"
+                        onClick={() => setDeleteTarget({ kind: 'budget', id: bg.id })}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {budgetGoals.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
+                      No budget limits set.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          </>
+        )}
+
+        {group === 'categories' && (
+          <>
+          <CategoriesSettings householdId={householdId} categories={customCategories} onChange={onCustomCategoriesChange} />
+
+          {/* Mappings Section */}
+          <h2 className="mappings-page-section-title">Store rules</h2>
+          <p className="hint">Saved when you set a store\'s category. New purchases from that store use it.</p>
+
+          {mappings.length === 0 ? (
+            <p className="empty-state">
+              No custom mappings yet. Confirm or edit transaction categories from the Transactions tab to build rules here.
+            </p>
+          ) : (
+            (() => {
+              // Group mappings by card
+              const byCard = new Map<string, Mapping[]>();
+              const ungrouped: Mapping[] = [];
+              for (const m of mappings) {
+                if (m.cardProfileId) {
+                  if (!byCard.has(m.cardProfileId)) byCard.set(m.cardProfileId, []);
+                  byCard.get(m.cardProfileId)!.push(m);
+                } else {
+                  ungrouped.push(m);
+                }
+              }
+              const groups: { key: string; label: string; items: Mapping[] }[] = [];
+              for (const [profileId, items] of byCard) {
+                const profile = cardProfiles.find((p) => p.id === profileId);
+                groups.push({
+                  key: profileId,
+                  label: profile ? `${profile.cardLabel} (${profile.bankName})` : 'Unknown Card',
+                  items,
+                });
+              }
+              if (ungrouped.length > 0) {
+                groups.push({ key: '__general__', label: 'General', items: ungrouped });
+              }
+
+              const toggleGroup = (key: string) => {
+                setExpandedMappingGroups((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(key)) next.delete(key); else next.add(key);
+                  return next;
+                });
+              };
+
+              return groups.map((group) => {
+                const isExpanded = expandedMappingGroups.has(group.key);
+                return (
+                  <div key={group.key} className="mappings-card-group">
+                    <button
+                      type="button"
+                      className="mappings-card-group-header"
+                      onClick={() => toggleGroup(group.key)}
+                      aria-expanded={isExpanded}
+                    >
+                      <span className="mappings-card-group-chevron" data-expanded={isExpanded}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="9 6 15 12 9 18" />
+                        </svg>
+                      </span>
+                      <span className="mappings-card-group-label">{group.label}</span>
+                      <span className="mappings-card-group-count">{group.items.length} mapping{group.items.length !== 1 ? 's' : ''}</span>
+                    </button>
+                    {isExpanded && (
+                      <div className="table-wrapper">
+                        <table className="transactions-table mappings-rules-table">
+                          <thead>
+                            <tr>
+                              <th>Merchant Pattern</th>
+                              <th>Category</th>
+                              <th></th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.items.map((m) => (
+                              <tr key={m.id}>
+                                <td className="mapping-pattern-cell">
+                                  <code className="mapping-pattern-badge">{m.merchantPattern}</code>
+                                </td>
+                                <td className="mapping-category-cell">
+                                  <span
+                                    className={`category-badge cat-${m.category.toLowerCase().replace(/[^a-z]/g, '-')}`}
+                                  >
+                                    {m.category}
+                                  </span>
+                                </td>
+                                <td className="mapping-cell-actions">
+                                  <button type="button" className="btn btn-xs" onClick={() => startEditMapping(m)}>
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-xs btn-destructive"
+                                    onClick={() => setDeleteTarget({ kind: 'mapping', id: m.id })}
+                                  >
+                                    Remove
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()
+          )}
+          </>
+        )}
+
+        {group === 'household' && (
+          <>
+          <ThemeSettings />
+
+          {/* Preferences */}
+          <h2 className="mappings-page-section-title">Preferences</h2>
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Setting</th>
+                  <th>Description</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Blur amounts</strong></td>
+                  <td className="mapping-cell-meta">Hide amounts on this device.</td>
+                  <td className="mapping-cell-actions">
+                    <label className="fixed-expense-toggle">
+                      <input type="checkbox" checked={blurAmounts} onChange={(e) => onBlurAmountsChange(e.target.checked)} />
                       <span className="fixed-expense-toggle-track" />
                     </label>
-                  )}
-                </div>
-              </td>
-            </tr>
-            {(alertStatus?.endingsSeen ?? []).map((ending) => {
-              const owner = cardProfiles.find((p) => p.alertEndings && ending in p.alertEndings);
-              const value = owner ? `${owner.id}|${owner.alertEndings![ending]}` : '';
-              return (
-                <tr key={ending}>
-                  <td className="mapping-cell-primary">Card ending {ending}</td>
-                  <td className="mapping-cell-meta">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Exclude reimbursed</strong></td>
+                  <td className="mapping-cell-meta">Count only what you paid, not money paid back.</td>
+                  <td className="mapping-cell-actions">
+                    <label className="fixed-expense-toggle">
+                      <input type="checkbox" checked={excludeReimbursed} onChange={(e) => onExcludeReimbursedChange(e.target.checked)} />
+                      <span className="fixed-expense-toggle-track" />
+                    </label>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Statement month</strong></td>
+                  <td className="mapping-cell-meta">The month a statement counts toward. Dec 4 – Jan 3 is December if spent, January if paid.</td>
                   <td className="mapping-cell-actions">
                     <FilterSelect
-                      value={value}
-                      onChange={(v) => assignCardEnding(ending, v)}
+                      value={monthBasis}
+                      onChange={(v) => {
+                        onMonthBasisChange(asMonthBasis(v)).catch((err) => {
+                          console.error('Failed to save statement month setting:', err);
+                          alert('Could not save that setting. Please try again.');
+                        });
+                      }}
                       options={[
-                        { value: '', label: 'Not assigned' },
-                        ...cardProfiles.flatMap((p) => p.cardholders.map((name) => ({
-                          value: `${p.id}|${name}`,
-                          label: cardProfiles.length > 1 ? `${name.split(' ')[0] || name} · ${p.cardLabel}` : name,
-                        }))),
+                        { value: 'spent', label: 'Month spent' },
+                        { value: 'paid', label: 'Month paid' },
                       ]}
                     />
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                {availableYears.length > 0 && (
+                  <tr>
+                    <td className="mapping-cell-primary"><strong>Year</strong></td>
+                    <td className="mapping-cell-meta">The year the app shows.</td>
+                    <td className="mapping-cell-actions">
+                      <FilterSelect
+                        value={selectedYear}
+                        onChange={onYearChange}
+                        options={[
+                          ...availableYears.map((y) => ({ value: y, label: closedYears.includes(y) ? `${y} (closed)` : y })),
+                          { value: '', label: 'All years' },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Emails Section */}
+          <h2 className="mappings-page-section-title">Emails</h2>
+          <p className="hint">Sent to everyone in the household.</p>
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Description</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Monthly summary</strong></td>
+                  <td className="mapping-cell-meta">Spending, how it compares and where it went. Sent after each month's last upload.</td>
+                  <td className="mapping-cell-actions">
+                    <div className="summary-email-actions">
+                      <button type="button" className="btn btn-xs" onClick={openSummaryPreview}>Preview</button>
+                      <label className="fixed-expense-toggle" title={summaryEmail ? 'On' : 'Off'}>
+                        <input
+                          type="checkbox"
+                          aria-label="Monthly summary email"
+                          checked={summaryEmail}
+                          onChange={(e) => {
+                            onSummaryEmailChange(e.target.checked).catch((err) => {
+                              console.error('Failed to save summary email setting:', err);
+                              alert('Could not save that setting. Please try again.');
+                            });
+                          }}
+                        />
+                        <span className="fixed-expense-toggle-track" />
+                      </label>
+                    </div>
+                  </td>
+                </tr>
+                {alertStatus?.connectedAt && (
+                  <tr>
+                    <td className="mapping-cell-primary"><strong>Statement period ended</strong></td>
+                    <td className="mapping-cell-meta">When a statement period ends, how many purchases still need a look.</td>
+                    <td className="mapping-cell-actions">
+                      <div className="summary-email-actions">
+                        <label className="fixed-expense-toggle" title={cycleReminder ? 'On' : 'Off'}>
+                          <input
+                            type="checkbox"
+                            aria-label="Statement period ended email"
+                            checked={cycleReminder}
+                            onChange={(e) => { saveCycleReminder(e.target.checked); }}
+                          />
+                          <span className="fixed-expense-toggle-track" />
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Year-end Section */}
+          {availableYears.length > 0 && (
+            <>
+              <h2 className="mappings-page-section-title">Year-end</h2>
+              <p className="hint">
+                Closed years are read-only. You can reopen one any time.
+              </p>
+              <div className="table-wrapper">
+                <table className="transactions-table fixed-expenses-table">
+                  <thead>
+                    <tr>
+                      <th>Year</th>
+                      <th>Status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {availableYears.map((year) => {
+                      const closed = closedYears.includes(year);
+                      return (
+                        <tr key={year}>
+                          <td className="mapping-cell-primary"><strong>{year}</strong></td>
+                          <td className="mapping-cell-meta">{closed ? 'Closed' : 'Open'}</td>
+                          <td className="mapping-cell-actions">
+                            <button
+                              type="button"
+                              className="btn btn-xs"
+                              disabled={yearBusy === year}
+                              onClick={async () => {
+                                setYearBusy(year);
+                                try {
+                                  await onYearClosedChange(year, !closed);
+                                } catch (err) {
+                                  console.error('Failed to update year:', err);
+                                } finally {
+                                  setYearBusy(null);
+                                }
+                              }}
+                            >
+                              {closed ? 'Reopen' : 'Close year'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {/* Account Section */}
+          <h2 className="mappings-page-section-title">Account</h2>
+          <p className="hint">Signed in as {userName}.</p>
+
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Setting</th>
+                  <th>Value</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Household</strong></td>
+                  <td className="mapping-cell-meta">{householdName}</td>
+                  <td className="mapping-cell-actions"></td>
+                </tr>
+                {inviteCode && (
+                  <tr>
+                    <td className="mapping-cell-primary"><strong>Invite code</strong></td>
+                    <td className="mapping-cell-meta">{inviteCode}</td>
+                    <td className="mapping-cell-actions">
+                      <button
+                        type="button"
+                        className="btn btn-xs"
+                        onClick={() => {
+                          navigator.clipboard.writeText(inviteCode);
+                          setCodeCopied(true);
+                          setTimeout(() => setCodeCopied(false), 2500);
+                        }}
+                      >
+                        Copy
+                      </button>
+                    </td>
+                  </tr>
+                )}
+                <tr>
+                  <td className="mapping-cell-primary"><strong>Sign out</strong></td>
+                  <td className="mapping-cell-meta"></td>
+                  <td className="mapping-cell-actions">
+                    <button type="button" className="btn btn-xs" onClick={onLogout}>
+                      Sign out
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Delete Account — always at the very bottom */}
+          <div className="danger-card">
+            <h3 className="danger-card-title">Delete account</h3>
+            <p className="danger-card-desc">
+              Permanently delete your account and its data. This can't be undone.
+            </p>
+            <div className="danger-card-actions">
+              <button type="button" className="btn btn-xs btn-destructive" onClick={() => setShowDeleteConfirm(true)}>
+                Delete account
+              </button>
+            </div>
+          </div>
+          </>
+        )}
       </div>
 
+      {/* Windows any group can open */}
       <Modal
         open={alertSetup.open}
         onClose={() => setAlertSetup({ open: false })}
@@ -1061,65 +1669,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         </div>
       </Modal>
 
-      {/* Emails Section */}
-      <h2 className="mappings-page-section-title">Emails</h2>
-      <p className="hint">Emails sent to everyone in the household. Turning one on or off applies to the whole household.</p>
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Description</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Monthly summary</strong></td>
-              <td className="mapping-cell-meta">What was spent, how it compares and where it went. Sent once a month, two days after that month's last statement upload.</td>
-              <td className="mapping-cell-actions">
-                <div className="summary-email-actions">
-                  <button type="button" className="btn btn-xs" onClick={openSummaryPreview}>Preview</button>
-                  <label className="fixed-expense-toggle" title={summaryEmail ? 'On' : 'Off'}>
-                    <input
-                      type="checkbox"
-                      aria-label="Monthly summary email"
-                      checked={summaryEmail}
-                      onChange={(e) => {
-                        onSummaryEmailChange(e.target.checked).catch((err) => {
-                          console.error('Failed to save summary email setting:', err);
-                          alert('Could not save that setting. Please try again.');
-                        });
-                      }}
-                    />
-                    <span className="fixed-expense-toggle-track" />
-                  </label>
-                </div>
-              </td>
-            </tr>
-            {alertStatus?.connectedAt && (
-              <tr>
-                <td className="mapping-cell-primary"><strong>Statement period ended</strong></td>
-                <td className="mapping-cell-meta">The day after a card's statement period ends: how many purchases added from alerts still need a look, so you can close the statement or upload it.</td>
-                <td className="mapping-cell-actions">
-                  <div className="summary-email-actions">
-                    <label className="fixed-expense-toggle" title={cycleReminder ? 'On' : 'Off'}>
-                      <input
-                        type="checkbox"
-                        aria-label="Statement period ended email"
-                        checked={cycleReminder}
-                        onChange={(e) => { saveCycleReminder(e.target.checked); }}
-                      />
-                      <span className="fixed-expense-toggle-track" />
-                    </label>
-                  </div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
       <Modal
         open={summaryPreview.open}
         onClose={closeSummaryPreview}
@@ -1148,111 +1697,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           </div>
         </div>
       </Modal>
-
-      {/* Year-end Section */}
-      {availableYears.length > 0 && (
-        <>
-          <h2 className="mappings-page-section-title">Year-end</h2>
-          <p className="hint">
-            Close a year once it's done. Its transactions become read-only and its statements can't be removed. You can reopen it any time.
-          </p>
-          <div className="table-wrapper">
-            <table className="transactions-table fixed-expenses-table">
-              <thead>
-                <tr>
-                  <th>Year</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {availableYears.map((year) => {
-                  const closed = closedYears.includes(year);
-                  return (
-                    <tr key={year}>
-                      <td className="mapping-cell-primary"><strong>{year}</strong></td>
-                      <td className="mapping-cell-meta">{closed ? 'Closed' : 'Open'}</td>
-                      <td className="mapping-cell-actions">
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          disabled={yearBusy === year}
-                          onClick={async () => {
-                            setYearBusy(year);
-                            try {
-                              await onYearClosedChange(year, !closed);
-                            } catch (err) {
-                              console.error('Failed to update year:', err);
-                            } finally {
-                              setYearBusy(null);
-                            }
-                          }}
-                        >
-                          {closed ? 'Reopen' : 'Close year'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      {/* Card Profiles Section */}
-      <div className="section-head">
-        <div className="section-head-text">
-          <h2 className="mappings-page-section-title">Credit cards</h2>
-          <p className="hint">
-            Card profiles tell the parser how to read each credit card's statement format.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-sm section-head-action"
-          onClick={startAddCard}
-          disabled={addCardStep !== 'idle'}
-        >
-          Add card
-        </button>
-      </div>
-
-      <div className="table-wrapper">
-        <table className="transactions-table mappings-cards-table">
-          <thead>
-            <tr>
-              <th>Card</th>
-              <th>Bank</th>
-              <th>Cardholders</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {cardProfiles.map((p) => (
-              <tr key={p.id}>
-                <td className="mapping-cell-primary">
-                  <strong>{p.cardLabel}</strong>
-                </td>
-                <td className="mapping-cell-meta">{p.bankName}</td>
-                <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
-                <td className="mapping-cell-actions">
-                  <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-destructive"
-                    onClick={() => setDeleteTarget({ kind: 'card', id: p.id })}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
 
       <Modal
         open={addCardStep !== 'idle'}
@@ -1365,86 +1809,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           </>
         )}
       </Modal>
-
-      {/* Fixed Expenses Section */}
-      <div className="section-head">
-        <div className="section-head-text">
-          <h2 className="mappings-page-section-title">Fixed expenses</h2>
-          <p className="hint">
-            Recurring expenses outside of credit cards (rent, utilities, insurance, etc.) that are included in your spending totals.
-          </p>
-        </div>
-        <button type="button" className="btn btn-sm section-head-action" onClick={openAddExpense}>
-          Add expense
-        </button>
-      </div>
-
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Expense</th>
-              <th>Amount</th>
-              <th>Category</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {fixedExpenses.map((e) => (
-              <tr key={e.id}>
-                <td className="mapping-cell-primary">
-                  <strong>{e.label}</strong>
-                  {e.endDate && e.endDate.slice(0, 7) <= thisMonth() && <span className="fixed-expense-ended"> (ended)</span>}
-                  {/* Totals only count a bill from its start month, so show it */}
-                  {e.startDate && (
-                    <span className="income-earlier">
-                      {e.endDate ? monthRange(e.startDate.slice(0, 7), e.endDate.slice(0, 7)) : `Since ${monthName(e.startDate.slice(0, 7))}`}
-                    </span>
-                  )}
-                </td>
-                <td className="mapping-cell-meta fixed-expense-amount">
-                  <span className="income-now">
-                    ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
-                    {(e.earlier ?? []).length > 0 && (
-                      <span className="income-badge">{e.endDate ? 'Last' : 'Current'}, since {monthName(nextMonth(e.earlier![e.earlier!.length - 1].until))}</span>
-                    )}
-                  </span>
-                  {/* Earlier amounts, newest first, each with the months it covered */}
-                  {[...(e.earlier ?? [])].map((x, i, all) => ({ x, from: i > 0 ? nextMonth(all[i - 1].until) : e.startDate.slice(0, 7) })).reverse().map(({ x, from }) => (
-                    <span key={x.until} className="income-earlier">
-                      ${x.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo, {monthRange(from, x.until)}
-                    </span>
-                  ))}
-                </td>
-                <td className="mapping-cell-meta2">
-                  <span className={`category-badge cat-${e.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>
-                    {e.category}
-                  </span>
-                </td>
-                <td className="mapping-cell-actions">
-                  <button type="button" className="btn btn-xs" onClick={() => openEditExpense(e)}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-destructive"
-                    onClick={() => setDeleteTarget({ kind: 'expense', id: e.id })}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {fixedExpenses.length === 0 && (
-              <tr>
-                <td colSpan={4} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
-                  No fixed expenses yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
 
       <Modal
         open={addingExpense || editingExpenseId !== null}
@@ -1594,72 +1958,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         )}
       </Modal>
 
-      {/* Budget Section */}
-      <div className="section-head">
-        <div className="section-head-text">
-          <h2 className="mappings-page-section-title">Budget</h2>
-          <p className="hint">
-            Monthly spending limits per category. These show as markers on the Dashboard category breakdown when viewing a single statement.
-          </p>
-        </div>
-        <button type="button" className="btn btn-sm section-head-action" onClick={() => {
-          setAddingBudget(true);
-          setBudgetCategory('');
-          setBudgetAmount('');
-          setBudgetError('');
-        }}>
-          Add budget
-        </button>
-      </div>
-
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Category</th>
-              <th>Monthly limit</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {budgetGoals.map((bg) => (
-              <tr key={bg.id}>
-                <td className="mapping-cell-primary">
-                  <strong>{bg.category}</strong>
-                </td>
-                <td className="mapping-cell-meta fixed-expense-amount">
-                  ${bg.monthlyAmount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
-                </td>
-                <td className="mapping-cell-actions">
-                  <button type="button" className="btn btn-xs" onClick={() => {
-                    setEditingBudgetId(bg.id);
-                    setBudgetCategory(bg.category);
-                    setBudgetAmount(String(bg.monthlyAmount));
-                    setBudgetError('');
-                  }}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-destructive"
-                    onClick={() => setDeleteTarget({ kind: 'budget', id: bg.id })}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {budgetGoals.length === 0 && (
-              <tr>
-                <td colSpan={3} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
-                  No budget limits set.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
       <Modal
         open={addingBudget || editingBudgetId !== null}
         onClose={() => { setAddingBudget(false); setEditingBudgetId(null); }}
@@ -1720,73 +2018,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           <p className="login-error household-inline-error edit-card-panel-error">{budgetError}</p>
         )}
       </Modal>
-
-      {/* Income Section */}
-      <div className="section-head">
-        <div className="section-head-text">
-          <h2 className="mappings-page-section-title">Income</h2>
-          <p className="hint">
-            Monthly income per person. Used to calculate your household surplus on the dashboard.
-          </p>
-        </div>
-        <button type="button" className="btn btn-sm section-head-action" onClick={openAddIncome}>
-          Add income
-        </button>
-      </div>
-
-      <div className="table-wrapper">
-        <table className="transactions-table mappings-income-table">
-          <thead>
-            <tr>
-              <th>Person</th>
-              <th>Monthly income</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {incomeSources.map((inc) => (
-              <tr key={inc.id}>
-                <td className="mapping-cell-primary">
-                  <strong>{inc.person}</strong>
-                </td>
-                <td className="mapping-cell-meta income-amount">
-                  <span className="income-now">
-                    ${inc.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
-                    {(inc.earlier ?? []).length > 0 && (
-                      <span className="income-badge">Current, since {monthName(nextMonth(inc.earlier![inc.earlier!.length - 1].until))}</span>
-                    )}
-                  </span>
-                  {/* Earlier amounts, newest first, each with the months it covered */}
-                  {[...(inc.earlier ?? [])].map((e, i, all) => ({ e, from: i > 0 ? nextMonth(all[i - 1].until) : null })).reverse().map(({ e, from }) => (
-                    <span key={e.until} className="income-earlier">
-                      ${e.amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo, {from ? monthRange(from, e.until) : `until ${monthName(e.until)}`}
-                    </span>
-                  ))}
-                </td>
-                <td className="mapping-cell-actions">
-                  <button type="button" className="btn btn-xs" onClick={() => openEditIncome(inc)}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-destructive"
-                    onClick={() => setDeleteTarget({ kind: 'income', id: inc.id })}
-                  >
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {incomeSources.length === 0 && (
-              <tr>
-                <td colSpan={3} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
-                  No income sources yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
 
       <Modal
         open={addingIncome || editingIncomeId !== null}
@@ -1876,119 +2107,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
         )}
       </Modal>
 
-      <CategoriesSettings householdId={householdId} categories={customCategories} onChange={onCustomCategoriesChange} />
-
-      {/* Mappings Section */}
-      <h2 className="mappings-page-section-title">Category mappings</h2>
-      <p className="hint">
-        These are merchant-to-category rules. When you confirm or edit
-        a transaction's category, the merchant pattern is saved here. Future uploads will
-        auto-match these patterns.
-      </p>
-
-      {mappings.length === 0 ? (
-        <p className="empty-state">
-          No custom mappings yet. Confirm or edit transaction categories from the Transactions tab to build rules here.
-        </p>
-      ) : (
-        (() => {
-          // Group mappings by card
-          const byCard = new Map<string, Mapping[]>();
-          const ungrouped: Mapping[] = [];
-          for (const m of mappings) {
-            if (m.cardProfileId) {
-              if (!byCard.has(m.cardProfileId)) byCard.set(m.cardProfileId, []);
-              byCard.get(m.cardProfileId)!.push(m);
-            } else {
-              ungrouped.push(m);
-            }
-          }
-          const groups: { key: string; label: string; items: Mapping[] }[] = [];
-          for (const [profileId, items] of byCard) {
-            const profile = cardProfiles.find((p) => p.id === profileId);
-            groups.push({
-              key: profileId,
-              label: profile ? `${profile.cardLabel} (${profile.bankName})` : 'Unknown Card',
-              items,
-            });
-          }
-          if (ungrouped.length > 0) {
-            groups.push({ key: '__general__', label: 'General', items: ungrouped });
-          }
-
-          const toggleGroup = (key: string) => {
-            setExpandedMappingGroups((prev) => {
-              const next = new Set(prev);
-              if (next.has(key)) next.delete(key); else next.add(key);
-              return next;
-            });
-          };
-
-          return groups.map((group) => {
-            const isExpanded = expandedMappingGroups.has(group.key);
-            return (
-              <div key={group.key} className="mappings-card-group">
-                <button
-                  type="button"
-                  className="mappings-card-group-header"
-                  onClick={() => toggleGroup(group.key)}
-                  aria-expanded={isExpanded}
-                >
-                  <span className="mappings-card-group-chevron" data-expanded={isExpanded}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="9 6 15 12 9 18" />
-                    </svg>
-                  </span>
-                  <span className="mappings-card-group-label">{group.label}</span>
-                  <span className="mappings-card-group-count">{group.items.length} mapping{group.items.length !== 1 ? 's' : ''}</span>
-                </button>
-                {isExpanded && (
-                  <div className="table-wrapper">
-                    <table className="transactions-table mappings-rules-table">
-                      <thead>
-                        <tr>
-                          <th>Merchant Pattern</th>
-                          <th>Category</th>
-                          <th></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {group.items.map((m) => (
-                          <tr key={m.id}>
-                            <td className="mapping-pattern-cell">
-                              <code className="mapping-pattern-badge">{m.merchantPattern}</code>
-                            </td>
-                            <td className="mapping-category-cell">
-                              <span
-                                className={`category-badge cat-${m.category.toLowerCase().replace(/[^a-z]/g, '-')}`}
-                              >
-                                {m.category}
-                              </span>
-                            </td>
-                            <td className="mapping-cell-actions">
-                              <button type="button" className="btn btn-xs" onClick={() => startEditMapping(m)}>
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-destructive"
-                                onClick={() => setDeleteTarget({ kind: 'mapping', id: m.id })}
-                              >
-                                Remove
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            );
-          });
-        })()
-      )}
-
       <Modal
         open={editingCardId !== null}
         onClose={cancelEditCard}
@@ -2062,7 +2180,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       <Modal
         open={deleteTarget !== null}
         onClose={() => !deleteBusy && setDeleteTarget(null)}
-        title={deleteTarget ? { card: 'Remove card', expense: 'Remove fixed expense', income: 'Remove income', budget: 'Remove budget', mapping: 'Remove mapping' }[deleteTarget.kind] : 'Remove'}
+        title={deleteTarget ? { card: 'Remove card', expense: 'Remove fixed expense', income: 'Remove income', budget: 'Remove budget', mapping: 'Remove rule' }[deleteTarget.kind] : 'Remove'}
         description="This can't be undone."
         closeOnBackdropClick={!deleteBusy}
         showCloseButton={!deleteBusy}
@@ -2088,7 +2206,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       <Modal
         open={editingMappingId !== null}
         onClose={cancelEditMapping}
-        title="Edit mapping"
+        title="Edit rule"
         description="Pattern is saved lowercase; descriptions match if they include this text."
       >
         <ModalBodyPanel>
@@ -2125,70 +2243,6 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           <p className="login-error household-inline-error edit-card-panel-error">{editMappingError}</p>
         )}
       </Modal>
-
-      {/* Account Section */}
-      <h2 className="mappings-page-section-title">Account</h2>
-      <p className="hint">Signed in as {userName}.</p>
-
-      <div className="table-wrapper">
-        <table className="transactions-table fixed-expenses-table">
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>Value</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="mapping-cell-primary"><strong>Household</strong></td>
-              <td className="mapping-cell-meta">{householdName}</td>
-              <td className="mapping-cell-actions"></td>
-            </tr>
-            {inviteCode && (
-              <tr>
-                <td className="mapping-cell-primary"><strong>Invite code</strong></td>
-                <td className="mapping-cell-meta">{inviteCode}</td>
-                <td className="mapping-cell-actions">
-                  <button
-                    type="button"
-                    className="btn btn-xs"
-                    onClick={() => {
-                      navigator.clipboard.writeText(inviteCode);
-                      setCodeCopied(true);
-                      setTimeout(() => setCodeCopied(false), 2500);
-                    }}
-                  >
-                    Copy
-                  </button>
-                </td>
-              </tr>
-            )}
-            <tr>
-              <td className="mapping-cell-primary"><strong>Sign out</strong></td>
-              <td className="mapping-cell-meta"></td>
-              <td className="mapping-cell-actions">
-                <button type="button" className="btn btn-xs" onClick={onLogout}>
-                  Sign out
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* Delete Account — always at the very bottom */}
-      <div className="danger-card">
-        <h3 className="danger-card-title">Delete account</h3>
-        <p className="danger-card-desc">
-          Permanently remove your account and all of its data. This action is not reversible, so please continue with caution.
-        </p>
-        <div className="danger-card-actions">
-          <button type="button" className="btn btn-xs btn-destructive" onClick={() => setShowDeleteConfirm(true)}>
-            Delete account
-          </button>
-        </div>
-      </div>
 
       <Modal
         open={showDeleteConfirm}

@@ -61,7 +61,7 @@ export function renderReminder(r: ReminderInput, appUrl: string): { subject: str
     '',
     appUrl,
     '',
-    'You can turn this email off in Settings › Emails.',
+    `Turn this email off in Settings › Household: ${appUrl}#settings/household`,
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4ef;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2b2b2b">
 <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
@@ -70,7 +70,7 @@ export function renderReminder(r: ReminderInput, appUrl: string): { subject: str
 <p style="margin:0 0 8px;font-size:15px"><strong>${esc(status)}</strong></p>
 <p style="margin:0 0 20px;font-size:15px">${esc(next)}</p>
 <a href="${esc(appUrl)}" style="display:inline-block;background:#2b2b2b;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">Open Stevies College Fund</a>
-<p style="margin:24px 0 0;color:#999;font-size:12px">You can turn this email off in Settings › Emails.</p>
+<p style="margin:24px 0 0;color:#999;font-size:12px">Turn this email off in <a href="${esc(appUrl)}#settings/household" style="color:#999">Settings › Household</a>.</p>
 </div></body></html>`;
   return { subject, text, html };
 }

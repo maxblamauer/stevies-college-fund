@@ -17,7 +17,7 @@ export function ThemeSettings() {
   return (
     <section className="theme-settings" aria-labelledby="theme-settings-title">
       <h2 id="theme-settings-title" className="mappings-page-section-title">Appearance</h2>
-      <p className="hint">Saved on this device. Switch dashboard views at the top of the dashboard.</p>
+      <p className="hint">Saved on this device.</p>
 
       <div className="ap-panel">
         <div className="ap-row ap-row--wide">

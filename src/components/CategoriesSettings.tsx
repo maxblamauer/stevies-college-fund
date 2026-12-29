@@ -81,7 +81,7 @@ export function CategoriesSettings({
         <div className="section-head-text">
           <h2 className="mappings-page-section-title">Categories</h2>
           <p className="hint">
-            Your own categories, alongside the built-in ones. They show up in Transactions, Budget and the dashboard.
+            Your own categories, alongside the built-in ones.
           </p>
         </div>
         <button type="button" className="btn btn-sm section-head-action" onClick={openAdd}>

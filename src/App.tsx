@@ -48,7 +48,8 @@ function App() {
   const [householdName, setHouseholdName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [householdLoading, setHouseholdLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
+  // A link to #settings/<group> opens that part of Settings
+  const [activeTab, setActiveTab] = useState<Tab>(() => (window.location.hash.startsWith('#settings') ? 'settings' : 'dashboard'));
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedStatement, setSelectedStatement] = useState('');
