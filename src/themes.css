@@ -1592,9 +1592,14 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 }
 
 /* Transactions: search */
+.txn-search-row { display: flex; gap: 8px; margin-bottom: 12px; }
 .txn-search {
-  position: relative; display: flex; align-items: center;
-  margin-bottom: 12px;
+  position: relative; display: flex; align-items: center; flex: 1; min-width: 0;
+}
+.txn-export { height: 38px; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+@media (max-width: 520px) {
+  .txn-export { width: 38px; padding: 0; justify-content: center; }
+  .txn-export span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .txn-search > svg { position: absolute; left: 12px; color: var(--text-muted); pointer-events: none; }
 .txn-search input {

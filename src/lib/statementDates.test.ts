@@ -80,7 +80,7 @@ describe('grouping by the month paid', () => {
   });
 
   it('labels the picker with the month paid', () => {
-    expect(statementDropdownLabel(decStmt, 'paid')).toBe('Jan 2026 (Dec 4 to Jan 3)');
+    expect(statementDropdownLabel(decStmt, 'paid')).toBe('Jan 2026 · Dec 4–Jan 3');
   });
 
   it('treats anything but "paid" as the month spent', () => {
@@ -125,7 +125,9 @@ describe('month labels', () => {
 
   it('labels a statement in the picker by month and billing period', () => {
     expect(statementDropdownLabel({ statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03' }))
-      .toBe('Dec 2025 (Dec 4 to Jan 3)');
+      .toBe('Dec 2025 · Dec 4–Jan 3');
     expect(statementDropdownLabel({ statementDate: '2026-01-03' })).toBe('Jan 2026');
+    expect(statementDropdownLabel({ statementDate: '2026-01-03', periodStart: '2025-12-04', periodEnd: '2026-01-03', status: 'in-progress' }))
+      .toBe('Dec 2025 · in progress');
   });
 });

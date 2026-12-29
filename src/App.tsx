@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useDialogs } from './components/ui/dialogContext';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
@@ -27,11 +28,11 @@ const APP_BRAND_NAME = 'Stevies College Fund';
 
 type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
 
-const TABS: { id: Tab; Icon: typeof LayoutDashboard }[] = [
-  { id: 'dashboard', Icon: LayoutDashboard },
-  { id: 'transactions', Icon: ReceiptText },
-  { id: 'upload', Icon: UploadIcon },
-  { id: 'settings', Icon: SettingsIcon },
+const TABS: { id: Tab; label: string; Icon: typeof LayoutDashboard }[] = [
+  { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+  { id: 'transactions', label: 'Transactions', Icon: ReceiptText },
+  { id: 'upload', label: 'Statements', Icon: UploadIcon },
+  { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
 
 function App() {
@@ -49,6 +50,7 @@ function App() {
   const [inviteCode, setInviteCode] = useState('');
   const [householdLoading, setHouseholdLoading] = useState(false);
   // A link to #settings/<group> opens that part of Settings
+  const dialogs = useDialogs();
   const [activeTab, setActiveTab] = useState<Tab>(() => (window.location.hash.startsWith('#settings') ? 'settings' : 'dashboard'));
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -310,9 +312,9 @@ function App() {
       await currentUser.delete();
     } catch (err) {
       if ((err as { code?: string } | null)?.code === 'auth/requires-recent-login') {
-        alert('For security, please sign out and sign back in first, then try deleting again.');
+        dialogs.notify('For security, sign out and back in, then try again.');
       } else {
-        alert('Failed to delete account. Please try again.');
+        dialogs.notify('Couldn’t delete your account. Try again.');
         console.error('Delete account error:', err);
       }
     }
@@ -400,21 +402,21 @@ function App() {
           <span>Sign out</span>
         </button>
         <nav className="tabs" aria-label="Sections">
-          {TABS.map(({ id }) => (
+          {TABS.map(({ id, label }) => (
             <button
               key={id}
               className={`tab ${activeTab === id ? 'active' : ''}`}
               aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => goToTab(id)}
             >
-              {id.charAt(0).toUpperCase() + id.slice(1)}
+              {label}
             </button>
           ))}
         </nav>
       </header>
       {/* Phones: the same sections as a tab bar along the bottom, within thumb reach */}
       <nav className="tabbar" aria-label="Sections">
-        {TABS.map(({ id, Icon }) => (
+        {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"
@@ -423,7 +425,7 @@ function App() {
             onClick={() => goToTab(id)}
           >
             <Icon size={22} strokeWidth={activeTab === id ? 2 : 1.5} aria-hidden />
-            <span>{id.charAt(0).toUpperCase() + id.slice(1)}</span>
+            <span>{label}</span>
           </button>
         ))}
       </nav>

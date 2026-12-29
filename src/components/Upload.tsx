@@ -15,6 +15,7 @@ import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
 import { reconcile, type LivePurchase, type Reconciled } from '../lib/reconcile';
 import { Lock } from 'lucide-react';
 import { RecheckStatement } from './RecheckStatement';
+import { useDialogs } from './ui/dialogContext';
 
 interface Props {
   /** Whether statements count in the month money was spent or the month the bill is paid */
@@ -57,6 +58,7 @@ function fmtMoney(n: number): string {
 }
 
 export function Upload({ onUploaded, householdId, closedYears, selectedYear, monthBasis }: Props) {
+  const dialogs = useDialogs();
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   // What changed against the purchases that came in from alerts, shown until Done
@@ -281,10 +283,14 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
     [onUploaded, householdId, fetchStatements, selectedProfileId, cardProfiles]
   );
 
+  const deletingLive = statements.find((x) => x.id === deleteTargetId)?.status === 'in-progress';
   const deleteDetailLine = useMemo(() => {
     if (!deleteTargetId) return '';
     const s = statements.find((x) => x.id === deleteTargetId);
     if (!s) return 'This statement and all of its transactions will be permanently removed.';
+    if (s.status === 'in-progress') {
+      return 'Every purchase added from alerts this cycle is deleted and won\'t come back. Only do this if they\'re wrong.';
+    }
     const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
     return `"${s.filename}" (${formatPeriod(r.periodStart, r.periodEnd)}) and all of its transactions will be permanently removed.`;
   }, [deleteTargetId, statements]);
@@ -302,6 +308,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
       onUploaded();
     } catch (err) {
       console.error('Delete statement error:', err);
+      dialogs.notify('Couldn’t remove that statement. Try again.');
     } finally {
       setDeleteBusy(false);
     }
@@ -420,7 +427,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                               )}
                               <button
                                 type="button"
-                                className="btn btn-xs btn-destructive"
+                                className={`btn btn-xs${inProgress ? '' : ' btn-destructive'}`}
                                 onClick={() => setDeleteTargetId(s.id)}
                               >
                                 Remove
@@ -583,7 +590,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
       <Modal
         open={deleteTargetId !== null}
         onClose={() => !deleteBusy && setDeleteTargetId(null)}
-        title="Remove statement"
+        title={deletingLive ? 'Remove the in-progress statement?' : 'Remove statement'}
         description="This can't be undone."
         closeOnBackdropClick={!deleteBusy}
         showCloseButton={!deleteBusy}
@@ -601,7 +608,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
             disabled={deleteBusy}
             onClick={() => void confirmDeleteStatement()}
           >
-            {deleteBusy ? 'Deleting…' : 'Remove'}
+            {deleteBusy ? 'Deleting…' : deletingLive ? 'Delete purchases' : 'Remove'}
           </button>
         </div>
       </Modal>

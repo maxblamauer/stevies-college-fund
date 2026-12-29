@@ -22,14 +22,13 @@ const firstName = (m: Member) => (m.name || 'Someone').split(' ')[0];
  * Settings › Household › Emails: each person picks their own. You see who gets each one, and change only yours
  * (the database rules enforce that too).
  */
-export function EmailSettings({ householdId, alertsConnected, onPreviewSummary }: {
+export function EmailSettings({ householdId, onPreviewSummary }: {
   householdId: string;
-  alertsConnected: boolean;
   onPreviewSummary: () => void;
 }) {
   const me = auth.currentUser?.uid;
   const [members, setMembers] = useState<Member[]>([]);
-  const [household, setHousehold] = useState<{ summaryEmail?: unknown; cycleReminder?: unknown; largePurchaseAmount?: unknown }>({});
+  const [household, setHousehold] = useState<{ summaryEmail?: unknown; cycleReminder?: unknown; largePurchaseAmount?: unknown; alertsConnected?: boolean }>({});
   const [amountText, setAmountText] = useState('');
   const [error, setError] = useState('');
 
@@ -39,7 +38,7 @@ export function EmailSettings({ householdId, alertsConnected, onPreviewSummary }
     });
     const off2 = onSnapshot(doc(db, 'households', householdId), (snap) => {
       const data = snap.data() ?? {};
-      setHousehold({ summaryEmail: data.summaryEmail, cycleReminder: data.cycleReminder, largePurchaseAmount: data.largePurchaseAmount });
+      setHousehold({ summaryEmail: data.summaryEmail, cycleReminder: data.cycleReminder, largePurchaseAmount: data.largePurchaseAmount, alertsConnected: Boolean(data.alerts?.connectedAt) });
     });
     return () => { off1(); off2(); };
   }, [householdId]);
@@ -73,7 +72,7 @@ export function EmailSettings({ householdId, alertsConnected, onPreviewSummary }
     }
   };
 
-  const shown = EMAILS.filter((e) => !e.needsAlerts || alertsConnected);
+  const shown = EMAILS.filter((e) => !e.needsAlerts || household.alertsConnected);
   const others = members.filter((m) => m.id !== me);
 
   return (

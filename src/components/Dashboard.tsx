@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDialogs } from './ui/dialogContext';
 import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
@@ -1387,6 +1388,7 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   onClose: () => Promise<void>;
 }) {
   const [closing, setClosing] = useState(false);
+  const dialogs = useDialogs();
   const today = todayIso();
   const cycleDays = Math.max(1, daysBetween(periodStart, periodEnd) + 1);
   const dayOf = Math.min(cycleDays, Math.max(1, daysBetween(periodStart, today) + 1));
@@ -1410,13 +1412,17 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace with a usual month';
 
   const close = async () => {
-    if (!confirm(`Close the ${monthName} statement? Its ${txns.length} purchases join your dashboard totals as they are. You can still upload the statement later to check them against the bank's.`)) return;
+    if (!await dialogs.confirm({
+      title: `Close the ${monthName} statement?`,
+      body: `Its ${txns.length} purchases join your dashboard totals. You can still upload the statement later to check it.`,
+      confirmLabel: 'Close statement',
+    })) return;
     setClosing(true);
     try {
       await onClose();
     } catch (err) {
       console.error('Failed to close the statement:', err);
-      alert('Could not close the statement. Please try again.');
+      dialogs.notify('Couldn’t close the statement. Try again.');
       setClosing(false);
     }
   };

@@ -1,0 +1,766 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useDialogs } from '../ui/dialogContext';
+import { collection, getDoc, getDocs, deleteDoc, doc, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../firebase';
+import { useDropzone } from 'react-dropzone';
+import { parseStatement, extractText } from '../../lib/parser';
+import { extractMerchantPattern } from '../../lib/categorize';
+import { FilterSelect } from '../ui/FilterSelect';
+import { Modal, ModalBodyPanel } from '../ui/Modal';
+import type { CardProfile } from '../../types';
+import alertScriptTemplate from '../../../scripts/gmail-alerts.gs?raw';
+
+import { summaryErrorText, type SettingsProps } from './shared';
+
+/** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
+const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
+
+interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
+
+/** Days since the last alert (or since connecting), once it's 5 or more and alerts are on */
+function alertsQuietDays(a: AlertStatus | null): number | null {
+  if (!a?.connectedAt || a.off) return null;
+  const last = (a.lastReceivedAt ?? a.connectedAt).toMillis();
+  const days = Math.floor((Date.now() - last) / 86_400_000);
+  return days >= 5 ? days : null;
+}
+
+function whenText(t?: Timestamp): string {
+  if (!t) return '';
+  return t.toDate().toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+interface GenerateResult {
+  profile: {
+    bankName: string;
+    cardholders: string[];
+    cardholderPatterns: string[];
+    hasSections: boolean;
+    useTwoDateFormat: boolean;
+    creditIndicator: string;
+    totalsLabels?: { purchases: string; credits: string };
+  };
+  mappings: Array<{ merchantPattern: string; category: string }>;
+}
+
+type AddCardStep = 'idle' | 'label' | 'upload' | 'processing' | 'done';
+
+export function CardsSettings({ householdId, customCategories }: SettingsProps) {
+  const dialogs = useDialogs();
+  // Automatic purchases: BMO alert emails, sent by a script in Gmail
+  const [alertStatus, setAlertStatus] = useState<AlertStatus | null>(null);
+  const [alertSetup, setAlertSetup] = useState<{ open: boolean; making?: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
+  const [alertBusy, setAlertBusy] = useState(false);
+
+  const loadAlertStatus = useCallback(async () => {
+    try {
+      const snap = await getDoc(doc(db, 'households', householdId));
+      setAlertStatus((snap.get('alerts') as AlertStatus | undefined) ?? null);
+    } catch (err) {
+      console.error('Failed to load automatic purchases status:', err);
+    }
+  }, [householdId]);
+  useEffect(() => { loadAlertStatus(); }, [loadAlertStatus]);
+  // Opening the window only shows the steps; a new key (which stops any old script) is made on request
+  const openAlertSetup = () => setAlertSetup({ open: true });
+  const makeAlertScript = async () => {
+    setAlertSetup({ open: true, making: true });
+    try {
+      const call = httpsCallable<void, { key: string }>(functions, 'createAlertConnection');
+      const { data } = await call();
+      const script = alertScriptTemplate.replace('__ENDPOINT__', ALERT_ENDPOINT).replace('__KEY__', data.key);
+      setAlertSetup((a) => (a.open ? { open: true, script } : a));
+      loadAlertStatus();
+    } catch (err) {
+      setAlertSetup((a) => (a.open ? { open: true, error: summaryErrorText(err) } : a));
+    }
+  };
+  const copyAlertScript = async () => {
+    if (!alertSetup.script) return;
+    try {
+      await navigator.clipboard.writeText(alertSetup.script);
+      setAlertSetup((a) => ({ ...a, copied: true }));
+    } catch {
+      setAlertSetup((a) => ({ ...a, error: 'Couldn’t copy. Select the script and copy it yourself.' }));
+    }
+  };
+  const disconnectAlerts = async () => {
+    if (!await dialogs.confirm({
+      title: 'Disconnect alerts?',
+      body: 'New BMO alerts stop being added. Purchases already added stay until your statement replaces them.',
+      confirmLabel: 'Disconnect',
+      destructive: true,
+    })) return;
+    setAlertBusy(true);
+    try {
+      await httpsCallable(functions, 'removeAlertConnection')();
+      await loadAlertStatus();
+    } catch (err) {
+      dialogs.notify(summaryErrorText(err));
+    } finally {
+      setAlertBusy(false);
+    }
+  };
+  const setAlertsOn = async (on: boolean) => {
+    setAlertStatus((a) => ({ ...a, off: !on }));
+    try {
+      await updateDoc(doc(db, 'households', householdId), { 'alerts.off': !on });
+    } catch (err) {
+      console.error('Failed to save automatic purchases setting:', err);
+      setAlertStatus((a) => ({ ...a, off: on }));
+      dialogs.notify('Couldn’t save that. Try again.');
+    }
+  };
+  /** Whose card an alert's last four digits are: saved on that card, and filled in on purchases already added */
+  const assignCardEnding = async (ending: string, value: string) => {
+    const [profileId, ...rest] = value.split('|');
+    const name = rest.join('|');
+    const batch = writeBatch(db);
+    for (const p of cardProfiles) {
+      const ref = doc(db, 'households', householdId, 'cardProfiles', p.id);
+      if (p.id === profileId) batch.update(ref, { [`alertEndings.${ending}`]: name });
+      else if (p.alertEndings && ending in p.alertEndings) batch.update(ref, { [`alertEndings.${ending}`]: deleteField() });
+    }
+    if (profileId) {
+      const txns = await getDocs(query(collection(db, 'households', householdId, 'transactions'), where('cardEnding', '==', ending)));
+      for (const t of txns.docs) {
+        if (t.get('source') === 'alert' && t.get('cardProfileId') === profileId) batch.update(t.ref, { cardholder: name });
+      }
+    }
+    try {
+      await batch.commit();
+      await fetchCardProfiles();
+    } catch (err) {
+      console.error('Failed to save card ending:', err);
+      dialogs.notify('Couldn’t save that. Try again.');
+    }
+  };
+  const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
+  const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
+  const [newCardLabel, setNewCardLabel] = useState('');
+  const [addCardError, setAddCardError] = useState('');
+  const [addCardResult, setAddCardResult] = useState('');
+
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [editCardLabel, setEditCardLabel] = useState('');
+  const [editBankName, setEditBankName] = useState('');
+  const [editCardholders, setEditCardholders] = useState('');
+  const [editCardholderPatterns, setEditCardholderPatterns] = useState('');
+  const [editHasSections, setEditHasSections] = useState(false);
+  const [editCardError, setEditCardError] = useState('');
+
+  const fetchCardProfiles = useCallback(async () => {
+    const snap = await getDocs(collection(db, 'households', householdId, 'cardProfiles'));
+    setCardProfiles(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfile & { id: string })));
+  }, [householdId]);
+  useEffect(() => { fetchCardProfiles(); }, [fetchCardProfiles]);
+  const deleteCardDoc = async (id: string) => {
+    await deleteDoc(doc(db, 'households', householdId, 'cardProfiles', id));
+    fetchCardProfiles();
+  };
+
+  const removeCard = async (id: string) => {
+    const p = cardProfiles.find((c) => c.id === id);
+    const body = p ? `“${p.cardLabel}” (${p.bankName}) will be removed.` : 'This card will be removed.';
+    if (!await dialogs.confirm({ title: 'Remove card?', body, confirmLabel: 'Remove', destructive: true })) return;
+    try {
+      await deleteCardDoc(id);
+    } catch (err) {
+      console.error('Remove error:', err);
+      dialogs.notify('Couldn’t remove that. Try again.');
+    }
+  };
+  const onDrop = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
+    setAddCardError('');
+    setAddCardStep('processing');
+
+    try {
+      const buffer = await files[0].arrayBuffer();
+      const pdfText = await extractText(new Uint8Array(buffer.slice(0)));
+      const parsed = await parseStatement(new Uint8Array(buffer.slice(0)), []);
+
+      const merchantMap = new Map<string, string>();
+      for (const txn of parsed.transactions) {
+        if (txn.isCredit) continue;
+        const pattern = extractMerchantPattern(txn.description);
+        if (pattern && !merchantMap.has(pattern)) {
+          merchantMap.set(pattern, txn.description);
+        }
+      }
+
+      if (merchantMap.size === 0) {
+        setAddCardError('No merchant transactions found. Try a different file.');
+        setAddCardStep('upload');
+        return;
+      }
+
+      const descriptions = Array.from(merchantMap.values());
+      const generateMappings = httpsCallable<
+        { descriptions: string[]; pdfText: string; customCategories?: string[] },
+        GenerateResult
+      >(functions, 'generateMappings');
+
+      const result = await generateMappings({ descriptions, pdfText, customCategories: customCategories.map((c) => c.name) });
+
+      // Save card profile
+      const profile: Omit<CardProfile, 'id'> = {
+        cardLabel: newCardLabel.trim(),
+        bankName: result.data.profile.bankName || 'Unknown',
+        cardholders: result.data.profile.cardholders || [],
+        cardholderPatterns: result.data.profile.cardholderPatterns || [],
+        hasSections: result.data.profile.hasSections ?? false,
+        useTwoDateFormat: result.data.profile.useTwoDateFormat ?? true,
+        creditIndicator: result.data.profile.creditIndicator || 'CR',
+        ...(result.data.profile.totalsLabels ? { totalsLabels: result.data.profile.totalsLabels } : {}),
+      };
+      const cardProfileRef = await addDoc(collection(db, 'households', householdId, 'cardProfiles'), profile);
+
+      // Build Claude category lookup
+      const claudeCategories = new Map<string, string>();
+      for (const m of result.data.mappings) {
+        const key = m.merchantPattern?.toLowerCase().trim();
+        if (key && m.category) claudeCategories.set(key, m.category);
+      }
+
+      // Save new mappings using our extractMerchantPattern (skip duplicates)
+      const existingSnap = await getDocs(collection(db, 'households', householdId, 'categoryMappings'));
+      const existingPatterns = new Set(existingSnap.docs.map((d) => String(d.get('merchantPattern'))));
+      const mappingsCol = collection(db, 'households', householdId, 'categoryMappings');
+      let count = 0;
+
+      for (const [pattern, desc] of merchantMap) {
+        if (existingPatterns.has(pattern)) continue;
+        existingPatterns.add(pattern);
+
+        let category = 'Other';
+        const descLower = desc.toLowerCase();
+        const patternWords = pattern.split(/\s+/);
+
+        for (const [claudePattern, claudeCategory] of claudeCategories) {
+          if (
+            descLower.includes(claudePattern) ||
+            claudePattern.includes(pattern) ||
+            patternWords.some((w) => w.length > 2 && claudePattern.includes(w)) ||
+            claudePattern.split(/\s+/).some((w: string) => w.length > 2 && descLower.includes(w))
+          ) {
+            category = claudeCategory;
+            break;
+          }
+        }
+
+        // Don't save "Other" mappings — let the built-in keyword engine handle those
+        if (category === 'Other') continue;
+
+        await addDoc(mappingsCol, { merchantPattern: pattern, category, cardProfileId: cardProfileRef.id });
+        count++;
+      }
+
+      // Re-parse with new profile + all mappings, then save statement & transactions
+      const allMappingsSnap = await getDocs(collection(db, 'households', householdId, 'categoryMappings'));
+      const allMappings = allMappingsSnap.docs.map((d) => d.data() as { merchantPattern: string; category: string });
+
+      // Keep a copy of bytes for re-parse (pdfjs detaches ArrayBuffer)
+      const fileBytes = new Uint8Array(buffer.slice(0));
+      let reParsed = await parseStatement(new Uint8Array(fileBytes), allMappings, profile as CardProfile);
+      if (reParsed.transactions.length === 0) {
+        reParsed = await parseStatement(new Uint8Array(fileBytes), allMappings);
+      }
+
+      let txnCount = 0;
+      // Check for duplicate statement
+      const existingStmtSnap = reParsed.statementDate
+        ? await getDocs(
+            query(
+              collection(db, 'households', householdId, 'statements'),
+              where('statementDate', '==', reParsed.statementDate)
+            )
+          )
+        : null;
+
+      if ((!existingStmtSnap || existingStmtSnap.empty) && reParsed.transactions.length > 0) {
+        const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
+          filename: files[0].name,
+          statementDate: reParsed.statementDate,
+          periodStart: reParsed.periodStart,
+          periodEnd: reParsed.periodEnd,
+          totalBalance: reParsed.totalBalance,
+          uploadedAt: Timestamp.now(),
+          cardProfileId: cardProfileRef.id,
+        });
+
+        const txnCol = collection(db, 'households', householdId, 'transactions');
+        for (let i = 0; i < reParsed.transactions.length; i += 500) {
+          const batch = writeBatch(db);
+          const chunk = reParsed.transactions.slice(i, i + 500);
+          for (const txn of chunk) {
+            const ref = doc(txnCol);
+            batch.set(ref, {
+              statementId: stmtRef.id,
+              transDate: txn.transDate,
+              postingDate: txn.postingDate,
+              description: txn.description,
+              amount: txn.amount,
+              isCredit: txn.isCredit,
+              cardholder: txn.cardholder,
+              category: txn.category,
+              confirmed: txn.confirmed,
+              cardProfileId: cardProfileRef.id,
+            });
+          }
+          await batch.commit();
+        }
+        txnCount = reParsed.transactions.length;
+      }
+
+      const txnMsg = txnCount > 0 ? ` and ${txnCount} transactions imported` : '';
+      setAddCardResult(`${profile.bankName} card added with ${count} new mappings${txnMsg}.`);
+      setAddCardStep('done');
+      fetchCardProfiles();
+    } catch (err) {
+      console.error('Add card error:', err);
+      setAddCardError(err instanceof Error ? err.message : 'Something went wrong.');
+      setAddCardStep('upload');
+    }
+  }, [householdId, newCardLabel, fetchCardProfiles, customCategories]);
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    onDrop,
+    accept: { 'application/pdf': ['.pdf'] },
+    maxFiles: 1,
+    disabled: addCardStep !== 'upload',
+  });
+
+  const startAddCard = () => {
+    setEditingCardId(null);
+    setEditCardError('');
+    setNewCardLabel('');
+    setAddCardError('');
+    setAddCardResult('');
+    setAddCardStep('label');
+  };
+
+  const startEditCard = (p: CardProfile & { id: string }) => {
+    setAddCardStep('idle');
+    setAddCardError('');
+    setAddCardResult('');
+    setEditingCardId(p.id);
+    setEditCardLabel(p.cardLabel);
+    setEditBankName(p.bankName);
+    setEditCardholders(p.cardholders.join(', '));
+    setEditCardholderPatterns(p.cardholderPatterns.join(', '));
+    setEditHasSections(p.hasSections);
+    setEditCardError('');
+  };
+
+  const cancelEditCard = () => {
+    setEditingCardId(null);
+    setEditCardError('');
+  };
+
+  const cancelAddCard = () => {
+    setAddCardStep('idle');
+    setNewCardLabel('');
+    setAddCardError('');
+    setAddCardResult('');
+  };
+
+  const closeAddCardModal = () => {
+    if (addCardStep === 'processing') return;
+    cancelAddCard();
+  };
+
+  const saveEditCard = async () => {
+    if (!editingCardId) return;
+    const label = editCardLabel.trim();
+    if (!label) {
+      setEditCardError('Give your card a name');
+      return;
+    }
+    setEditCardError('');
+    const holders = editCardholders
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const patterns = editCardholderPatterns
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    try {
+      await updateDoc(doc(db, 'households', householdId, 'cardProfiles', editingCardId), {
+        cardLabel: label,
+        bankName: editBankName.trim() || 'Unknown',
+        cardholders: holders,
+        cardholderPatterns: patterns,
+        hasSections: editHasSections,
+      });
+      setEditingCardId(null);
+      fetchCardProfiles();
+    } catch (err) {
+      console.error('Save card error:', err);
+      setEditCardError(err instanceof Error ? err.message : 'Could not save.');
+    }
+  };
+
+  return (
+    <>
+          {/* Card Profiles Section */}
+          <div className="section-head">
+            <div className="section-head-text">
+              <h2 className="mappings-page-section-title">Credit cards</h2>
+              <p className="hint">
+                How each card's statements are read.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm section-head-action"
+              onClick={startAddCard}
+              disabled={addCardStep !== 'idle'}
+            >
+              Add card
+            </button>
+          </div>
+
+          <div className="table-wrapper">
+            <table className="transactions-table mappings-cards-table">
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  <th>Bank</th>
+                  <th>Cardholders</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {cardProfiles.map((p) => (
+                  <tr key={p.id}>
+                    <td className="mapping-cell-primary">
+                      <strong>{p.cardLabel}</strong>
+                    </td>
+                    <td className="mapping-cell-meta">{p.bankName}</td>
+                    <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
+                    <td className="mapping-cell-actions">
+                      <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-destructive"
+                        onClick={() => void removeCard(p.id)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Automatic purchases Section */}
+          <h2 className="mappings-page-section-title">Automatic purchases</h2>
+          <p className="hint">
+                Purchases from BMO alert emails show up as they happen. Your statement upload still checks them.
+              </p>
+          <div className="table-wrapper">
+            <table className="transactions-table fixed-expenses-table">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
+                  <td className="mapping-cell-meta">
+                    {!alertStatus?.connectedAt
+                      ? 'Not set up'
+                      : alertStatus.off
+                        ? 'Off. New alerts are ignored.'
+                      : alertStatus.lastReceivedAt
+                        ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
+                        : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
+                    {alertsQuietDays(alertStatus) !== null && (
+                      <span className="alerts-quiet-note">
+                        Nothing for {alertsQuietDays(alertStatus)} days. If you’ve used your card, the Gmail script may have stopped: open it in Apps Script and run setup again.
+                      </span>
+                    )}
+                  </td>
+                  <td className="mapping-cell-actions">
+                    <div className="summary-email-actions">
+                      {alertStatus?.connectedAt && (
+                        <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-xs"
+                        onClick={openAlertSetup}
+                        disabled={!!alertStatus?.connectedAt}
+                        title={alertStatus?.connectedAt ? 'Already set up. To start over, Disconnect first.' : undefined}
+                      >
+                        Set up
+                      </button>
+                      {alertStatus?.connectedAt && (
+                        <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
+                          <input
+                            type="checkbox"
+                            aria-label="Automatic purchases"
+                            checked={!alertStatus.off}
+                            onChange={(e) => setAlertsOn(e.target.checked)}
+                          />
+                          <span className="fixed-expense-toggle-track" />
+                        </label>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {(alertStatus?.endingsSeen ?? []).map((ending) => {
+                  const owner = cardProfiles.find((p) => p.alertEndings && ending in p.alertEndings);
+                  const value = owner ? `${owner.id}|${owner.alertEndings![ending]}` : '';
+                  return (
+                    <tr key={ending}>
+                      <td className="mapping-cell-primary">Card ending {ending}</td>
+                      <td className="mapping-cell-meta">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
+                      <td className="mapping-cell-actions">
+                        <FilterSelect
+                          value={value}
+                          onChange={(v) => assignCardEnding(ending, v)}
+                          options={[
+                            { value: '', label: 'Not assigned' },
+                            ...cardProfiles.flatMap((p) => p.cardholders.map((name) => ({
+                              value: `${p.id}|${name}`,
+                              label: cardProfiles.length > 1 ? `${name.split(' ')[0] || name} · ${p.cardLabel}` : name,
+                            }))),
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+      <Modal
+        open={alertSetup.open}
+        onClose={() => setAlertSetup({ open: false })}
+        title="Set up automatic purchases"
+        description="Do this once, on a computer, signed in to the Gmail that gets your BMO alerts."
+        panelClassName="modal-panel--alert-setup"
+      >
+        <ModalBodyPanel>
+          <ol className="alert-setup-steps">
+            <li>Copy the script below. It has your household's own key in it, so keep it to yourself.</li>
+            <li>Go to <a href="https://script.google.com/home/projects/create" target="_blank" rel="noreferrer">script.google.com</a> to make a new project. Replace everything in it with the script, then save.</li>
+            <li>In the menu at the top, pick <strong>setup</strong> and press <strong>Run</strong>. Google asks you to allow it to read your Gmail and connect to an outside service. Allow both.</li>
+          </ol>
+          <p className="hint">
+            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. The script is shown once. To start over later, use Disconnect, then Set up.
+          </p>
+          {alertSetup.script ? (
+            <textarea className="alert-setup-script" readOnly value={alertSetup.script} onFocus={(e) => e.currentTarget.select()} aria-label="Gmail script" />
+          ) : alertSetup.making && !alertSetup.error ? (
+            <p className="summary-preview-message">Making your key…</p>
+          ) : (
+            <div className="alert-setup-make">
+              {alertSetup.error && <p className="summary-preview-message summary-preview-message--error">{alertSetup.error}</p>}
+              <button type="button" className="btn btn-save" onClick={makeAlertScript}>Make my script</button>
+            </div>
+          )}
+        </ModalBodyPanel>
+        <div className="edit-card-panel-actions">
+          <button type="button" className="btn" disabled={!alertSetup.script} onClick={copyAlertScript}>
+            {alertSetup.copied ? 'Copied' : 'Copy script'}
+          </button>
+          <button type="button" className="btn btn-save" onClick={() => setAlertSetup({ open: false })}>Done</button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={addCardStep !== 'idle'}
+        onClose={closeAddCardModal}
+        title={
+          addCardStep === 'label'
+            ? 'Add card'
+            : addCardStep === 'upload'
+              ? 'Upload statement'
+              : addCardStep === 'processing'
+                ? 'Adding card…'
+                : 'Card added'
+        }
+        description={
+          addCardStep === 'label'
+            ? 'Name this card, then upload a sample statement so we can learn its format.'
+            : addCardStep === 'upload'
+              ? `PDF for “${newCardLabel}”.`
+              : addCardStep === 'processing'
+                ? 'Analyzing statement format and merchants…'
+                : undefined
+        }
+        panelClassName="modal-panel--add-card"
+        closeOnBackdropClick={addCardStep !== 'processing'}
+        showCloseButton={addCardStep !== 'processing'}
+      >
+        {addCardStep === 'label' && (
+          <>
+            <ModalBodyPanel>
+              <div className="edit-card-panel-fields">
+                <label className="edit-card-field">
+                  <span className="edit-card-field-label">Card name</span>
+                  <input
+                    type="text"
+                    className="household-input"
+                    placeholder="e.g. TD Visa"
+                    value={newCardLabel}
+                    onChange={(e) => setNewCardLabel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newCardLabel.trim()) {
+                        setAddCardError('');
+                        setAddCardStep('upload');
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </ModalBodyPanel>
+            <div className="edit-card-panel-actions">
+              <button type="button" className="btn" onClick={cancelAddCard}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-save"
+                onClick={() => {
+                  if (!newCardLabel.trim()) {
+                    setAddCardError('Give your card a name');
+                    return;
+                  }
+                  setAddCardError('');
+                  setAddCardStep('upload');
+                }}
+              >
+                Next
+              </button>
+            </div>
+            {addCardError && <p className="login-error household-inline-error edit-card-panel-error">{addCardError}</p>}
+          </>
+        )}
+        {addCardStep === 'upload' && (
+          <>
+            <ModalBodyPanel>
+              <div
+                {...getRootProps()}
+                className={`dropzone add-card-dropzone ${isDragActive ? 'active' : ''}`}
+              >
+                <input {...getInputProps()} />
+                <div className="dropzone-content">
+                  <p>{isDragActive ? 'Drop here...' : 'Drag & drop a statement PDF'}</p>
+                </div>
+              </div>
+            </ModalBodyPanel>
+            <div className="edit-card-panel-actions">
+              <button type="button" className="btn" onClick={cancelAddCard}>
+                Cancel
+              </button>
+            </div>
+            {addCardError && <p className="login-error household-inline-error edit-card-panel-error">{addCardError}</p>}
+          </>
+        )}
+        {addCardStep === 'processing' && (
+          <ModalBodyPanel>
+            <div className="onboarding-processing">
+              <div className="upload-spinner" />
+              <p>This may take a moment.</p>
+            </div>
+          </ModalBodyPanel>
+        )}
+        {addCardStep === 'done' && (
+          <>
+            <ModalBodyPanel>
+              <p className="add-card-success modal-add-card-done-msg">{addCardResult}</p>
+            </ModalBodyPanel>
+            <div className="edit-card-panel-actions">
+              <button type="button" className="btn btn-save" onClick={cancelAddCard}>
+                Done
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={editingCardId !== null}
+        onClose={cancelEditCard}
+        title="Editing this card"
+        description="Re-upload statements after changing parser settings for them to take effect."
+      >
+        <ModalBodyPanel>
+          <div className="edit-card-panel-fields">
+            <label className="edit-card-field">
+              <span className="edit-card-field-label">Card</span>
+              <input
+                type="text"
+                className="household-input"
+                value={editCardLabel}
+                onChange={(e) => setEditCardLabel(e.target.value)}
+              />
+            </label>
+            <label className="edit-card-field">
+              <span className="edit-card-field-label">Bank</span>
+              <input
+                type="text"
+                className="household-input"
+                value={editBankName}
+                onChange={(e) => setEditBankName(e.target.value)}
+              />
+            </label>
+            <label className="edit-card-field">
+              <span className="edit-card-field-label">Cardholders</span>
+              <input
+                type="text"
+                className="household-input"
+                placeholder="Comma-separated names, e.g. Alex Morgan, Sam Lee"
+                value={editCardholders}
+                onChange={(e) => setEditCardholders(e.target.value)}
+              />
+            </label>
+            <label className="edit-card-field">
+              <span className="edit-card-field-label">Statement patterns</span>
+              <input
+                type="text"
+                className="household-input"
+                placeholder="Exact text from PDF, e.g. MR ALEX MORGAN, MS SAM LEE"
+                value={editCardholderPatterns}
+                onChange={(e) => setEditCardholderPatterns(e.target.value)}
+              />
+              <span className="edit-card-field-hint">The exact names as printed on the statement, used to split transactions by cardholder.</span>
+            </label>
+            <label className="joint-card-toggle">
+              <input
+                type="checkbox"
+                checked={editHasSections}
+                onChange={(e) => setEditHasSections(e.target.checked)}
+              />
+              <span>Statement has separate sections per cardholder</span>
+            </label>
+          </div>
+        </ModalBodyPanel>
+        <div className="edit-card-panel-actions">
+          <button type="button" className="btn" onClick={cancelEditCard}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-save" onClick={() => void saveEditCard()}>
+            Save changes
+          </button>
+        </div>
+        {editCardError && (
+          <p className="login-error household-inline-error edit-card-panel-error">{editCardError}</p>
+        )}
+      </Modal>
+
+    </>
+  );
+}

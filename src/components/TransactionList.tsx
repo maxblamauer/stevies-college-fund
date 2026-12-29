@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDialogs } from './ui/dialogContext';
 import { isPayment } from '../lib/payments';
 import { matchesSearch } from '../lib/txnSearch';
 import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
@@ -11,7 +12,8 @@ import { FilterSelect } from './ui/FilterSelect';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import type { StevieMoodReport } from '../lib/stevieMood';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Check, Lock, Search, X } from 'lucide-react';
+import { Check, Download, Lock, Search, X } from 'lucide-react';
+import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
 import { cycleProgress, sameDayIn, shortDay } from '../lib/cycle';
@@ -213,6 +215,13 @@ export function TransactionList({
   // Tidy store names ("NO FRILLS #3121 HAMILTON ON" → "No Frills"); the statement's own line stays underneath
   const nameOf = useMemo(() => merchantNamer(allTransactions), [allTransactions]);
 
+  // Downloads exactly what's in view, named after the statement or year
+  const exportCsv = () => {
+    const stmt = statements.find((x) => x.id === filter.statement);
+    const label = stmt ? statementDropdownLabel(stmt, monthBasis) : selectedYear;
+    downloadCsv(toCsv(transactions, (d) => nameOf(d, d)), csvFileName(label));
+  };
+
   // Rows confirmed while looking at unconfirmed ones stay on screen until the filter changes,
   // so they don't vanish mid-review
   const [justConfirmed, setJustConfirmed] = useState<Set<string>>(() => new Set());
@@ -354,6 +363,7 @@ export function TransactionList({
   });
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable.map((t) => t.id)));
   const [bulkBusy, setBulkBusy] = useState(false);
+  const dialogs = useDialogs();
   /** Each store's rule, once per store */
   const saveRulesFor = async (rows: Transaction[], category?: string) => {
     const seen = new Set<string>();
@@ -377,7 +387,7 @@ export function TransactionList({
       onUpdate();
     } catch (err) {
       console.error('Bulk update failed:', err);
-      alert('Could not save those changes. Please try again.');
+      dialogs.notify('Couldn’t save those changes. Try again.');
     } finally {
       setBulkBusy(false);
     }
@@ -612,7 +622,7 @@ export function TransactionList({
                   const cardSuffix = card ? ` · ${card.cardLabel}` : '';
                   return {
                     value: s.id,
-                    label: `${statementDropdownLabel(s, monthBasis)}${s.status === 'in-progress' ? ' (in progress)' : ''}${cardSuffix}`,
+                    label: `${statementDropdownLabel(s, monthBasis)}${cardSuffix}`,
                   };
                 }),
             ]}
@@ -697,6 +707,7 @@ export function TransactionList({
         </div>
       )}
 
+      <div className="txn-search-row">
       <div className="txn-search">
         <Search size={15} aria-hidden="true" />
         <input
@@ -711,6 +722,17 @@ export function TransactionList({
             <X size={14} />
           </button>
         )}
+      </div>
+        <button
+          type="button"
+          className="btn txn-export"
+          disabled={transactions.length === 0}
+          onClick={exportCsv}
+          title="Download what's shown as a spreadsheet file"
+        >
+          <Download size={15} aria-hidden="true" />
+          <span>Export</span>
+        </button>
       </div>
 
       {/* Only for one statement: across all of them the count is noise */}
