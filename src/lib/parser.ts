@@ -3,6 +3,7 @@ import { categorizeTransaction } from './categorize';
 import type { CategoryMapping } from './categorize';
 import { reconcileBillingPeriod } from './statementPeriod';
 import type { CardProfile } from '../types';
+import { isPaymentLine } from './payments';
 
 GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.mjs',
@@ -445,10 +446,7 @@ function parseGeneric(text: string, mappings: CategoryMapping[]): ParsedStatemen
   };
 }
 
-/** "PAYMENT RECEIVED - THANK YOU", "PRE-AUTHORIZED PAYMENT - THANK YOU" */
-function isPaymentLine(desc: string): boolean {
-  return /\bPAYMENT\b.*\bTHANK\s*YOU\b|^PAYMENT\s+RECEIVED\b/i.test(desc);
-}
+
 
 function buildTransaction(
   dateStr1: string,

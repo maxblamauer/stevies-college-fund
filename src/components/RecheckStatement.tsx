@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isPayment } from '../lib/payments';
 import { useDropzone } from 'react-dropzone';
 import { collection, doc, getDocs, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -55,11 +56,11 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
         return;
       }
       const savedDocs = await transactionsOfStatements(db, householdId, [statement.id]);
-      const saved: SavedLine[] = savedDocs.map((d) => {
+      const saved: SavedLine[] = savedDocs.filter((d) => !isPayment(d.data())).map((d) => {
         const t = d.data();
         return { id: d.id, transDate: t.transDate, postingDate: t.postingDate ?? t.transDate, description: t.description ?? '', amount: t.amount, isCredit: !!t.isCredit };
       });
-      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions), check: read.check, endings: parsed.cardEndings, byClaude: read.readBy === 'claude', labels: read.learnedLabels });
+      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions.filter((t) => !isPayment(t))), check: read.check, endings: parsed.cardEndings, byClaude: read.readBy === 'claude', labels: read.learnedLabels });
     } catch (err) {
       console.error('Re-check failed:', err);
       setState({ step: 'error', text: 'Couldn’t read that PDF. Try again, or pick a different file.' });

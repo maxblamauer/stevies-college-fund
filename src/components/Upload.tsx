@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isPayment } from '../lib/payments';
 import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy, updateDoc } from 'firebase/firestore';
@@ -208,7 +209,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           ...(selectedProfileId ? { cardProfileId: selectedProfileId } : {}),
         });
 
-        const reconciled = reconcile(live, parsed.transactions);
+        const reconciled = reconcile(live, parsed.transactions.filter((t) => !isPayment(t)));
         const lines = reconciled.lines;
         const txnCol = collection(db, 'households', householdId, 'transactions');
         for (let i = 0; i < lines.length; i += 500) {

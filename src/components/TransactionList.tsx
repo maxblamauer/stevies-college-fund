@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isPayment } from '../lib/payments';
 import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, addDoc, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
@@ -155,6 +156,7 @@ export function TransactionList({
     const snap = await (fromCache ? getDocsFromCache : getDocs)(collection(db, 'households', householdId, 'transactions'));
     const all = snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Transaction))
+      .filter((t) => !isPayment(t))
       .sort((a, b) => b.transDate.localeCompare(a.transDate));
     setAllTransactions(all);
     return snap.size;
