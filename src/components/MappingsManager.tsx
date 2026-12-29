@@ -136,7 +136,7 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
   };
   // Automatic purchases: BMO alert emails, sent by a script in Gmail
   const [alertStatus, setAlertStatus] = useState<AlertStatus | null>(null);
-  const [alertSetup, setAlertSetup] = useState<{ open: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
+  const [alertSetup, setAlertSetup] = useState<{ open: boolean; making?: boolean; script?: string; error?: string; copied?: boolean }>({ open: false });
   const [alertBusy, setAlertBusy] = useState(false);
   const loadAlertStatus = useCallback(async () => {
     try {
@@ -147,8 +147,10 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
     }
   }, [householdId]);
   useEffect(() => { loadAlertStatus(); }, [loadAlertStatus]);
-  const openAlertSetup = async () => {
-    setAlertSetup({ open: true });
+  // Opening the window only shows the steps; a new key (which stops any old script) is made on request
+  const openAlertSetup = () => setAlertSetup({ open: true });
+  const makeAlertScript = async () => {
+    setAlertSetup({ open: true, making: true });
     try {
       const call = httpsCallable<void, { key: string }>(functions, 'createAlertConnection');
       const { data } = await call();
@@ -1024,10 +1026,18 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
           </p>
           {alertSetup.script ? (
             <textarea className="alert-setup-script" readOnly value={alertSetup.script} onFocus={(e) => e.currentTarget.select()} aria-label="Gmail script" />
+          ) : alertSetup.making && !alertSetup.error ? (
+            <p className="summary-preview-message">Making your key…</p>
           ) : (
-            <p className={`summary-preview-message${alertSetup.error ? ' summary-preview-message--error' : ''}`}>
-              {alertSetup.error ?? 'Making your key…'}
-            </p>
+            <div className="alert-setup-make">
+              {alertSetup.error && <p className="summary-preview-message summary-preview-message--error">{alertSetup.error}</p>}
+              {alertStatus?.connectedAt && (
+                <p className="hint">You're already connected. Making a new script stops the one in your Gmail working until you paste the new one in.</p>
+              )}
+              <button type="button" className="btn btn-save" onClick={makeAlertScript}>
+                {alertStatus?.connectedAt ? 'Make a new script' : 'Make my script'}
+              </button>
+            </div>
           )}
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
