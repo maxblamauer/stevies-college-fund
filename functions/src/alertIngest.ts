@@ -36,7 +36,7 @@ export type AlertReader = (text: string, categories: string[]) => Promise<ReadAl
 
 export type IngestResult =
   | { status: 'added'; transactionId: string }
-  | { status: 'duplicate' | 'ignored' | 'not-bmo' | 'already-on-statement' | 'no-card' };
+  | { status: 'duplicate' | 'ignored' | 'not-bmo' | 'already-on-statement' | 'no-card' | 'off' };
 
 /* ── Connecting a Gmail script ── */
 
@@ -77,6 +77,8 @@ export async function ingestAlertEmail(db: Firestore, householdId: string, email
   if (!isBmoSender(email.from)) return { status: 'not-bmo' };
 
   const household = db.doc(`households/${householdId}`);
+  // Switched off in Settings: drop it, and don't remember it, so nothing is added while it's off
+  if ((await household.get()).get('alerts.off') === true) return { status: 'off' };
   const seen = household.collection('alertEmails').doc(hashKey(email.id).slice(0, 32));
   try {
     await seen.create({ receivedAt: email.date, createdAt: FieldValue.serverTimestamp() });

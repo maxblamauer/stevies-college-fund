@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
-import { collection, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, query, orderBy } from 'firebase/firestore';
 import { withTimeout } from '../lib/withTimeout';
 import { StevieLoader } from './ui/StevieLoader';
 import { db } from '../firebase';
@@ -139,6 +139,8 @@ export function Dashboard({
   const [fetchedTransactions, setAllTransactions] = useState<TransactionDoc[]>([]);
   // Purchases from bank alerts that no statement covers yet
   const [liveStatements, setLiveStatements] = useState<StatementInfo[]>([]);
+  // Settings › Automatic purchases switched off: don't show them
+  const [alertsOff, setAlertsOff] = useState(false);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<FixedExpense[]>([]);
   const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
@@ -168,16 +170,18 @@ export function Dashboard({
       return Promise.all([
         get(stmtQuery), get(col('transactions')), get(col('cardProfiles')),
         optional('fixedExpenses'), optional('incomeSources'), optional('budgetGoals'),
+        (fromCache ? getDocFromCache : getDoc)(doc(db, 'households', householdId)).catch(() => null),
       ]);
     };
 
-    const apply = ([stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap]: Awaited<ReturnType<typeof fetchAll>>) => {
+    const apply = ([stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap, houseSnap]: Awaited<ReturnType<typeof fetchAll>>) => {
       if (!alive) return;
       const stmts = stmtSnap.docs
         .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
         .filter((s) => s.periodStart && s.periodEnd);
       setStatements(stmts.filter((s) => s.status !== 'in-progress'));
       setLiveStatements(stmts.filter((s) => s.status === 'in-progress'));
+      setAlertsOff(houseSnap?.get('alerts.off') === true);
       setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc));
       setCardProfiles(cpSnap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
       setFixedExpenses(feSnap ? feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)) : []);
@@ -217,7 +221,7 @@ export function Dashboard({
     () => fetchedTransactions.filter((t) => !liveIds.has(t.statementId)),
     [fetchedTransactions, liveIds],
   );
-  const soFar = useMemo(() => liveStatements
+  const soFar = useMemo(() => (alertsOff ? [] : liveStatements)
     .filter((s) => !selectedCard || s.cardProfileId === selectedCard)
     .map((s) => {
       const txns = fetchedTransactions
@@ -227,7 +231,7 @@ export function Dashboard({
         : excludeReimbursed && t.partialPayAmount != null && t.partialPayAmount > 0 ? t.partialPayAmount : t.amount), 0);
       return { statement: s, txns, total };
     })
-    .filter((x) => x.txns.length > 0), [liveStatements, fetchedTransactions, selectedCard, cardholder, excludeReimbursed]);
+    .filter((x) => x.txns.length > 0), [alertsOff, liveStatements, fetchedTransactions, selectedCard, cardholder, excludeReimbursed]);
 
   // Scope everything to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(

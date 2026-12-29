@@ -20,7 +20,7 @@ import alertScriptTemplate from '../../scripts/gmail-alerts.gs?raw';
 /** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
 const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
 
-interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[] }
+interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
 
 function whenText(t?: Timestamp): string {
   if (!t) return '';
@@ -177,6 +177,16 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
       alert(summaryErrorText(err));
     } finally {
       setAlertBusy(false);
+    }
+  };
+  const setAlertsOn = async (on: boolean) => {
+    setAlertStatus((a) => ({ ...a, off: !on }));
+    try {
+      await updateDoc(doc(db, 'households', householdId), { 'alerts.off': !on });
+    } catch (err) {
+      console.error('Failed to save automatic purchases setting:', err);
+      setAlertStatus((a) => ({ ...a, off: on }));
+      alert('Could not save that setting. Please try again.');
     }
   };
   /** Whose card an alert's last four digits are: saved on that card, and filled in on purchases already added */
@@ -939,6 +949,8 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
               <td className="mapping-cell-meta">
                 {!alertStatus?.connectedAt
                   ? 'Not set up'
+                  : alertStatus.off
+                    ? 'Off. New alerts are ignored and the dashboard doesn’t show purchases so far.'
                   : alertStatus.lastReceivedAt
                     ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
                     : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
@@ -951,6 +963,17 @@ export function MappingsManager({ householdId, blurAmounts, onBlurAmountsChange,
                   <button type="button" className="btn btn-xs" onClick={openAlertSetup}>
                     {alertStatus?.connectedAt ? 'Set up again' : 'Set up'}
                   </button>
+                  {alertStatus?.connectedAt && (
+                    <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
+                      <input
+                        type="checkbox"
+                        aria-label="Automatic purchases"
+                        checked={!alertStatus.off}
+                        onChange={(e) => setAlertsOn(e.target.checked)}
+                      />
+                      <span className="fixed-expense-toggle-track" />
+                    </label>
+                  )}
                 </div>
               </td>
             </tr>

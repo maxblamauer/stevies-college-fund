@@ -63,6 +63,14 @@ describe('ingestAlertEmail', () => {
     expect((await db.collection(`households/${HID}/transactions`).get()).size).toBe(0);
   });
 
+  it('adds nothing while switched off in Settings', async () => {
+    await db.doc(`households/${HID}`).set({ alerts: { off: true } }, { merge: true });
+    expect((await ingestAlertEmail(db, HID, email(), read())).status).toBe('off');
+    expect((await db.collection(`households/${HID}/transactions`).get()).size).toBe(0);
+    await db.doc(`households/${HID}`).set({ alerts: { off: false } }, { merge: true });
+    expect((await ingestAlertEmail(db, HID, email(), read())).status).toBe('added');
+  });
+
   it('skips a late alert for a purchase already on a statement', async () => {
     const result = await ingestAlertEmail(db, HID, email({ date: '2026-12-02T17:00:00Z' }), read());
     expect(result.status).toBe('already-on-statement');
