@@ -12,7 +12,7 @@ export interface ModalProps {
   /** Shown in the header; also used for `aria-labelledby`. */
   title?: string;
   /** Muted subtitle under the title. */
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
   /** Extra class on the scrollable panel (width, etc.). */
   panelClassName?: string;

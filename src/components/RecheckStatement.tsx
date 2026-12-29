@@ -169,7 +169,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
                 <span className="recon-mark" aria-hidden="true">~</span>
                 <span>
                   {plural(review.result.corrected.length, 'line')} to correct
-                  <span className="recon-detail">
+                  <span className="recon-detail money">
                     {review.result.corrected.slice(0, 5).map((c) => `${c.to.description}: ${money(c.from.amount)} \u2192 ${money(c.to.amount)}`).join(' \u00b7 ')}
                     {review.result.corrected.length > 5 ? ` and ${review.result.corrected.length - 5} more` : ''}
                   </span>
@@ -180,8 +180,8 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
               <li>
                 <span className="recon-mark" aria-hidden="true">+</span>
                 <span>
-                  {plural(review.result.missing.length, 'missing line')} to add ({money(review.result.missing.reduce((s, t) => s + (t.isCredit ? -t.amount : t.amount), 0))})
-                  <span className="recon-detail">
+                  {plural(review.result.missing.length, 'missing line')} to add (<span className="money">{money(review.result.missing.reduce((s, t) => s + (t.isCredit ? -t.amount : t.amount), 0))}</span>)
+                  <span className="recon-detail money">
                     {review.result.missing.slice(0, 5).map((t) => `${t.description}: ${money(t.amount)}${t.isCredit ? ' credit' : ''}`).join(' \u00b7 ')}
                     {review.result.missing.length > 5 ? ` and ${review.result.missing.length - 5} more` : ''}
                   </span>
@@ -193,7 +193,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
                 <span className="recon-mark" aria-hidden="true">?</span>
                 <span>
                   {plural(review.result.extra.length, 'saved line')} not on the statement (added by hand, or read wrong before)
-                  <span className="recon-detail">
+                  <span className="recon-detail money">
                     {review.result.extra.slice(0, 5).map((t) => `${t.description}: ${money(t.amount)}`).join(' \u00b7 ')}
                   </span>
                   <label className="recheck-remove">

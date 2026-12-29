@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useBlurAmounts } from '../../lib/blurContext';
 /**
  * Charts for the theme dashboards. Plain SVG and HTML sized to their container,
  * drawn to one spec: 2px gaps between touching marks, 4px rounded data ends,
@@ -355,6 +356,7 @@ export function CategoryGrid({
   onSelect?: (name: string) => void;
   fmt: (n: number) => string;
 }) {
+  const blurOn = useBlurAmounts();
   // Shade each cell between the row's quietest and busiest month
   const shade = (v: number, min: number, max: number) => (v <= 0 ? 0 : 8 + (max > min ? (v - min) / (max - min) : 1) * 64);
   return (
@@ -390,7 +392,7 @@ export function CategoryGrid({
                       key={labels[i]}
                       className={`${i === selected ? 'is-on ' : ''}${pct >= 56 ? 'is-strong' : ''}`}
                       style={pct ? { background: `color-mix(in oklab, var(--chart-accent) ${pct.toFixed(0)}%, transparent)` } : undefined}
-                      title={`${r.name}, ${labels[i]}: ${fmt(v)}`}
+                      title={blurOn ? `${r.name}, ${labels[i]}` : `${r.name}, ${labels[i]}: ${fmt(v)}`}
                     >
                       {v > 0 ? money0(v) : '–'}
                     </td>
@@ -409,6 +411,7 @@ export function CategoryGrid({
 /* ── Segmented bar: one whole split into parts, with its legend ── */
 
 export function SegmentBar({ parts, total, fmt }: { parts: { name: string; value: number; color: string }[]; total: number; fmt: (n: number) => string }) {
+  const blurOn = useBlurAmounts();
   if (total <= 0) return null;
   return (
     <div>
@@ -416,7 +419,7 @@ export function SegmentBar({ parts, total, fmt }: { parts: { name: string; value
         {parts.filter((p) => p.value > 0).map((p) => {
           const pct = (p.value / total) * 100;
           return (
-            <span key={p.name} style={{ flexGrow: p.value, background: p.color }} title={`${p.name}: ${fmt(p.value)}`}>
+            <span key={p.name} style={{ flexGrow: p.value, background: p.color }} title={blurOn ? p.name : `${p.name}: ${fmt(p.value)}`}>
               {pct >= 12 && <span className="vz-seg-label">{pct.toFixed(0)}%</span>}
             </span>
           );

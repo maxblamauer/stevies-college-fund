@@ -656,17 +656,21 @@ const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigi
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** After a statement replaces the month's alert purchases: what matched and what changed. */
+/** An amount that blurs with Blur amounts on */
+const M = ({ n }: { n: number }) => <span className="money">{money(n)}</span>;
+
 /** The lines found don't add up to the statement's totals: some were probably missed */
 function TotalsWarning({ check }: { check: TotalsCheck }) {
-  const parts = [
-    check.purchases && check.purchases.statement !== check.purchases.found
-      ? `purchases come to ${money(check.purchases.statement)} on the statement, ${money(check.purchases.found)} here` : '',
-    check.credits && check.credits.statement !== check.credits.found
-      ? `payments and credits come to ${money(check.credits.statement)} on the statement, ${money(check.credits.found)} here` : '',
-  ].filter(Boolean);
+  const parts: ReactNode[] = [];
+  if (check.purchases && check.purchases.statement !== check.purchases.found) {
+    parts.push(<>purchases come to <M n={check.purchases.statement} /> on the statement, <M n={check.purchases.found} /> here</>);
+  }
+  if (check.credits && check.credits.statement !== check.credits.found) {
+    parts.push(<>payments and credits come to <M n={check.credits.statement} /> on the statement, <M n={check.credits.found} /> here</>);
+  }
   return (
     <p className="totals-warning" role="alert">
-      This doesn’t add up: {parts.join('; ')}. Some lines may have been missed. Compare with your statement and add anything missing in Transactions.
+      This doesn’t add up: {parts.map((p, i) => <span key={i}>{i > 0 && '; '}{p}</span>)}. Some lines may have been missed. Compare with your statement and add anything missing in Transactions.
     </p>
   );
 }
@@ -683,7 +687,7 @@ function ReconSummary({ summary: s }: { summary: Reconciled<never>['summary'] })
     });
   }
   const only = [
-    s.statementOnly.refunds ? `${plural(s.statementOnly.refunds, 'refund')} (\u2212${money(s.statementOnly.refundTotal)})` : '',
+    s.statementOnly.refunds ? plural(s.statementOnly.refunds, 'refund') : '',
     s.statementOnly.other ? `${plural(s.statementOnly.other, 'other charge')} (fees, interest, under $1)` : '',
   ].filter(Boolean);
   if (only.length) rows.push({ mark: '+', text: `Only on the statement: ${only.join(', ')}` });
@@ -702,7 +706,7 @@ function ReconSummary({ summary: s }: { summary: Reconciled<never>['summary'] })
           <span className="recon-mark" aria-hidden="true">{r.mark}</span>
           <span>
             {r.text}
-            {r.detail && <span className="recon-detail">{r.detail.join(' \u00b7 ')}</span>}
+            {r.detail && <span className="recon-detail money">{r.detail.join(' \u00b7 ')}</span>}
           </span>
         </li>
       ))}

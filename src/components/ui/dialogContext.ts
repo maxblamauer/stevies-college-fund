@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 
 /**
  * The app's own confirm window and error message, in place of the browser's grey pop-ups.
@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react';
  */
 export interface ConfirmOptions {
   title: string;
-  body: string;
+  body: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
 }

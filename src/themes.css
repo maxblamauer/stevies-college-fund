@@ -1685,3 +1685,14 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   background: color-mix(in srgb, var(--accent) 13%, var(--bg-card));
 }
 .alerts-quiet-note { display: block; margin-top: 4px; color: var(--red); font-size: 12px; }
+
+/* Blur amounts (Settings › Household › Preferences): anything marked as money, wherever it's drawn — pages, windows and messages.
+   The class sits on <body>, so windows (drawn outside the page) are covered too. */
+.blur-amounts .money {
+  filter: blur(6px);
+  user-select: none;
+}
+/* An amount box shows its number while you type in it */
+.blur-amounts input.money:focus { filter: none; }
+/* The monthly summary preview is one picture of the email */
+.blur-amounts .summary-preview-frame iframe { filter: blur(6px); }

@@ -663,7 +663,7 @@ export function TransactionList({
                 <div className="monthly-summary-cell">
                   <span className="monthly-summary-label">{primaryLabel}</span>
                   <span className="monthly-summary-value">{fmtMoney(currentStatementSpending)}</span>
-                  {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: {fmtMoney(currentStatementSpending - totalRefunds)}</span>}
+                  {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: <span className="money">{fmtMoney(currentStatementSpending - totalRefunds)}</span></span>}
                   {!totalRefunds && <span className="monthly-summary-detail">{chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}{primarySubtitle ? `, ${primarySubtitle.replace(/ · /g, ', ')}` : ''}</span>}
                 </div>
                 {showPrev && (
@@ -674,7 +674,7 @@ export function TransactionList({
                       <span className="monthly-summary-detail" style={{ color: trendPct <= 0 ? 'var(--green)' : 'var(--red)' }}>
                         {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}% {liveOpen ? 'so far' : 'this statement'}
                         {liveOpen && prevFullSpending !== null && (
-                          <span className="txn-summary-aside"> · {fmtMoney(prevFullSpending)} by its end</span>
+                          <span className="txn-summary-aside"> · <span className="money">{fmtMoney(prevFullSpending)}</span> by its end</span>
                         )}
                       </span>
                     )}
@@ -875,7 +875,9 @@ export function TransactionList({
                 <td className="txn-status-cell">
                   <span className="status-cell-wrapper">
                     <span className={getStatusValue(txn) === 'confirmed' ? 'status-quiet' : `${getStatusValue(txn)}-badge`}>
-                      {getStatusLabel(txn)}
+                      {getStatusValue(txn) === 'partial'
+                        ? <>Partial <span className="money">${txn.partialPayAmount!.toFixed(2)}</span></>
+                        : getStatusLabel(txn)}
                     </span>
                     {!locked && <select
                       className="status-overlay-select"
@@ -968,14 +970,14 @@ export function TransactionList({
             open={!!editingPartialPay}
             onClose={() => setEditingPartialPay(null)}
             title="Partial pay"
-            description={txn ? `${txn.description} — ${fmtMoney(txn.amount)}` : ''}
+            description={txn ? <>{txn.description} — <span className="money">{fmtMoney(txn.amount)}</span></> : ''}
           >
             <ModalBodyPanel>
               <label className="partial-pay-field">
                 <span className="partial-pay-field-label">Amount you paid</span>
                 <input
                   type="number"
-                  className="partial-pay-input"
+                  className="partial-pay-input money"
                   value={partialPayInput}
                   onChange={(e) => setPartialPayInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -990,7 +992,7 @@ export function TransactionList({
               </label>
               {txn && partialPayInput && !isNaN(parseFloat(partialPayInput)) && parseFloat(partialPayInput) > 0 && parseFloat(partialPayInput) < txn.amount && (
                 <p className="partial-pay-summary">
-                  {fmtMoney(txn.amount - parseFloat(partialPayInput))} will count as reimbursed
+                  <span className="money">{fmtMoney(txn.amount - parseFloat(partialPayInput))}</span> will count as reimbursed
                 </p>
               )}
             </ModalBodyPanel>
@@ -1014,7 +1016,7 @@ export function TransactionList({
             <ModalBodyPanel>
               <p className="modal-confirm-detail">
                 {deleteTxn
-                  ? `"${deleteTxn.description}" (${formatTxnAmount(deleteTxn.amount, deleteTxn.isCredit)}) will be permanently removed.`
+                  ? <>“{deleteTxn.description}” (<span className="money">{formatTxnAmount(deleteTxn.amount, deleteTxn.isCredit)}</span>) will be permanently removed.</>
                   : 'This transaction will be permanently removed.'}
               </p>
             </ModalBodyPanel>

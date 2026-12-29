@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
+import { useBlurAmounts } from '../lib/blurContext';
 import { ResponsivePie, type PieCustomLayerProps } from '@nivo/pie';
 import { ResponsiveLine } from '@nivo/line';
 import { ResponsiveBar } from '@nivo/bar';
@@ -137,6 +138,7 @@ export function Dashboard({
   excludeReimbursed,
   monthBasis,
 }: Props) {
+  const blurOn = useBlurAmounts();
   const { appearance, themeId, setThemeId } = useTheme();
   const colorOf = (category: string) => categoryColor(category);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -882,7 +884,7 @@ export function Dashboard({
               {
                 label: 'Top category',
                 value: topGroup ? topGroup.name : '--',
-                detail: topGroup ? fmtMoney(topGroupNet) : undefined,
+                detailHighlight: topGroup ? fmtMoney(topGroupNet) : undefined,
               },
             ];
 
@@ -925,7 +927,8 @@ export function Dashboard({
               monthlyRows.push({
                 label: 'Total spending',
                 value: fmtMoney(totalMonthly),
-                detail: `Fixed: ${fmtMoney(fixedMonthly)}`,
+                detail: 'Fixed: ',
+                detailHighlight: fmtMoney(fixedMonthly),
               });
               monthlyRows.push({
                 label: 'Refunds',
@@ -947,7 +950,7 @@ export function Dashboard({
                     <div key={c.label} className="monthly-summary-cell">
                       <span className="monthly-summary-label">{c.label}</span>
                       <span className="monthly-summary-value" style={c.valueColor ? { color: c.valueColor } : undefined}>{c.value}</span>
-                      {c.detail && <span className="monthly-summary-detail">{c.detail}{c.detailHighlight && <span style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</span>}
+                      {(c.detail || c.detailHighlight) && <span className="monthly-summary-detail">{c.detail}{c.detailHighlight && <span className="money" style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</span>}
                     </div>
                   ))}
                 </div>
@@ -1224,14 +1227,14 @@ export function Dashboard({
                         <div className="category-bar-track">
                           <div className="category-bar-fill" style={{ width: `${(group.total / maxTotal) * 100}%`, background: group.color }}>
                             {reimbPct > 0 && (
-                              <div className="category-bar-reimb" style={{ width: `${reimbPct}%` }} title={`${fmtMoney(reimb)} refunded/reimbursed`} />
+                              <div className="category-bar-reimb" style={{ width: `${reimbPct}%` }} title={blurOn ? undefined : `${fmtMoney(reimb)} refunded/reimbursed`} />
                             )}
                           </div>
                           {budgetLimit !== undefined && (
                             <div
                               className={`budget-marker ${group.total > budgetLimit ? 'budget-marker--over' : ''}`}
                               style={{ left: `${Math.min((budgetLimit / maxTotal) * 100, 100)}%` }}
-                              title={`Budget: ${fmtMoney(budgetLimit)}`}
+                              title={blurOn ? undefined : `Budget: ${fmtMoney(budgetLimit)}`}
                             />
                           )}
                         </div>
@@ -1280,14 +1283,14 @@ export function Dashboard({
                         <div className="category-bar-track">
                           <div className="category-bar-fill" style={{ width: `${(group.total / maxTotal) * 100}%`, background: group.color }}>
                             {groupReimbPct > 0 && (
-                              <div className="category-bar-reimb" style={{ width: `${groupReimbPct}%` }} title={`${fmtMoney(groupReimb)} reimbursed`} />
+                              <div className="category-bar-reimb" style={{ width: `${groupReimbPct}%` }} title={blurOn ? undefined : `${fmtMoney(groupReimb)} reimbursed`} />
                             )}
                           </div>
                           {groupBudget !== undefined && (
                             <div
                               className={`budget-marker ${group.total > groupBudget ? 'budget-marker--over' : ''}`}
                               style={{ left: `${Math.min((groupBudget / maxTotal) * 100, 100)}%` }}
-                              title={`Budget: ${fmtMoney(groupBudget)}`}
+                              title={blurOn ? undefined : `Budget: ${fmtMoney(groupBudget)}`}
                             />
                           )}
                         </div>
@@ -1323,14 +1326,14 @@ export function Dashboard({
                                 <div className="category-bar-track">
                                   <div className="category-bar-fill" style={{ width: `${(child.total / maxTotal) * 100}%`, background: childColor }}>
                                     {childReimbPct > 0 && (
-                                      <div className="category-bar-reimb" style={{ width: `${childReimbPct}%` }} title={`${fmtMoney(childReimb)} reimbursed`} />
+                                      <div className="category-bar-reimb" style={{ width: `${childReimbPct}%` }} title={blurOn ? undefined : `${fmtMoney(childReimb)} reimbursed`} />
                                     )}
                                   </div>
                                   {childBudget !== undefined && (
                                     <div
                                       className={`budget-marker ${child.total > childBudget ? 'budget-marker--over' : ''}`}
                                       style={{ left: `${Math.min((childBudget / maxTotal) * 100, 100)}%` }}
-                                      title={`Budget: ${fmtMoney(childBudget)}`}
+                                      title={blurOn ? undefined : `Budget: ${fmtMoney(childBudget)}`}
                                     />
                                   )}
                                 </div>
@@ -1464,7 +1467,7 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
 
       <div className="so-far-body">
         <button type="button" className="so-far-total-btn" onClick={onOpen} title="See this statement's purchases">
-          <strong className="so-far-total">{fmtMoney(total)}</strong>
+          <strong className="so-far-total money">{fmtMoney(total)}</strong>
           <span className="so-far-sub">
             {txns.length} purchase{txns.length !== 1 ? 's' : ''}{partial ? ` since ${shortDay(first)}` : ''} · {shortDay(periodStart)} to {shortDay(periodEnd)}
           </span>
@@ -1472,9 +1475,9 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
 
         {typical > 0 && !partial && !ended && (
           <dl className="so-far-stats">
-            <div><dt>Usual by day {dayOf}</dt><dd>{fmtMoney(usualByToday)}</dd></div>
-            <div><dt>At this pace</dt><dd>{fmtMoney(projected)}</dd></div>
-            <div><dt>Usual month</dt><dd>{fmtMoney(typical)}</dd></div>
+            <div><dt>Usual by day {dayOf}</dt><dd className="money">{fmtMoney(usualByToday)}</dd></div>
+            <div><dt>At this pace</dt><dd className="money">{fmtMoney(projected)}</dd></div>
+            <div><dt>Usual month</dt><dd className="money">{fmtMoney(typical)}</dd></div>
           </dl>
         )}
       </div>

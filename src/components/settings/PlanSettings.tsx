@@ -106,7 +106,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
 
   const removeExpense = async (id: string) => {
     const e = fixedExpenses.find((x) => x.id === id);
-    const body = e ? `“${e.label}” ($${e.amount}/mo) will be removed.` : 'This fixed expense will be removed.';
+    const body = e ? <>“{e.label}” (<span className="money">${e.amount}</span>/mo) will be removed.</> : 'This fixed expense will be removed.';
     if (!await dialogs.confirm({ title: 'Remove fixed expense?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'households', householdId, 'fixedExpenses', id));
@@ -132,7 +132,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
 
   const removeBudget = async (id: string) => {
     const bg = budgetGoals.find((x) => x.id === id);
-    const body = bg ? `The ${bg.category} budget ($${bg.monthlyAmount}/mo) will be removed.` : 'This budget will be removed.';
+    const body = bg ? <>The {bg.category} budget (<span className="money">${bg.monthlyAmount}</span>/mo) will be removed.</> : 'This budget will be removed.';
     if (!await dialogs.confirm({ title: 'Remove budget?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'households', householdId, 'budgetGoals', id));
@@ -529,7 +529,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
               <span className="edit-card-field-label">Monthly amount</span>
               <input
                 type="number"
-                className="household-input"
+                className="household-input money"
                 placeholder="0.00"
                 min="0"
                 step="0.01"
@@ -548,7 +548,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
                   <div className="expense-choice-detail">
                     <span className="edit-card-field-label">New amount starts</span>
                     <MonthInput label="New amount starts" value={expenseChangeFrom} onChange={setExpenseChangeFrom} />
-                    <span className="edit-card-field-hint">Months before that stay at ${expenseSavedAmount!.toLocaleString('en-CA', { minimumFractionDigits: 2 })}.</span>
+                    <span className="edit-card-field-hint">Months before that stay at <span className="money">${expenseSavedAmount!.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span>.</span>
                   </div>
                 )}
                 <label className="expense-choice">
@@ -591,7 +591,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
                 {editingExpenseId && (
                   <div className="edit-card-field">
                     <span className="edit-card-field-label">
-                      ${(expenseSavedAmount ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })} started
+                      <span className="money">${(expenseSavedAmount ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2 })}</span> started
                     </span>
                     <MonthInput label="Month this amount started" value={expenseStartDate} onChange={setExpenseStartDate} />
                   </div>
@@ -605,7 +605,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
                           <span className="sr-only">Monthly amount before</span>
                           <input
                             type="number"
-                            className="household-input"
+                            className="household-input money"
                             placeholder="Monthly amount"
                             min="0"
                             step="0.01"
@@ -686,7 +686,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
               <span className="edit-card-field-label">Monthly limit</span>
               <input
                 type="number"
-                className="household-input"
+                className="household-input money"
                 placeholder="0.00"
                 value={budgetAmount}
                 onChange={(e) => setBudgetAmount(e.target.value)}
@@ -739,7 +739,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
               <span className="edit-card-field-label">Monthly amount</span>
               <input
                 type="number"
-                className="household-input"
+                className="household-input money"
                 placeholder="0.00"
                 min="0"
                 step="0.01"
@@ -756,7 +756,7 @@ export function PlanSettings({ householdId }: SettingsProps) {
                       <span className="sr-only">Monthly amount before</span>
                       <input
                         type="number"
-                        className="household-input"
+                        className="household-input money"
                         placeholder="Monthly amount"
                         min="0"
                         step="0.01"

@@ -130,6 +130,7 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
                 {e.what}{' '}
                 <span className="email-amount-field">
                   $<input
+                    className="money"
                     type="text"
                     inputMode="numeric"
                     value={amountText}

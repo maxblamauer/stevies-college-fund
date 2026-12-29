@@ -3,6 +3,7 @@
  * Every day shaded by spend (a year grid, or a month grid for one statement),
  * a day's purchases, the busiest days, and patterns by weekday and day of the month.
  */
+import { useBlurAmounts } from '../../lib/blurContext';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { categoryColor } from '../../lib/appearance';
@@ -42,6 +43,7 @@ function median(values: number[]): number {
 
 export function CalendarView({ data }: { data: ViewData }) {
   const { txns, periods, focusIndex, selectedStatement, fmt } = data;
+  const blurOn = useBlurAmounts();
   const single = Boolean(selectedStatement);
   const focus = periods[focusIndex];
   const scoped: ViewTxn[] = single ? txns.filter((t) => t.statementId === selectedStatement) : txns;
@@ -361,7 +363,7 @@ export function CalendarView({ data }: { data: ViewData }) {
                     aria-disabled={d.total === 0}
                     aria-pressed={d.iso === selectedDay}
                     onClick={() => d.total > 0 && pickDay(d.iso)}
-                    title={`${longDate(d.iso)}: ${d.total > 0 ? fmt(d.total) : 'no spending'}`}
+                    title={blurOn ? longDate(d.iso) : `${longDate(d.iso)}: ${d.total > 0 ? fmt(d.total) : 'no spending'}`}
                     aria-label={`${longDate(d.iso)}: ${d.total > 0 ? fmt(d.total) : 'no spending'}`}
                   />
                 );

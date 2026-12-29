@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { BlurContext } from './lib/blurContext';
 import { useDialogs } from './components/ui/dialogContext';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
@@ -83,6 +84,12 @@ function App() {
     setSelectedStatement('');
     try { sessionStorage.setItem('selectedYear', year); } catch { /* ignore */ }
   }, []);
+
+  // On <body>, so windows (drawn outside the page) blur too
+  useEffect(() => {
+    document.body.classList.toggle('blur-amounts', blurAmounts);
+    return () => document.body.classList.remove('blur-amounts');
+  }, [blurAmounts]);
 
   const toggleBlurAmounts = (v: boolean) => {
     setBlurAmounts(v);
@@ -429,7 +436,8 @@ function App() {
           </button>
         ))}
       </nav>
-      <main className={`app-main${blurAmounts ? ' blur-amounts' : ''}`}>
+      <BlurContext.Provider value={blurAmounts}>
+      <main className="app-main">
         {activeTab === 'dashboard' && (
           <Dashboard
             key={refreshKey}
@@ -524,6 +532,7 @@ function App() {
           />
         )}
       </main>
+      </BlurContext.Provider>
     </div>
   );
 }
