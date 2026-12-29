@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // The parser loads pdf.js at import time; these tests only parse text, so stub it out.
 vi.mock('pdfjs-dist', () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 
-import { parseStatementText } from './parser';
+import { checkTotals, parseStatementText } from './parser';
 import type { CardProfile } from '../types';
 import { buildStatementYearMap, spendingMonth, transactionYear } from './spendingMonth';
 
@@ -206,5 +206,93 @@ describe('with a card profile', () => {
   it('uses the first cardholder when the statement has no sections', () => {
     const parsed = parseStatementText(TEXT, [], { ...profile, hasSections: false });
     expect(new Set(parsed.transactions.map((t) => t.cardholder))).toEqual(new Set(['Alex Morgan']));
+  });
+});
+
+describe('lines that used to go missing', () => {
+  const profile: CardProfile = {
+    cardLabel: 'Joint card',
+    bankName: 'BMO',
+    cardholders: ['Alex Morgan', 'Sam Lee'],
+    cardholderPatterns: ['MR ALEX MORGAN', 'MS SAM LEE'],
+    hasSections: true,
+    useTwoDateFormat: true,
+    creditIndicator: 'CR',
+  };
+  const TEXT = lines(
+    'Statement date Nov. 3, 2026 Statement period Oct. 4, 2026 - Nov. 3, 2026',
+    'Summary of your account Previous balance, Oct. 3, 2026 $500.00 Payments and credits -510.00 Purchases and other charges +198.30',
+    'TRANS DATE POSTING DATE DESCRIPTION AMOUNT ($)',
+    'Card number: XXXX XXXX XXXX 1234 MR ALEX MORGAN',
+    'Oct. 5 Oct. 7 COFFEE PLACE #1 HAMILTON ON 4.50',
+    'Oct. 5 Oct. 7 COFFEE PLACE #1 HAMILTON ON 4.50',
+    'Oct. 6 Oct. 7 NEW YORK FRIES TORONTO ON 12.00',
+    'Oct. 7 Oct. 8 POSTMATES 20.00',
+    'Oct. 8 Oct. 9 TRANSIT FARE 3.30',
+    'Oct. 9 Oct. 10 BALANCE YOGA STUDIO 25.00',
+    'Oct. 10 Oct. 11 WEB SHOP US 23.45 USD @ 1.381236 32.39',
+    'Oct. 11 Oct. 12 PAYMENT RECEIVED - THANK YOU 500.00 CR',
+    'Subtotal for MR ALEX MORGAN 101.69',
+    'Card number: XXXX XXXX XXXX 5678 MS SAM LEE',
+    'Oct. 12 Oct. 13 SHELL C12345 TORONTO ON 96.61',
+    'Oct. 14 Oct. 15 STORE RETURN 10.00 CR',
+    'Subtotal for MS SAM LEE 86.61',
+  );
+  const parsed = parseStatementText(TEXT, [], profile);
+  const names = parsed.transactions.map((t) => t.description);
+
+  it('keeps stores whose names start like a heading', () => {
+    expect(names).toEqual(expect.arrayContaining([
+      'NEW YORK FRIES TORONTO ON', 'POSTMATES', 'TRANSIT FARE', 'BALANCE YOGA STUDIO',
+    ]));
+    expect(names.some((n) => /TRANS DATE|Subtotal/i.test(n))).toBe(false);
+  });
+
+  it('keeps two identical purchases on the same day', () => {
+    expect(names.filter((n) => n.startsWith('COFFEE PLACE'))).toHaveLength(2);
+  });
+
+  it('takes the Canadian amount of a foreign purchase', () => {
+    const fx = parsed.transactions.find((t) => t.description.startsWith('WEB SHOP'));
+    expect(fx).toMatchObject({ description: 'WEB SHOP US', amount: 32.39 });
+  });
+
+  it('keeps payments, as credits', () => {
+    expect(parsed.transactions.find((t) => t.description.startsWith('PAYMENT'))).toMatchObject({ isCredit: true, category: 'Payment' });
+  });
+
+  it('adds up to the statement’s own totals', () => {
+    expect(parsed.totals).toEqual({ purchases: 198.3, credits: 510 });
+    expect(checkTotals(parsed).ok).toBe(true);
+    const coffee = parsed.transactions.findIndex((t) => t.description.startsWith('COFFEE PLACE'));
+    const missing = { ...parsed, transactions: parsed.transactions.filter((_, i) => i !== coffee) };
+    expect(checkTotals(missing)).toMatchObject({ ok: false, purchases: { statement: 198.3, found: 193.8 } });
+  });
+
+  it('reads whose card each ending is', () => {
+    expect(parsed.cardEndings).toEqual({ '1234': 'Alex Morgan', '5678': 'Sam Lee' });
+  });
+});
+
+describe('other banks’ layouts', () => {
+  const TEXT = lines(
+    'Statement Date June 30, 2026 statement period June 1, 2026 to June 30, 2026',
+    'Previous balance $300.00 Payments $300.00 Other credits 15.00 Total credits - $315.00 Purchases 140.00 Interest 0.00 Total charges + $140.00',
+    'Your payments Trans date Post date Description Amount($)',
+    'Jun 2 Jun 3 PRE-AUTHORIZED PAYMENT - THANK YOU 300.00 Total payments $300.00',
+    'Your new charges and credits Trans date Post date Description Amount($)',
+    'Jun 4 Jun 5 OUTDOOR STORE VANCOUVER BC 140.00',
+    'Jun 9 Jun 10 OUTDOOR STORE VANCOUVER BC -15.00',
+  );
+  const parsed = parseStatementText(TEXT, []);
+
+  it('reads a minus sign in front as a credit, and a payment under its own heading as a credit', () => {
+    expect(parsed.transactions.map((t) => [t.amount, t.isCredit])).toEqual(expect.arrayContaining([
+      [140, false], [15, true], [300, true],
+    ]));
+  });
+
+  it('checks against “Purchases” and “Total credits”', () => {
+    expect(checkTotals(parsed)).toMatchObject({ ok: true, purchases: { statement: 140, found: 140 }, credits: { statement: 315, found: 315 } });
   });
 });

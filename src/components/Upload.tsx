@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { parseStatement } from '../lib/parser';
+import { checkTotals, parseStatement, type TotalsCheck } from '../lib/parser';
 import type { CategoryMapping } from '../lib/categorize';
 import { reconcileBillingPeriod } from '../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from './ui/Modal';
@@ -55,7 +55,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   // What changed against the purchases that came in from alerts, shown until Done
-  const [recon, setRecon] = useState<{ summary: Reconciled<never>['summary']; statementId: string } | null>(null);
+  const [recon, setRecon] = useState<{ summary: Reconciled<never>['summary'] | null; check: TotalsCheck; statementId: string } | null>(null);
   const [fileName, setFileName] = useState('');
   const [statements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfile[]>([]);
@@ -223,11 +223,26 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           await batch.commit();
         }
 
+        // The statement prints whose card each ending is: save it, so purchase alerts know too.
+        // Endings already set in Settings are left alone.
+        if (selectedProfile?.id && parsed.cardEndings) {
+          const known = selectedProfile.alertEndings ?? {};
+          const fresh = Object.entries(parsed.cardEndings).filter(([ending]) => !(ending in known));
+          if (fresh.length) {
+            await updateDoc(doc(db, 'households', householdId, 'cardProfiles', selectedProfile.id),
+              Object.fromEntries(fresh.map(([ending, name]) => [`alertEndings.${ending}`, name])))
+              .catch((err) => console.error('Failed to save card endings:', err));
+          }
+        }
+
+        // Did every line get picked up? Compare with the statement's own totals
+        const check = checkTotals(parsed);
+
         setStatus('success');
-        if (live.length > 0) {
-          // Show what changed against the month's alert purchases; Done moves on
+        if (live.length > 0 || !check.ok) {
+          // Show what changed against the month's alert purchases, or what doesn't add up; Done moves on
           setMessage(`${lines.length} transactions added`);
-          setRecon({ summary: reconciled.summary, statementId: stmtRef.id });
+          setRecon({ summary: live.length > 0 ? reconciled.summary : null, check, statementId: stmtRef.id });
           await fetchStatements();
         } else {
           const reconMsg = reconciledCount > 0 ? ` (reconciled ${reconciledCount} in-progress transactions)` : '';
@@ -495,7 +510,8 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                   </svg>
                 </div>
                 <p>{message}</p>
-                {recon && <ReconSummary summary={recon.summary} />}
+                {recon && !recon.check.ok && <TotalsWarning check={recon.check} />}
+                {recon?.summary && <ReconSummary summary={recon.summary} />}
               </div>
             )}
             {status === 'error' && (
@@ -582,6 +598,21 @@ const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigi
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** After a statement replaces the month's alert purchases: what matched and what changed. */
+/** The lines found don't add up to the statement's totals: some were probably missed */
+function TotalsWarning({ check }: { check: TotalsCheck }) {
+  const parts = [
+    check.purchases && check.purchases.statement !== check.purchases.found
+      ? `purchases come to ${money(check.purchases.statement)} on the statement, ${money(check.purchases.found)} here` : '',
+    check.credits && check.credits.statement !== check.credits.found
+      ? `payments and credits come to ${money(check.credits.statement)} on the statement, ${money(check.credits.found)} here` : '',
+  ].filter(Boolean);
+  return (
+    <p className="totals-warning" role="alert">
+      This doesn’t add up: {parts.join('; ')}. Some lines may have been missed. Compare with your statement and add anything missing in Transactions.
+    </p>
+  );
+}
+
 function ReconSummary({ summary: s }: { summary: Reconciled<never>['summary'] }) {
   const rows: { mark: string; text: string; detail?: string[] }[] = [
     { mark: '\u2713', text: `${plural(s.matched, 'purchase')} matched what came in during the month` },

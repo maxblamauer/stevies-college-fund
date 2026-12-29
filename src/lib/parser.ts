@@ -26,6 +26,17 @@ export interface ParsedStatement {
   periodEnd: string;
   totalBalance: number;
   transactions: ParsedTransaction[];
+  /** The statement's own totals, to check nothing was missed (see checkTotals) */
+  totals?: StatementTotals;
+  /** Last four digits of each cardholder's card, as printed on the statement: ending → cardholder */
+  cardEndings?: Record<string, string>;
+}
+
+export interface StatementTotals {
+  /** "Purchases and other charges" */
+  purchases?: number;
+  /** "Payments and credits" */
+  credits?: number;
 }
 
 // ============================================================
@@ -143,6 +154,134 @@ function detectYear(text: string): number {
 }
 
 // ============================================================
+// Finding transaction lines (shared by every parser)
+// ============================================================
+
+const DATE_PATTERNS = [
+  // "Jan 15" or "Jan. 15"
+  '([A-Z][a-z]+\\.?\\s+\\d{1,2})',
+  // "01/15" or "01-15"
+  '(\\d{2}[/\\-]\\d{2})',
+  // "2026-01-15"
+  '(\\d{4}-\\d{2}-\\d{2})',
+];
+
+/** Currencies a foreign purchase can be shown in, next to the Canadian amount */
+const FX = '(?:USD|EUR|GBP|JPY|AUD|NZD|MXN|CHF|CNY|HKD|INR|KRW|SGD|THB|SEK|NOK|DKK|PLN|CZK|HUF|ISK|ZAR|BRL|AED|TRY|PHP|IDR|VND|TWD|ILS|COP|PEN|CLP|ARS|CRC|DOP|JMD|XCD|BSD)';
+
+/**
+ * The amount ending a line: "45.67", "$1,020.00", "500.00 CR", "-12.00". Not a foreign amount ("23.45 USD @ 1.3812"),
+ * and not the start of a longer number (an exchange rate).
+ */
+const AMOUNT = `(-\\s?)?\\$?([\\d,]+\\.\\d{2})(?!\\d)(?!\\s*${FX}\\b)\\s*(CR|cr|-)?`;
+
+/** A foreign amount and rate left in the description: "23.45 USD @ 1.381236" */
+const FX_DETAIL = new RegExp(`\\s*[\\d,]+\\.\\d{2}\\s*${FX}\\b\\s*@?\\s*(?:[A-Za-z ]{0,20}\\s)?[\\d.]*`, 'g');
+
+/** Column headings and statement totals that look like a transaction line. Whole phrases, so a store
+ * whose name starts with one of these words ("NEW YORK FRIES", "POSTMATES") is still kept. */
+const NOT_A_TRANSACTION = [
+  /^TRANS(?:ACTION)?\.?\s+DATE\b/i,
+  /^POST(?:ING)?\.?\s+DATE\b/i,
+  /^DESCRIPTION\b/i,
+  /^AMOUNT\b/i,
+  /^(?:SUB)?TOTAL\s+(?:FOR|OF|BALANCE|AMOUNT|PURCHASES|CREDITS|PAYMENTS|NEW|INTEREST|FEES)\b/i,
+  /^(?:OPENING|CLOSING|PREVIOUS|NEW)\s+BALANCE\b/i,
+  /^BALANCE\s+(?:FORWARD|FROM|DUE)\b/i,
+  /^MINIMUM\s+(?:PAYMENT|AMOUNT)\b/i,
+  /^PAYMENT\s+DUE\b/i,
+  /^CREDIT\s+LIMIT\b/i,
+  /^PAGE\s+\d/i,
+  /^\d+\s+of\s+\d+$/i,
+];
+
+/**
+ * Every "date [date] description amount" line in a piece of statement text, in the order they appear.
+ * Two identical purchases on the same day are two lines here: lines are told apart by where they sit
+ * in the text, not by what they say.
+ */
+function scanTransactions(
+  text: string,
+  year: number,
+  mappings: CategoryMapping[],
+  cardholder: string,
+  twoDates: boolean,
+): ParsedTransaction[] {
+  const found: { at: number; txn: ParsedTransaction }[] = [];
+  const taken: [number, number][] = [];
+  const free = (start: number, end: number) => !taken.some(([a, b]) => start < b && a < end);
+
+  const collect = (re: RegExp, twoDateMatch: boolean): boolean => {
+    let any = false;
+    for (const m of text.matchAll(re)) {
+      const start = m.index ?? 0;
+      const end = start + m[0].length;
+      if (!free(start, end)) continue;
+      const [d1, d2, desc, minus, amt, flag] = twoDateMatch ? [m[1], m[2], m[3], m[4], m[5], m[6]] : [m[1], m[1], m[2], m[3], m[4], m[5]];
+      const txn = buildTransaction(d1, d2, desc, amt, minus ? '-' : flag, year, mappings);
+      if (!txn) continue;
+      taken.push([start, end]);
+      found.push({ at: start, txn: { ...txn, cardholder } });
+      any = true;
+    }
+    return any;
+  };
+
+  for (const dp of DATE_PATTERNS) {
+    let foundTwoDate = false;
+    if (twoDates) {
+      // With a space before the amount first, then without (pdf.js sometimes runs text together)
+      for (const sep of ['\\s+', '']) {
+        if (collect(new RegExp(`${dp}\\s+${dp}\\s+(.+?)${sep}${AMOUNT}`, 'g'), true)) foundTwoDate = true;
+      }
+    }
+    // Only one date per line if no line had two
+    if (!foundTwoDate) {
+      for (const sep of ['\\s+', '']) collect(new RegExp(`${dp}\\s+(.+?)${sep}${AMOUNT}`, 'g'), false);
+    }
+  }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.txn);
+}
+
+/** The statement's own totals, where it prints them */
+export function extractTotals(text: string): StatementTotals | undefined {
+  const flat = text.replace(/\s+/g, ' ');
+  const num = (re: RegExp) => {
+    const m = flat.match(re);
+    return m ? parseFloat(m[1].replace(/,/g, '')) : undefined;
+  };
+  // Most specific wording first: BMO, then the shorter labels other banks use (CIBC and others)
+  const purchases = num(/Purchases and other charges\s*\+?\s*\$?([\d,]+\.\d{2})/i)
+    ?? num(/\b(?:New |Total )?Purchases\s*\+?\s*\$?([\d,]+\.\d{2})/i);
+  const credits = num(/Payments and (?:other )?credits\s*-?\s*\$?([\d,]+\.\d{2})/i)
+    ?? num(/\bTotal (?:payments and )?credits\s*-?\s*\$?([\d,]+\.\d{2})/i);
+  return purchases == null && credits == null ? undefined : { purchases, credits };
+}
+
+export interface TotalsCheck {
+  purchases: { statement: number; found: number } | null;
+  credits: { statement: number; found: number } | null;
+  ok: boolean;
+}
+
+/** Do the lines found add up to what the statement says? Null parts weren't printed on the statement. */
+export function checkTotals(parsed: Pick<ParsedStatement, 'transactions' | 'totals'>): TotalsCheck {
+  const cents = (n: number) => Math.round(n * 100);
+  const sum = (credit: boolean) => parsed.transactions.filter((t) => t.isCredit === credit).reduce((s, t) => s + cents(t.amount), 0) / 100;
+  const part = (statement: number | undefined, credit: boolean) => (statement == null ? null : { statement, found: sum(credit) });
+  const purchases = part(parsed.totals?.purchases, false);
+  const credits = part(parsed.totals?.credits, true);
+  const same = (p: { statement: number; found: number } | null) => !p || cents(p.statement) === cents(p.found);
+  return { purchases, credits, ok: same(purchases) && same(credits) };
+}
+
+/** "Card number: XXXX XXXX XXXX 1234 MR ALEX MORGAN" → the last four digits on that cardholder's card */
+function cardEndingFor(text: string, holderPattern: string): string | undefined {
+  const name = holderPattern.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return new RegExp(`Card number:?\\s*(?:[X*•]{4}\\s*){1,3}(\\d{4})\\s+${name}\\b`, 'i').exec(text)?.[1];
+}
+
+// ============================================================
 // Bank detection
 // ============================================================
 
@@ -211,9 +350,6 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
   const transactions: ParsedTransaction[] = [];
   const fullText = text.replace(/\n/g, ' ');
 
-  const dateP = '([A-Z][a-z]+\\.?\\s+\\d{1,2})';
-  const amtP = '([\\d,]+\\.\\d{2})\\s*(CR)?';
-
   // Each cardholder's charges sit under a heading like "MR FIRST LAST" and end at "Subtotal for MR FIRST LAST"
   // (or where the next card starts). Found from the statement itself, so no names live in the code.
   const heads: { title: string; name: string; at: number; from: number }[] = [];
@@ -233,31 +369,16 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
   });
   const titleCase = (n: string) => n.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase());
 
-  function parseSection(sectionText: string, cardholder: string) {
-    const regex = new RegExp(
-      dateP + '\\s+' + dateP + '\\s+' + '(.+?)\\s+' + amtP, 'g'
-    );
-    let match;
-    while ((match = regex.exec(sectionText)) !== null) {
-      const transDate = match[1];
-      const postDate = match[2];
-      const description = match[3].trim().replace(/\s{2,}/g, ' ');
-      const amount = parseFloat(match[4].replace(/,/g, ''));
-      const isCredit = match[5] === 'CR';
+  const parseSection = (sectionText: string, cardholder: string) => {
+    transactions.push(...scanTransactions(sectionText, year, mappings, cardholder, true));
+  };
 
-      if (/^TRANS DATE/i.test(description)) continue;
-      if (/^Page\s+\d/i.test(description)) continue;
-
-      const { category, confirmed } = categorizeTransaction(description, mappings);
-      transactions.push({
-        transDate: normalizeDate(transDate, year),
-        postingDate: normalizeDate(postDate, year),
-        description, amount, isCredit, cardholder, category, confirmed,
-      });
-    }
+  const cardEndings: Record<string, string> = {};
+  for (const [i, s] of sections.entries()) {
+    parseSection(s.text, titleCase(s.name));
+    const ending = cardEndingFor(fullText, `${heads[i].title} ${s.name}`);
+    if (ending) cardEndings[ending] = titleCase(s.name);
   }
-
-  for (const s of sections) parseSection(s.text, titleCase(s.name));
 
   if (transactions.length === 0) {
     const txnArea = fullText.match(/Transactions since your last statement([\s\S]*?)(?:Trade-marks|Page\s+\d+\s+of)/);
@@ -278,6 +399,8 @@ function parseBMO(text: string, mappings: CategoryMapping[]): ParsedStatement {
     periodEnd: periodEndIso,
     totalBalance,
     transactions,
+    totals: extractTotals(text),
+    ...(Object.keys(cardEndings).length ? { cardEndings } : {}),
   };
 }
 
@@ -294,63 +417,7 @@ function parseGeneric(text: string, mappings: CategoryMapping[]): ParsedStatemen
   const { periodStart, periodEnd } = extractPeriod(fullText, year);
   const totalBalance = extractBalance(fullText);
 
-  // ---- Transaction extraction ----
-  // Strategy: find all occurrences of "date description amount" patterns.
-  // We try multiple date formats and amount patterns.
-
-  const transactions: ParsedTransaction[] = [];
-  const seen = new Set<string>(); // deduplicate
-
-  // Date patterns to try (named groups for clarity)
-  const datePatterns = [
-    // "Jan 15" or "Jan. 15"
-    '([A-Z][a-z]+\\.?\\s+\\d{1,2})',
-    // "01/15" or "01-15"
-    '(\\d{2}[/\\-]\\d{2})',
-    // "2026-01-15"
-    '(\\d{4}-\\d{2}-\\d{2})',
-  ];
-
-  // Amount pattern: optional $, digits with commas, decimal, optional CR/- suffix
-  const amtPattern = '\\$?([\\d,]+\\.\\d{2})\\s*(CR|cr|-)?';
-
-  for (const dp of datePatterns) {
-    let foundTwoDate = false;
-
-    // Try: date date description amount (two-date format like BMO)
-    // First with whitespace before amount, then without (pdfjs sometimes merges text)
-    for (const sep of ['\\s+', '']) {
-      const twoDateRegex = new RegExp(
-        dp + '\\s+' + dp + '\\s+' + '(.+?)' + sep + amtPattern, 'g'
-      );
-      let match;
-      while ((match = twoDateRegex.exec(fullText)) !== null) {
-        const txn = buildTransaction(match[1], match[2], match[3], match[4], match[5], year, mappings);
-        if (txn && !seen.has(txn.key)) {
-          seen.add(txn.key);
-          transactions.push(txn.parsed);
-          foundTwoDate = true;
-        }
-      }
-    }
-
-    // Only try single-date if two-date didn't find anything
-    if (!foundTwoDate) {
-      for (const sep of ['\\s+', '']) {
-        const oneDateRegex = new RegExp(
-          dp + '\\s+' + '(.+?)' + sep + amtPattern, 'g'
-        );
-        let match;
-        while ((match = oneDateRegex.exec(fullText)) !== null) {
-          const txn = buildTransaction(match[1], match[1], match[2], match[3], match[4], year, mappings);
-          if (txn && !seen.has(txn.key)) {
-            seen.add(txn.key);
-            transactions.push(txn.parsed);
-          }
-        }
-      }
-    }
-  }
+  const transactions = scanTransactions(fullText, year, mappings, 'Primary', true);
 
   let periodStartOut = periodStart;
   let periodEndOut = periodEnd;
@@ -368,7 +435,13 @@ function parseGeneric(text: string, mappings: CategoryMapping[]): ParsedStatemen
     periodEnd: periodEndOut,
     totalBalance,
     transactions,
+    totals: extractTotals(text),
   };
+}
+
+/** "PAYMENT RECEIVED - THANK YOU", "PRE-AUTHORIZED PAYMENT - THANK YOU" */
+function isPaymentLine(desc: string): boolean {
+  return /\bPAYMENT\b.*\bTHANK\s*YOU\b|^PAYMENT\s+RECEIVED\b/i.test(desc);
 }
 
 function buildTransaction(
@@ -379,18 +452,19 @@ function buildTransaction(
   creditFlag: string | undefined,
   year: number,
   mappings: CategoryMapping[]
-): { parsed: ParsedTransaction; key: string } | null {
+): ParsedTransaction | null {
   const amount = parseFloat(amountStr.replace(/,/g, ''));
   if (isNaN(amount) || amount <= 0) return null;
 
-  const desc = description.replace(/\s{2,}/g, ' ').trim();
+  // A foreign purchase's own currency and rate stay out of the name
+  const desc = description.replace(FX_DETAIL, ' ').replace(/\s{2,}/g, ' ').trim();
 
-  // Filter out header/footer noise
+  // Headings and totals, not purchases
   if (desc.length < 3) return null;
-  if (/^(TRANS|DATE|POST|DESCRIPTION|AMOUNT|BALANCE|PAGE|TOTAL|SUBTOTAL|OPENING|CLOSING|PREVIOUS|NEW|MINIMUM|PAYMENT|CREDIT LIMIT)/i.test(desc)) return null;
-  if (/^\d+\s+of\s+\d+$/i.test(desc)) return null;
+  if (NOT_A_TRANSACTION.some((re) => re.test(desc))) return null;
 
-  const isCredit = creditFlag === 'CR' || creditFlag === 'cr' || creditFlag === '-';
+  // Some banks list payments under their own heading with no credit marker; a payment is always a credit
+  const isCredit = creditFlag === 'CR' || creditFlag === 'cr' || creditFlag === '-' || isPaymentLine(desc);
 
   const transDate = normalizeDate(dateStr1, year);
   const postingDate = normalizeDate(dateStr2, year);
@@ -400,20 +474,15 @@ function buildTransaction(
 
   const { category, confirmed } = categorizeTransaction(desc, mappings);
 
-  const key = `${transDate}|${postingDate}|${desc}|${amount}`;
-
   return {
-    key,
-    parsed: {
-      transDate,
-      postingDate,
-      description: desc,
-      amount,
-      isCredit,
-      cardholder: 'Primary',
-      category,
-      confirmed,
-    },
+    transDate,
+    postingDate,
+    description: desc,
+    amount,
+    isCredit,
+    cardholder: 'Primary',
+    category,
+    confirmed,
   };
 }
 
@@ -505,59 +574,14 @@ function parseWithProfile(
     sections.push({ cardholder: defaultCardholder, text: fullText });
   }
 
-  // Parse transactions from each section
-  const transactions: ParsedTransaction[] = [];
-  const seen = new Set<string>();
+  const transactions = sections.flatMap((section) =>
+    scanTransactions(section.text, year, mappings, section.cardholder, profile.useTwoDateFormat));
 
-  const datePatterns = [
-    '([A-Z][a-z]+\\.?\\s+\\d{1,2})',
-    '(\\d{2}[/\\-]\\d{2})',
-    '(\\d{4}-\\d{2}-\\d{2})',
-  ];
-  const amtPattern = '\\$?([\\d,]+\\.\\d{2})\\s*(CR|cr|-)?';
-
-  for (const section of sections) {
-    for (const dp of datePatterns) {
-      let foundTwoDate = false;
-
-      if (profile.useTwoDateFormat) {
-        // Try with whitespace before amount first, then allow no-space (pdfjs sometimes merges text)
-        const twoDateRegexes = [
-          new RegExp(dp + '\\s+' + dp + '\\s+' + '(.+?)\\s+' + amtPattern, 'g'),
-          new RegExp(dp + '\\s+' + dp + '\\s+' + '(.+?)' + amtPattern, 'g'),
-        ];
-        for (const twoDateRegex of twoDateRegexes) {
-          let match;
-          while ((match = twoDateRegex.exec(section.text)) !== null) {
-            const txn = buildTransaction(match[1], match[2], match[3], match[4], match[5], year, mappings);
-            if (txn && !seen.has(txn.key)) {
-              seen.add(txn.key);
-              transactions.push({ ...txn.parsed, cardholder: section.cardholder });
-              foundTwoDate = true;
-            }
-          }
-        }
-      }
-
-      // Only try single-date if two-date didn't find anything
-      if (!foundTwoDate) {
-        const oneDateRegexes = [
-          new RegExp(dp + '\\s+' + '(.+?)\\s+' + amtPattern, 'g'),
-          new RegExp(dp + '\\s+' + '(.+?)' + amtPattern, 'g'),
-        ];
-        for (const oneDateRegex of oneDateRegexes) {
-          let match;
-          while ((match = oneDateRegex.exec(section.text)) !== null) {
-            const txn = buildTransaction(match[1], match[1], match[2], match[3], match[4], year, mappings);
-            if (txn && !seen.has(txn.key)) {
-              seen.add(txn.key);
-              transactions.push({ ...txn.parsed, cardholder: section.cardholder });
-            }
-          }
-        }
-      }
-    }
-  }
+  const cardEndings: Record<string, string> = {};
+  profile.cardholderPatterns.forEach((pattern, i) => {
+    const ending = pattern ? cardEndingFor(fullText, pattern) : undefined;
+    if (ending) cardEndings[ending] = profile.cardholders[i] || pattern;
+  });
 
   let periodStartOut = periodStart;
   let periodEndOut = periodEnd;
@@ -575,5 +599,7 @@ function parseWithProfile(
     periodEnd: periodEndOut,
     totalBalance,
     transactions,
+    totals: extractTotals(text),
+    ...(Object.keys(cardEndings).length ? { cardEndings } : {}),
   };
 }

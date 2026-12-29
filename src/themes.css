@@ -1454,3 +1454,17 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   resize: vertical;
   box-sizing: border-box;
 }
+
+/* Upload: the lines found don't match the statement's totals */
+.totals-warning {
+  max-width: 380px;
+  margin: 12px auto 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--text);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 35%, var(--border));
+  border-radius: 8px;
+}
