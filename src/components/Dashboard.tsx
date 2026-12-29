@@ -1465,29 +1465,26 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
         </button>
 
         {typical > 0 && !partial && !ended && (
-          <div className="so-far-pace">
-            <div className="so-far-pace-head">
-              <span className={`so-far-pace-text${ahead ? ' so-far-pace-text--ahead' : ''}`}>{paceText}</span>
-              <span className="so-far-sub">Usual month {fmtMoney(typical)}</span>
-            </div>
-            <div className="so-far-bar-wrap" tabIndex={0} aria-describedby="so-far-tip">
-              <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
-                <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
-                <span className="so-far-today" style={{ left: `${timePct}%` }} />
-              </div>
-              <div className="so-far-tip nivo-tip" id="so-far-tip" role="tooltip">
-                <dl>
-                  <dt>Spent so far</dt><dd>{fmtMoney(total)}</dd>
-                  <dt>Usual by day {dayOf}</dt><dd>{fmtMoney(usualByToday)}</dd>
-                  <dt>At this pace, by {shortDay(periodEnd)}</dt><dd>{fmtMoney(projected)}</dd>
-                  <dt>Usual month</dt><dd>{fmtMoney(typical)}</dd>
-                </dl>
-              </div>
-            </div>
-            <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
-          </div>
+          <dl className="so-far-stats">
+            <div><dt>Usual by day {dayOf}</dt><dd>{fmtMoney(usualByToday)}</dd></div>
+            <div><dt>At this pace</dt><dd>{fmtMoney(projected)}</dd></div>
+            <div><dt>Usual month</dt><dd>{fmtMoney(typical)}</dd></div>
+          </dl>
         )}
       </div>
+
+      {typical > 0 && !partial && !ended && (
+        <div className="so-far-pace">
+          <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
+            <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
+            <span className="so-far-today" style={{ left: `${timePct}%` }} title={`Where a usual month is by day ${dayOf}`} />
+          </div>
+          <div className="so-far-pace-foot">
+            <span className={`so-far-pace-text${ahead ? ' so-far-pace-text--ahead' : ''}`}>{paceText}</span>
+            <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
+          </div>
+        </div>
+      )}
 
       <p className="so-far-note">
         {ended

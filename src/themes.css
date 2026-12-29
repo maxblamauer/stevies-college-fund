@@ -1440,13 +1440,17 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 }
 .so-far-pill--ended { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, var(--bg-card)); }
 .so-far-live { width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
-.so-far-body { display: flex; align-items: flex-end; gap: 14px 40px; flex-wrap: wrap; margin-top: 12px; }
+.so-far-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 32px; flex-wrap: wrap; margin-top: 12px; }
+.so-far-stats { display: flex; gap: 28px; margin: 0; }
+.so-far-stats div { display: grid; gap: 2px; }
+.so-far-stats dt { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.so-far-stats dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .so-far-total-btn { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .so-far-total-btn:hover .so-far-total { text-decoration: underline; text-underline-offset: 4px; }
 .so-far-total { font-size: 28px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .so-far-sub { display: block; font-size: 12px; color: var(--text-muted); }
-.so-far-pace { flex: 1; min-width: 220px; display: grid; gap: 6px; padding-bottom: 2px; }
-.so-far-pace-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.so-far-pace { display: grid; gap: 8px; margin-top: 16px; }
+.so-far-pace-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .so-far-pace-text { font-size: 13px; font-weight: 500; }
 .so-far-pace-text--ahead { color: var(--red); }
 .so-far-bar { position: relative; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
@@ -1458,8 +1462,18 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .so-far-reviewed { font-size: 12px; color: var(--green); }
 .so-far-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
 @media (max-width: 640px) {
-  .so-far-actions { width: 100%; }
-  .so-far-actions .btn { flex: 1; }
+  .so-far-card { padding: 14px 14px 12px; }
+  .so-far-head { flex-wrap: nowrap; align-items: flex-start; }
+  .so-far-heading { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .so-far-actions { justify-content: flex-end; }
+  .so-far-card--ended .so-far-head { flex-wrap: wrap; }
+  .so-far-card--ended .so-far-actions { width: 100%; }
+  .so-far-card--ended .so-far-actions .btn { flex: 1; }
+  .so-far-body { flex-direction: column; align-items: stretch; }
+  .so-far-total { font-size: 26px; }
+  .so-far-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .so-far-stats dt { white-space: normal; font-size: 11px; }
+  .so-far-stats dd { font-size: 14px; }
 }
 
 
@@ -1543,22 +1557,8 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .txn-status-count strong { color: var(--yellow); }
 @media (max-width: 640px) {
   .txn-status-review { margin-left: 0; width: 100%; }
+  .txn-status-count { width: 100%; }
   .txn-status-review .btn { flex: 1; }
 }
 .txn-summary-aside { color: var(--text-muted); }
 .stmt-in-progress { display: inline-flex; align-items: center; gap: 8px; }
-
-/* Dashboard: the numbers behind the current statement's pace bar, on hover or focus */
-.so-far-bar-wrap { position: relative; padding: 6px 0; margin: -6px 0; cursor: default; outline: none; }
-.so-far-bar-wrap:focus-visible .so-far-bar { box-shadow: 0 0 0 2px var(--accent); }
-.so-far-tip {
-  position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 5;
-  transform: translate(-50%, 4px);
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity .12s ease, transform .12s ease, visibility .12s;
-  white-space: nowrap;
-}
-.so-far-bar-wrap:hover .so-far-tip, .so-far-bar-wrap:focus .so-far-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-.so-far-tip dl { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-size: 13px; }
-.so-far-tip dt { color: var(--text-muted); }
-.so-far-tip dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
