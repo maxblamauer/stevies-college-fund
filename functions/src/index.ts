@@ -10,10 +10,18 @@ import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
 import { sendDueSummaries, sendTestSummary } from './mail';
 
+/**
+ * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
+ * app for checking sign-ins, so "any app exists" doesn't mean ours does.
+ */
+function startAdmin(): void {
+  if (!getApps().some((a) => a.name === '[DEFAULT]')) initializeApp();
+}
+
 /** Signed in, and a member of a household approved in config/access */
 async function requireMember(uid: string | undefined): Promise<string> {
   // Started on first call, not at load: the deploy tool loads this file to read the function list
-  if (getApps().length === 0) initializeApp();
+  startAdmin();
   return requireApprovedMember(getFirestore(), uid);
 }
 
@@ -241,7 +249,7 @@ const mailAppPassword = defineSecret('MAIL_APP_PASSWORD');
 export const monthlySummaries = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'America/Toronto', secrets: [mailUser, mailAppPassword], maxInstances: 1 },
   async () => {
-    if (getApps().length === 0) initializeApp();
+    startAdmin();
     const sent = await sendDueSummaries(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     console.log(sent.length ? `Sent monthly summaries: ${sent.join(', ')}` : 'No monthly summaries due');
   },
