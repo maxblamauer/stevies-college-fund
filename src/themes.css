@@ -1338,18 +1338,67 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .vz-flowlist-kids > li { border-top: 1px solid var(--border); }
 .vz-flowlist-kids .vz-flowlist-row { min-height: 40px; }
 
-/* Settings › Monthly summary email */
-.summary-test {
+/* Settings › Emails › Monthly summary */
+.summary-email-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.summary-email-actions .btn { margin-right: 0; }
+
+.modal-panel--summary-preview {
+  max-width: 680px;
+  max-height: min(94vh, 960px);
+  display: flex;
+  flex-direction: column;
+}
+.modal-panel--summary-preview .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.summary-preview-frame {
+  flex: 1;
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ecece6;
+  display: flex;
+}
+.summary-preview-frame iframe {
+  width: 100%;
+  height: min(68vh, 760px);
+  border: 0;
+  display: block;
+}
+.summary-preview-message {
+  margin: auto;
+  padding: 24px;
+  color: #5f6673;
+  font-size: 14px;
+  text-align: center;
+}
+.summary-preview-message--error { color: var(--red); }
+.summary-preview-footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
+  margin-top: 14px;
 }
-.summary-test .btn { margin-right: 0; }
+.summary-preview-buttons {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.summary-preview-buttons .btn { margin-right: 0; }
 .summary-test-status {
   font-size: 13px;
   line-height: 1.4;
+  color: var(--text-muted);
 }
 .summary-test-status--sent { color: var(--green); }
 .summary-test-status--error { color: var(--red); }

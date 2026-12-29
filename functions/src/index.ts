@@ -8,7 +8,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
-import { sendDueSummaries, sendTestSummary } from './mail';
+import { previewSummary, sendDueSummaries, sendTestSummary } from './mail';
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
@@ -252,6 +252,23 @@ export const monthlySummaries = onSchedule(
     startAdmin();
     const sent = await sendDueSummaries(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     console.log(sent.length ? `Sent monthly summaries: ${sent.join(', ')}` : 'No monthly summaries due');
+  },
+);
+
+/** Settings › Monthly summary email › Preview: the newest month's email, shown in the app, not sent. */
+export const summaryPreview = onCall(
+  { cors: true, maxInstances: 2 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    let preview;
+    try {
+      preview = await previewSummary(getFirestore(), householdId);
+    } catch (err) {
+      console.error('Summary preview failed', err);
+      throw new HttpsError('unavailable', 'The preview could not be made. Try again later.');
+    }
+    if (!preview) throw new HttpsError('failed-precondition', 'Upload a statement first');
+    return preview;
   },
 );
 

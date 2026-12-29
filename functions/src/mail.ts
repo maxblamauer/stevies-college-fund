@@ -131,6 +131,15 @@ export async function sendDueSummaries(db: Firestore, login: MailLogin, now = Da
   return sent;
 }
 
+/** The newest month's summary, as it would be sent, for the preview in Settings. */
+export async function previewSummary(db: Firestore, householdId: string) {
+  const h = await loadHousehold(db, householdId);
+  const month = monthToSend(h.statements, h.basis, undefined, Number.MAX_SAFE_INTEGER);
+  if (!month) return null;
+  const mail = await composeFor(db, h, month);
+  return { month, subject: mail.subject, html: mail.html, recipients: h.emails.length };
+}
+
 /** "Send me a test summary": the newest month, to the person who asked only. */
 export async function sendTestSummary(db: Firestore, login: MailLogin, householdId: string, email: string): Promise<string | null> {
   const h = await loadHousehold(db, householdId);
