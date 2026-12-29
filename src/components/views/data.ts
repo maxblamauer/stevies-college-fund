@@ -52,6 +52,8 @@ export interface ViewData {
   yearLabel: string;
   /** Focus a month (null for the default), which also sets the statement filter. */
   onPick: (index: number | null) => void;
+  /** Open Settings › Money plan, where income and fixed bills are set */
+  onEditPlan?: () => void;
 }
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

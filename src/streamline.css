@@ -194,3 +194,21 @@
   .add-actions .btn { flex: 1; }
   .txn-add span, .txn-export span { display: none; }
 }
+
+/* Reimbursed left out: a reminder in the filter bar, select to count them again */
+.scope-note {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 10px 0 12px;
+  border: 1px dashed var(--border); border-radius: 999px;
+  background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+.scope-note span { font-size: 16px; line-height: 1; }
+.scope-note:hover { color: var(--text); border-color: var(--text-muted); }
+
+/* Links inside the dashboard views (Cash flow → Settings › Money plan) */
+.vz-link {
+  padding: 0; border: 0; background: none; color: var(--text); font: inherit;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border); cursor: pointer;
+}
+.vz-link:hover { text-decoration-color: currentColor; }
+.vz-edit-plan { font-size: 13px; color: var(--text-muted); white-space: nowrap; align-self: flex-start; }

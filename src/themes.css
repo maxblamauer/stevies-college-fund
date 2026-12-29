@@ -1121,7 +1121,6 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .view-switch button { white-space: nowrap; }
 @media (min-width: 641px) {
   .dashboard-top-bar--views { justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .dashboard-top-bar--views .dashboard-filters { width: auto; flex: 1 1 auto; }
 }
 @media (max-width: 640px) {
   .dashboard-top-bar--views { flex-direction: column; gap: 10px; }
@@ -1475,7 +1474,6 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   .so-far-stats dt { white-space: normal; font-size: 11px; }
   .so-far-stats dd { font-size: 14px; }
 }
-
 
 /* Settings: setting up automatic purchases */
 .modal-panel--alert-setup { width: min(640px, calc(100vw - 32px)); }

@@ -37,9 +37,9 @@ export function MappingsManager(props: Props) {
   };
   // Keep the address in step while Settings is open; leaving Settings clears it
   useEffect(() => {
-    window.history.replaceState(null, '', `#settings/${groupFromHash()}`);
+    window.history.replaceState(null, '', `#settings/${group}`);
     return () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
-  }, []);
+  }, [group]);
 
   return (
     <div className="mappings-page settings-page">

@@ -82,9 +82,13 @@ interface Props {
   reloadSignal?: number;
   /** Open the window for adding purchases by hand or from a screenshot */
   onAdd?: () => void;
+  /** Purchases to review across the household (the tab's count), which the review row opens */
+  toReviewCount?: number;
   householdId: string;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
+  /** Count reimbursed purchases again (turns off Exclude reimbursed) */
+  onIncludeReimbursed?: () => void;
 }
 
 /** YYYY-MM-DD → "Mar 3, 2026" for table / mobile cards */
@@ -133,8 +137,10 @@ export function TransactionList({
   onReview,
   reloadSignal,
   onAdd,
+  toReviewCount,
   householdId,
   excludeReimbursed,
+  onIncludeReimbursed,
   monthBasis,
 }: Props) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -553,6 +559,8 @@ export function TransactionList({
           </button>
         )}
         <ScopeBar
+          excludeReimbursed={excludeReimbursed}
+          onIncludeReimbursed={onIncludeReimbursed}
           years={availableYears}
           year={selectedYear}
           onYear={onYearChange}
@@ -768,9 +776,9 @@ export function TransactionList({
       )}
 
       {/* Across every statement: just a way in to the review (the tab shows the count) */}
-      {!loading && onReview && !filter.statement && filter.confirmed !== 'false' && unconfirmedCount > 0 && (
+      {!loading && onReview && !filter.statement && filter.confirmed !== 'false' && (toReviewCount ?? unconfirmedCount) > 0 && (
         <div className="txn-review-row">
-          <span><strong>{unconfirmedCount}</strong> {unconfirmedCount === 1 ? 'purchase' : 'purchases'} to review</span>
+          <span><strong>{toReviewCount ?? unconfirmedCount}</strong> {(toReviewCount ?? unconfirmedCount) === 1 ? 'purchase' : 'purchases'} to review</span>
           <button type="button" className="btn btn-sm btn-save" onClick={() => onReview()}>Review</button>
         </div>
       )}

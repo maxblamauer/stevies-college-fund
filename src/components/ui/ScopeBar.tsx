@@ -18,6 +18,9 @@ interface Props {
   people: Option[];
   person: string;
   onPerson: (name: string) => void;
+  /** Reimbursed purchases left out of totals (Settings › Household): shown here so totals never surprise */
+  excludeReimbursed?: boolean;
+  onIncludeReimbursed?: () => void;
 }
 
 /**
@@ -29,6 +32,7 @@ export function ScopeBar({
   years, year, onYear, closedYears,
   statements, statement, onStatement,
   cards, card, onCard, people, person, onPerson,
+  excludeReimbursed, onIncludeReimbursed,
 }: Props) {
   return (
     <div className="scope-bar" role="group" aria-label="What to show">
@@ -68,6 +72,17 @@ export function ScopeBar({
           onChange={onPerson}
           options={[{ value: '', label: 'Everyone' }, ...people]}
         />
+      )}
+      {excludeReimbursed && onIncludeReimbursed && (
+        <button
+          type="button"
+          className="scope-note"
+          onClick={onIncludeReimbursed}
+          title="Totals leave out money paid back to you. Select to count it again."
+          aria-label="Reimbursed purchases are left out of totals. Count them again"
+        >
+          Reimbursed left out<span aria-hidden="true">×</span>
+        </button>
       )}
     </div>
   );

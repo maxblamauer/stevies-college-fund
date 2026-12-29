@@ -245,6 +245,12 @@ function App() {
   };
 
 
+  // Settings opens on the group named in the address
+  const openMoneyPlan = () => {
+    window.history.replaceState(null, '', '#settings/plan');
+    goToTab('settings');
+  };
+
   const goToTab = (tab: Tab) => {
     setActiveTab(tab);
     setTxnFocus(null);
@@ -474,6 +480,7 @@ function App() {
             onScrollRestored={() => setRestoreScroll(null)}
             onUploadStatement={() => goToTab('upload')}
             onReview={(statementId) => setReviewing({ statementId })}
+            onEditPlan={openMoneyPlan}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}
@@ -488,6 +495,7 @@ function App() {
             onCardChange={setSelectedCard}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
+            onIncludeReimbursed={() => toggleExcludeReimbursed(false)}
             monthBasis={monthBasis}
           />
         )}
@@ -513,9 +521,11 @@ function App() {
             onReview={(statementId) => setReviewing({ statementId })}
             reloadSignal={refreshKey}
             onAdd={() => setAdding(true)}
+            toReviewCount={toReview.items.length}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
+            onIncludeReimbursed={() => toggleExcludeReimbursed(false)}
             monthBasis={monthBasis}
           />
         )}

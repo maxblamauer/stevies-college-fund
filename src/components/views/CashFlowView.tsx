@@ -126,7 +126,9 @@ export function CashFlowView({ data }: { data: ViewData }) {
         <div className="vz-stat">
           <span className="vz-stat-label">Income</span>
           <span className="vz-stat-value">{income > 0 ? dollars(income) : 'Not set'}</span>
-          <span className="vz-stat-sub">{income > 0 ? (people.size > 1 ? earners : yearly ? `${months} months${incomeChanged ? ', with earlier amounts' : ''}` : 'a month') : 'Add it under Settings'}</span>
+          <span className="vz-stat-sub">{income > 0 ? (people.size > 1 ? earners : yearly ? `${months} months${incomeChanged ? ', with earlier amounts' : ''}` : 'a month') : data.onEditPlan
+            ? <button type="button" className="vz-link" onClick={data.onEditPlan}>Add income</button>
+            : 'Add it under Settings'}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label"><span className="vz-dot" style={{ background: FIXED_COLOR }} />Fixed bills</span>
@@ -161,6 +163,9 @@ export function CashFlowView({ data }: { data: ViewData }) {
             <h3>Where the money went: {periodLabel}</h3>
             <p className="vz-sub"><span className="vz-only-wide-inline">Band widths show amounts. </span>{yearly ? 'Select a month below to see just that month.' : ''}</p>
           </div>
+          {data.onEditPlan && (
+            <button type="button" className="vz-link vz-edit-plan" onClick={data.onEditPlan}>Income and bills</button>
+          )}
         </div>
         {income > 0 && (
           <div className="vz-only-wide">

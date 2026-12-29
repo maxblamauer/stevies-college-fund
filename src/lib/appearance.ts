@@ -206,7 +206,7 @@ export interface SchemeDef {
 export const SCHEMES: SchemeDef[] = [
   {
     id: 'classic',
-    name: 'Overview',
+    name: 'Classic',
     description: "Graphite or warm paper, with plain buttons",
     dark: { bg: '#1c1c1d', card: '#222223', hover: '#2a2a2b', border: '#333334', text: '#ededed', muted: '#a3a3a3', track: '#2a2a2b', grid: '#2e2e2f', axis: '#8a8a8a', tip: '#262627', accent: '#999999', primary: '#ededed', primaryHover: '#ffffff', onPrimary: '#1c1c1d', green: '#8fbf7a', red: '#d58a7c' },
     light: { bg: '#f4f4f0', card: '#fbfbf8', hover: '#ecece7', border: '#dcdcd5', text: '#1f1f1d', muted: '#5f625c', track: '#e7e7e1', grid: '#e4e4de', axis: '#6b6e67', tip: '#fbfbf8', accent: '#5b7fa8', primary: '#1f1f1d', primaryHover: '#3a3a37', onPrimary: '#ffffff', green: '#4f8a4a', red: '#b5523f' },

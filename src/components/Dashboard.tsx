@@ -98,6 +98,8 @@ interface Props {
   onUploadStatement?: () => void;
   /** Open the one-at-a-time review for a statement; without it, Review opens Transactions filtered */
   onReview?: (statementId: string) => void;
+  /** Open Settings › Money plan (income, fixed bills, budgets) */
+  onEditPlan?: () => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
   restoreScroll?: number | null;
   onScrollRestored?: () => void;
@@ -117,6 +119,8 @@ interface Props {
   onCardChange: (card: string) => void;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
+  /** Count reimbursed purchases again (turns off Exclude reimbursed) */
+  onIncludeReimbursed?: () => void;
 }
 
 function fmtMoney(n: number): string {
@@ -132,6 +136,7 @@ export function Dashboard({
   onOpenTransactions,
   onUploadStatement,
   onReview,
+  onEditPlan,
   restoreScroll,
   onScrollRestored,
   theme,
@@ -147,6 +152,7 @@ export function Dashboard({
   selectedCard,
   onCardChange,
   excludeReimbursed,
+  onIncludeReimbursed,
   monthBasis,
 }: Props) {
   const blurOn = useBlurAmounts();
@@ -651,6 +657,7 @@ export function Dashboard({
     yearLabel: selectedYear || (periods.length ? `${periods[0].label} to ${periods[periods.length - 1].label}` : ''),
     // Picking a month in a chart moves the statement filter too, so the two always agree
     onPick: (i) => onStatementChange(i === null ? '' : periods[i]?.statementIds[0] ?? ''),
+    onEditPlan,
   };
   const themeView = themeId === 'classic' || periods.length === 0 ? null : themeId;
 
@@ -673,6 +680,8 @@ export function Dashboard({
           ))}
         </div>
         <ScopeBar
+          excludeReimbursed={excludeReimbursed}
+          onIncludeReimbursed={onIncludeReimbursed}
           years={availableYears}
           year={selectedYear}
           onYear={onYearChange}
