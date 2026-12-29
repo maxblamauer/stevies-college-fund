@@ -315,13 +315,21 @@ export interface Recurring {
   months: number;
   /** Charged in the focus month. */
   inFocus: boolean;
-  status: 'new' | 'up' | 'down' | 'steady';
+  /** 'stopped': not charged in either of the last two months, so probably cancelled. */
+  status: 'new' | 'up' | 'down' | 'steady' | 'stopped';
 }
+
+/** Two charges are the same price, give or take 15% (plus 50 cents for rounding and tax). */
+const samePrice = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * 0.15 + 0.5;
+/** A recurring charge may change price once, by at most half again (a subscription going up). */
+const MAX_PRICE_CHANGES = 1;
+const MAX_PRICE_RATIO = 1.5;
 
 /**
  * Charges from one merchant at about the same amount, about once a month:
  * seen in at least 3 months (or each of the last 2, flagged new), at most twice in any month,
- * and every amount within 15% of the typical one.
+ * and steady in price apart from one price change of up to 50% (a subscription going up is still one).
+ * Ones not seen in either of the last two months are flagged stopped and listed last.
  */
 export function findRecurring(txns: ViewTxn[], periods: Period[], focusIndex: number): Recurring[] {
   const periodOf = new Map<string, number>();
@@ -346,11 +354,27 @@ export function findRecurring(txns: ViewTxn[], periods: Period[], focusIndex: nu
     // Three months or more, or a new one seen in each of the last two months
     const isNew = perMonth.size === 2 && [...perMonth.keys()].every((p) => lastTwo.has(p)) && periods.length > 2;
     if (perMonth.size < 3 && !isNew) continue;
-    const amounts = list.map((x) => x.t.amount).sort((a, b) => a - b);
-    const med = amounts[Math.floor(amounts.length / 2)];
-    if (med < 2 || amounts.some((a) => Math.abs(a - med) > med * 0.15 + 0.5)) continue;
     const sorted = [...list].sort((a, b) => a.t.transDate.localeCompare(b.t.transDate));
+    // Split into runs at the same price; each new run is a price change
+    let runStart = 0;
+    let changes = 0;
+    let tooBig = false;
+    for (let i = 1; i < sorted.length; i++) {
+      const a = sorted[i - 1].t.amount;
+      const b = sorted[i].t.amount;
+      if (samePrice(a, b)) continue;
+      changes += 1;
+      runStart = i;
+      if (Math.max(a, b) > MAX_PRICE_RATIO * Math.min(a, b)) tooBig = true;
+    }
+    if (changes > MAX_PRICE_CHANGES || tooBig) continue;
+    // The typical charge: the middle one at the current price
+    const current = sorted.slice(runStart).map((x) => x.t.amount).sort((a, b) => a - b);
+    const med = current[Math.floor(current.length / 2)];
+    if (med < 2) continue;
     const last = sorted[sorted.length - 1];
+    const lastPeriod = Math.max(...perMonth.keys());
+    const stopped = periods.length >= 3 && lastPeriod < periods.length - 2;
     // The last time the price changed, and what it was before
     let k = sorted.length - 1;
     while (k > 0 && Math.abs(sorted[k - 1].t.amount - last.t.amount) <= 0.5) k -= 1;
@@ -365,10 +389,10 @@ export function findRecurring(txns: ViewTxn[], periods: Period[], focusIndex: nu
       lastDate: last.t.transDate,
       months: perMonth.size,
       inFocus: perMonth.has(focusIndex),
-      status: isNew ? 'new' : last.t.amount - before > 0.5 ? 'up' : before - last.t.amount > 0.5 ? 'down' : 'steady',
+      status: stopped ? 'stopped' : isNew ? 'new' : last.t.amount - before > 0.5 ? 'up' : before - last.t.amount > 0.5 ? 'down' : 'steady',
     });
   }
-  return out.sort((a, b) => b.amount - a.amount);
+  return out.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || b.amount - a.amount);
 }
 
 /* ── Running total through a statement ── */

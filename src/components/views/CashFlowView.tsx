@@ -2,6 +2,7 @@
  * Cash flow: where does our income go?
  * Income − fixed bills − card spending = left over, drawn as one flow, then month by month.
  */
+import { useState } from 'react';
 import { categoryColor } from '../../lib/appearance';
 import stevieMark from '../../assets/stevie-logo-mark-sm.png';
 import { CardRows, FlowList, Sankey, SignedColumns, type FlowLink, type FlowNode } from './charts';
@@ -99,9 +100,16 @@ export function CashFlowView({ data }: { data: ViewData }) {
   // Charges that come back every month on the card, like subscriptions and phone bills
   const recurring = findRecurring(txns, periods, focusIndex);
   const recurringNamer = merchantNamer(txns);
-  const recurringMonthly = recurring.reduce((s, r) => s + r.amount, 0);
+  const [showAllRecurring, setShowAllRecurring] = useState(false);
+  const activeRecurring = recurring.filter((r) => r.status !== 'stopped');
+  const stoppedCount = recurring.length - activeRecurring.length;
+  // Stopped ones (probably cancelled) aren't counted in what they cost
+  const recurringMonthly = activeRecurring.reduce((s, r) => s + r.amount, 0);
+  const shownRecurring = showAllRecurring ? recurring : recurring.slice(0, 8);
   const statusText = (r: (typeof recurring)[number]) =>
-    r.status === 'new'
+    r.status === 'stopped'
+      ? 'Stopped?'
+      : r.status === 'new'
       ? 'New'
       : r.status === 'up'
         ? `Up $${(r.last - r.previous).toFixed(2)} since ${monthOf(r.changedOn)}`
@@ -187,10 +195,12 @@ export function CashFlowView({ data }: { data: ViewData }) {
           <section key="recurring" className="chart-card vz-card">
             <h3>Recurring charges</h3>
             <p className="vz-sub">
-              {recurring.length} charges that come back every month, about <span className="vz-money">{money0(recurringMonthly)}</span> a month together
+              {activeRecurring.length} charge{activeRecurring.length === 1 ? '' : 's'} that come back every month, about <span className="vz-money">{money0(recurringMonthly)}</span> a month
+              or <span className="vz-money">{money0(recurringMonthly * 12)}</span> a year together
+              {stoppedCount > 0 && `, plus ${stoppedCount} that seem to have stopped`}
             </p>
             <ul className="vz-rows vz-rows--lined vz-rows--wide">
-              {recurring.slice(0, 8).map((r) => (
+              {shownRecurring.map((r) => (
                 <li key={r.name}>
                   <button type="button" className="vz-purchase vz-link" onClick={() => data.onOpen({ merchant: merchantFocus(txns, recurringNamer, r.name, ' ') })}>
                     <span className="vz-dot" style={{ background: categoryColor(groupOf(r.category)) }} />
@@ -210,7 +220,9 @@ export function CashFlowView({ data }: { data: ViewData }) {
             </ul>
             {recurring.length > 8 && (
               <p className="vz-foot">
-                And {recurring.length - 8} more, {money0(recurring.slice(8).reduce((s, r) => s + r.amount, 0))} a month
+                <button type="button" className="vz-foot-toggle" onClick={() => setShowAllRecurring((v) => !v)}>
+                  {showAllRecurring ? 'Show fewer' : `Show all ${recurring.length}`}
+                </button>
               </p>
             )}
           </section>

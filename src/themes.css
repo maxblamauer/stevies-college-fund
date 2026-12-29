@@ -1091,6 +1091,17 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   color: var(--text-muted);
 }
 
+.vz-foot-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent, inherit);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .vz-mirror-head,
   .vz-mirror-row { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); gap: 6px; }
