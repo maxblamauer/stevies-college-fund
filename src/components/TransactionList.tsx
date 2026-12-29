@@ -636,7 +636,8 @@ export function TransactionList({
         </div>
       )}
 
-      {!loading && (liveStatement || unconfirmedCount > 0 || filter.confirmed === 'false') && (
+      {/* Only for one statement: across all of them the count is noise */}
+      {!loading && ((filter.statement && (liveStatement || unconfirmedCount > 0)) || filter.confirmed === 'false') && (
         <div className="txn-status-bar" role="region" aria-label="Statement status">
           {liveStatement && live && (
             <div className={`txn-status-live${live.ended ? ' txn-status-live--ended' : ''}`}>
@@ -665,7 +666,7 @@ export function TransactionList({
                 </button>
               )}
               {unconfirmedCount > 0 && (
-                <button type="button" className="btn btn-sm btn-save" onClick={confirmAll}>
+                <button type="button" className="btn btn-sm" onClick={confirmAll}>
                   Confirm all
                 </button>
               )}

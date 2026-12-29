@@ -1430,7 +1430,7 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
         </div>
         <div className="so-far-actions">
           {toReview > 0 ? (
-            <button type="button" className={`btn btn-sm so-far-review${ended ? '' : ' btn-save'}`} onClick={onReview}>
+            <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
               Review {toReview}
             </button>
           ) : (
