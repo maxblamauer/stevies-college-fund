@@ -71,7 +71,7 @@ export function seed(): [string, Record<string, unknown>][] {
   const today = new Date(2026, 11, 29);
   let n = 0;
   const cycle = (card: 'bmo' | 'amex', start: Date, end: Date, open: boolean) => {
-    const id = `${card}-${iso(end)}`;
+    const id = open ? `live_${card}_${iso(start)}` : `${card}-${iso(end)}`; // open ones named like alerts name them
     const scale = card === 'bmo' ? 1 : 0.35;
     let total = 0;
     const lastDay = open ? today : end;

@@ -57,6 +57,9 @@ function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
 }
 
+/** Purchases in an open statement that the uploaded statement replaces, keeping what was done to them */
+const LIVE_SOURCES = new Set(['alert', 'manual', 'screenshot']);
+
 export function Upload({ onUploaded, householdId, closedYears, selectedYear, monthBasis }: Props) {
   const dialogs = useDialogs();
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
@@ -181,10 +184,11 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           // Only the in-progress statements' transactions, not the whole history
           const inProgressTxns = await transactionsOfStatements(db, householdId, [...inProgressIds]);
           reconciledCount = inProgressTxns.length;
-          // Purchases from alert emails: match them to the statement so fixes made meanwhile carry over
+          // Purchases from alert emails, or added by hand or from a screenshot: match them to the statement
+          // so fixes made meanwhile carry over
           live = inProgressTxns
             .map((d) => d.data())
-            .filter((t) => t.source === 'alert' && typeof t.amount === 'number' && typeof t.transDate === 'string')
+            .filter((t) => LIVE_SOURCES.has(t.source) && typeof t.amount === 'number' && typeof t.transDate === 'string')
             .map((t) => ({
               transDate: t.transDate,
               amount: t.amount,

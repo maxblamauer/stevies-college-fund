@@ -15,6 +15,7 @@ import { useTheme } from './ThemeContext';
 import { TransactionList } from './components/TransactionList';
 import { Dashboard } from './components/Dashboard';
 import { ReviewSheet } from './components/ReviewSheet';
+import { AddPurchase } from './components/AddPurchase';
 import { useToReview } from './lib/useToReview';
 import { Login } from './components/Login';
 import { HouseholdSetup } from './components/HouseholdSetup';
@@ -78,6 +79,7 @@ function App() {
   // Purchases to confirm: a count on the Transactions tab, and the one-at-a-time review window
   const toReview = useToReview(householdId, closedYears, monthBasis, refreshKey);
   const [reviewing, setReviewing] = useState<{ statementId?: string } | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const availableYears = useMemo(
     () => availableStatementYears(statementDates, monthBasis),
@@ -510,6 +512,7 @@ function App() {
             onStatementChange={setSelectedStatement}
             onReview={(statementId) => setReviewing({ statementId })}
             reloadSignal={refreshKey}
+            onAdd={() => setAdding(true)}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
             excludeReimbursed={excludeReimbursed}
@@ -563,6 +566,13 @@ function App() {
         )}
         </Suspense>
       </main>
+      <AddPurchase
+        open={adding}
+        onClose={() => setAdding(false)}
+        householdId={householdId}
+        initialCard={selectedCard}
+        onAdded={refresh}
+      />
       <ReviewSheet
         open={reviewing !== null}
         onClose={() => { setReviewing(null); refresh(); }}

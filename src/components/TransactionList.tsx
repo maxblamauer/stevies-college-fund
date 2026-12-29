@@ -15,7 +15,7 @@ import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Check, Download, Lock, Search, X } from 'lucide-react';
+import { Check, Download, Lock, Plus, Search, X } from 'lucide-react';
 import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
@@ -80,6 +80,8 @@ interface Props {
   onReview?: (statementId?: string) => void;
   /** Goes up when purchases were changed elsewhere */
   reloadSignal?: number;
+  /** Open the window for adding purchases by hand or from a screenshot */
+  onAdd?: () => void;
   householdId: string;
   stevieStatHighlight?: 'good' | 'bad' | null;
   excludeReimbursed?: boolean;
@@ -130,6 +132,7 @@ export function TransactionList({
   onStatementChange,
   onReview,
   reloadSignal,
+  onAdd,
   householdId,
   excludeReimbursed,
   monthBasis,
@@ -672,6 +675,12 @@ export function TransactionList({
             ].sort((a, b) => a.label.localeCompare(b.label)),
           ]}
         />
+        {onAdd && !selectedYearClosed && (
+          <button type="button" className="btn txn-add" onClick={onAdd} title="Add purchases the statement doesn't have yet">
+            <Plus size={15} aria-hidden="true" />
+            <span>Add</span>
+          </button>
+        )}
         <button
           type="button"
           className="btn txn-export"
