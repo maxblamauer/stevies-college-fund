@@ -538,7 +538,8 @@ export function TransactionList({
           )}
           <FilterSelect
             value={filter.statement}
-            onChange={(value) => setFilter({ ...filter, statement: value })}
+            // "To review" belongs to the statement it was opened from: a new statement shows everything
+            onChange={(value) => setFilter({ ...filter, statement: value, confirmed: '' })}
             options={[
               { value: '', label: 'All Statements' },
               ...statements
@@ -654,20 +655,36 @@ export function TransactionList({
         </div>
       )}
 
-      {!loading && unconfirmedCount > 0 && (
+      {!loading && (unconfirmedCount > 0 || filter.confirmed === 'false') && (
         <div
           className="transactions-pending-bar transactions-pending-bar--above-table"
           role="region"
           aria-label="Unconfirmed transactions"
         >
           <p className="transactions-pending-text">
-            <span className="transactions-pending-count">{unconfirmedCount}</span>
-            {' '}
-            {unconfirmedCount === 1 ? 'row is' : 'rows are'} still unconfirmed.
+            {unconfirmedCount > 0 ? (
+              <>
+                <span className="transactions-pending-count">{unconfirmedCount}</span>
+                {' '}
+                {unconfirmedCount === 1 ? 'row is' : 'rows are'} still unconfirmed.
+              </>
+            ) : (
+              'Nothing left to confirm here.'
+            )}
+            {filter.confirmed === 'false' && <> Showing unconfirmed only.</>}
           </p>
-          <button type="button" className="btn btn-sm btn-save transactions-confirm-all-btn" onClick={confirmAll}>
-            Confirm all
-          </button>
+          <div className="transactions-pending-actions">
+            {filter.confirmed === 'false' && (
+              <button type="button" className="btn btn-sm" onClick={() => setFilter({ ...filter, confirmed: '' })}>
+                Show all
+              </button>
+            )}
+            {unconfirmedCount > 0 && (
+              <button type="button" className="btn btn-sm btn-save transactions-confirm-all-btn" onClick={confirmAll}>
+                Confirm all
+              </button>
+            )}
+          </div>
         </div>
       )}
 

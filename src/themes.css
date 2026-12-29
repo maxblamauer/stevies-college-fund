@@ -1529,3 +1529,4 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .live-cycle-note--ended .live-cycle-dot { background: var(--yellow); box-shadow: 0 0 0 3px color-mix(in srgb, var(--yellow) 20%, transparent); }
 .txn-summary-aside { color: var(--text-muted); }
 .stmt-in-progress { display: inline-flex; align-items: center; gap: 8px; }
+.transactions-pending-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
