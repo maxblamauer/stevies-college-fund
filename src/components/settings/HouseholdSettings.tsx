@@ -14,7 +14,6 @@ import { type SettingsProps } from './shared';
 export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
   const dialogs = useDialogs();
   const [yearBusy, setYearBusy] = useState<string | null>(null);
-  const [codeCopied, setCodeCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [memberCount, setMemberCount] = useState(0);
 
@@ -47,7 +46,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                   <td className="mapping-cell-meta">Count only what you paid, not money paid back.</td>
                   <td className="mapping-cell-actions">
                     <label className="fixed-expense-toggle">
-                      <input type="checkbox" checked={excludeReimbursed} onChange={(e) => onExcludeReimbursedChange(e.target.checked)} />
+                      <input type="checkbox" checked={excludeReimbursed} onChange={(e) => { onExcludeReimbursedChange(e.target.checked); dialogs.notify(e.target.checked ? 'Reimbursed purchases left out' : 'Reimbursed purchases counted'); }} />
                       <span className="fixed-expense-toggle-track" />
                     </label>
                   </td>
@@ -59,7 +58,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                     <FilterSelect
                       value={monthBasis}
                       onChange={(v) => {
-                        onMonthBasisChange(asMonthBasis(v)).catch((err) => {
+                        onMonthBasisChange(asMonthBasis(v)).then(() => dialogs.notify(v === 'paid' ? 'Statements count toward the month paid' : 'Statements count toward the month spent')).catch((err) => {
                           console.error('Failed to save statement month setting:', err);
                           dialogs.notify('Couldn’t save that. Try again.');
                         });
@@ -107,8 +106,10 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                                 setYearBusy(year);
                                 try {
                                   await onYearClosedChange(year, !closed);
+                                  dialogs.notify(closed ? `${year} reopened` : `${year} closed. Its transactions are read-only`);
                                 } catch (err) {
                                   console.error('Failed to update year:', err);
+                                  dialogs.notify('Couldn’t change that year. Try again.');
                                 } finally {
                                   setYearBusy(null);
                                 }
@@ -155,8 +156,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                         className="btn btn-xs"
                         onClick={() => {
                           navigator.clipboard.writeText(inviteCode);
-                          setCodeCopied(true);
-                          setTimeout(() => setCodeCopied(false), 2500);
+                          dialogs.notify('Invite code copied');
                         }}
                       >
                         Copy
@@ -223,7 +223,6 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
         </ModalBodyPanel>
       </Modal>
 
-      {codeCopied && <div className="toast">Invite code copied to clipboard</div>}
     </>
   );
 }

@@ -73,6 +73,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       const script = alertScriptTemplate.replace('__ENDPOINT__', ALERT_ENDPOINT).replace('__KEY__', data.key);
       setAlertSetup((a) => (a.open ? { open: true, script } : a));
       loadAlertStatus();
+      dialogs.notify('Script made. Copy it into Apps Script');
     } catch (err) {
       setAlertSetup((a) => (a.open ? { open: true, error: summaryErrorText(err) } : a));
     }
@@ -82,10 +83,15 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     try {
       await navigator.clipboard.writeText(alertSetup.script);
       setAlertSetup((a) => ({ ...a, copied: true }));
+      dialogs.notify('Script copied');
     } catch {
       setAlertSetup((a) => ({ ...a, error: 'Couldn’t copy. Select the script and copy it yourself.' }));
     }
   };
+  const [managingAlerts, setManagingAlerts] = useState(false);
+  /** The switch in Manage: saved with Save, dropped with Cancel */
+  const [alertsOnDraft, setAlertsOnDraft] = useState(true);
+  const openManageAlerts = () => { setAlertsOnDraft(!alertStatus?.off); setManagingAlerts(true); };
   const disconnectAlerts = async () => {
     if (!await dialogs.confirm({
       title: 'Disconnect alerts?',
@@ -97,6 +103,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     try {
       await httpsCallable(functions, 'removeAlertConnection')();
       await loadAlertStatus();
+      dialogs.notify('Alerts disconnected');
     } catch (err) {
       dialogs.notify(summaryErrorText(err));
     } finally {
@@ -107,6 +114,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     setAlertStatus((a) => ({ ...a, off: !on }));
     try {
       await updateDoc(doc(db, 'households', householdId), { 'alerts.off': !on });
+      dialogs.notify(on ? 'Alerts turned on' : 'Alerts paused');
     } catch (err) {
       console.error('Failed to save automatic purchases setting:', err);
       setAlertStatus((a) => ({ ...a, off: on }));
@@ -132,6 +140,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     try {
       await batch.commit();
       await fetchCardProfiles();
+      dialogs.notify(profileId ? `Card ending ${ending} is ${name || 'no one'}’s` : `Card ending ${ending} unassigned`);
     } catch (err) {
       console.error('Failed to save card ending:', err);
       dialogs.notify('Couldn’t save that. Try again.');
@@ -167,6 +176,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     if (!await dialogs.confirm({ title: 'Remove card?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
       await deleteCardDoc(id);
+      dialogs.notify('Card removed');
     } catch (err) {
       console.error('Remove error:', err);
       dialogs.notify('Couldn’t remove that. Try again.');
@@ -318,13 +328,14 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       const txnMsg = txnCount > 0 ? ` and ${txnCount} transactions imported` : '';
       setAddCardResult(`${profile.bankName} card added with ${count} new mappings${txnMsg}.`);
       setAddCardStep('done');
+      dialogs.notify('Card added');
       fetchCardProfiles();
     } catch (err) {
       console.error('Add card error:', err);
       setAddCardError(err instanceof Error ? err.message : 'Something went wrong.');
       setAddCardStep('upload');
     }
-  }, [householdId, newCardLabel, fetchCardProfiles, customCategories]);
+  }, [householdId, newCardLabel, fetchCardProfiles, customCategories, dialogs]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -398,6 +409,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       });
       setEditingCardId(null);
       fetchCardProfiles();
+      dialogs.notify('Card saved');
     } catch (err) {
       console.error('Save card error:', err);
       setEditCardError(err instanceof Error ? err.message : 'Could not save.');
@@ -436,26 +448,16 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               </thead>
               <tbody>
                 {cardProfiles.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) startEditCard(p); }}>
                     <td className="mapping-cell-primary">
-                      <strong>{p.cardLabel}</strong>
+                      <button type="button" className="income-person" onClick={() => startEditCard(p)}>{p.cardLabel}</button>
                     </td>
                     <td className="mapping-cell-meta">{p.bankName}</td>
                     <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
                     <td className="mapping-cell-actions">
-                      <RowActions title={p.cardLabel} actions={[
-                        { label: 'Edit', onSelect: () => startEditCard(p) },
-                        { label: 'Remove', destructive: true, onSelect: () => void removeCard(p.id) },
-                      ]}>
+                      <RowActions title={p.cardLabel} actions={[{ label: 'Edit', onSelect: () => startEditCard(p) }]}>
                         <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
                           Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-xs btn-destructive"
-                          onClick={() => void removeCard(p.id)}
-                        >
-                          Remove
                         </button>
                       </RowActions>
                     </td>
@@ -480,7 +482,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 </tr>
               </thead>
               <tbody>
-                <tr>
+                <tr className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) { if (alertStatus?.connectedAt) openManageAlerts(); else openAlertSetup(); } }}>
                   <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
                   <td className="mapping-cell-meta">
                     {!alertStatus?.connectedAt
@@ -498,28 +500,10 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                   </td>
                   <td className="mapping-cell-actions">
                     <div className="summary-email-actions">
-                      {alertStatus?.connectedAt && (
-                        <button type="button" className="btn btn-xs btn-destructive" disabled={alertBusy} onClick={disconnectAlerts}>Disconnect</button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={openAlertSetup}
-                        disabled={!!alertStatus?.connectedAt}
-                        title={alertStatus?.connectedAt ? 'Already set up. To start over, Disconnect first.' : undefined}
-                      >
-                        Set up
-                      </button>
-                      {alertStatus?.connectedAt && (
-                        <label className="fixed-expense-toggle" title={alertStatus.off ? 'Off' : 'On'}>
-                          <input
-                            type="checkbox"
-                            aria-label="Automatic purchases"
-                            checked={!alertStatus.off}
-                            onChange={(e) => setAlertsOn(e.target.checked)}
-                          />
-                          <span className="fixed-expense-toggle-track" />
-                        </label>
+                      {alertStatus?.connectedAt ? (
+                        <button type="button" className="btn btn-xs" onClick={() => openManageAlerts()}>Manage</button>
+                      ) : (
+                        <button type="button" className="btn btn-xs" onClick={openAlertSetup}>Set up</button>
                       )}
                     </div>
                   </td>
@@ -551,6 +535,43 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             </table>
           </div>
       <Modal
+        open={managingAlerts}
+        onClose={() => setManagingAlerts(false)}
+        title="BMO purchase alerts"
+        description="A Gmail script adds each BMO alert's purchase here, checking every 10 minutes."
+      >
+        <ModalBodyPanel>
+          <dl className="modal-facts">
+            <div><dt>Connected</dt><dd>{alertStatus?.connectedAt ? whenText(alertStatus.connectedAt) : 'Not set up'}</dd></div>
+            <div><dt>Last purchase</dt><dd>{alertStatus?.lastReceivedAt ? whenText(alertStatus.lastReceivedAt) : 'None yet'}</dd></div>
+          </dl>
+          <label className="alerts-manage-switch">
+            <span className="alerts-manage-switch-text">
+              <strong>Add purchases from alerts</strong>
+              <span className="modal-note">Turn off to pause without losing the setup.</span>
+            </span>
+            <span className="fixed-expense-toggle">
+              <input
+                type="checkbox"
+                aria-label="Add purchases from alerts"
+                checked={alertsOnDraft}
+                onChange={(e) => setAlertsOnDraft(e.target.checked)}
+              />
+              <span className="fixed-expense-toggle-track" />
+            </span>
+          </label>
+          <p className="modal-note">To use another Gmail or start over, disconnect, then set it up again. The old script stops working right away.</p>
+        </ModalBodyPanel>
+        <div className="edit-card-panel-actions">
+          <button type="button" className="btn pay-remove edit-card-panel-remove" disabled={alertBusy} onClick={async () => { setManagingAlerts(false); await disconnectAlerts(); }}>
+            Disconnect
+          </button>
+          <button type="button" className="btn" onClick={() => setManagingAlerts(false)}>Cancel</button>
+          <button type="button" className="btn btn-save" onClick={() => { setManagingAlerts(false); if (alertsOnDraft === Boolean(alertStatus?.off)) void setAlertsOn(alertsOnDraft); }}>Save</button>
+        </div>
+      </Modal>
+
+      <Modal
         open={alertSetup.open}
         onClose={() => setAlertSetup({ open: false })}
         title="Set up automatic purchases"
@@ -564,7 +585,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             <li>In the menu at the top, pick <strong>setup</strong> and press <strong>Run</strong>. Google asks you to allow it to read your Gmail and connect to an outside service. Allow both.</li>
           </ol>
           <p className="hint">
-            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. The script is shown once. To start over later, use Disconnect, then Set up.
+            From then on it checks every 10 minutes. It only reads emails from bmo.com, and moves purchase alerts out of your inbox once they're added. The script is shown once. To start over later, open Manage, disconnect, then set it up again.
           </p>
           {alertSetup.script ? (
             <textarea className="alert-setup-script" readOnly value={alertSetup.script} onFocus={(e) => e.currentTarget.select()} aria-label="Gmail script" />
@@ -578,10 +599,14 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           )}
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
-          <button type="button" className="btn" disabled={!alertSetup.script} onClick={copyAlertScript}>
-            {alertSetup.copied ? 'Copied' : 'Copy script'}
-          </button>
-          <button type="button" className="btn btn-save" onClick={() => setAlertSetup({ open: false })}>Done</button>
+          {alertSetup.script ? (
+            <>
+              <button type="button" className="btn" onClick={copyAlertScript}>{alertSetup.copied ? 'Copied' : 'Copy script'}</button>
+              <button type="button" className="btn btn-save" onClick={() => setAlertSetup({ open: false })}>Done</button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setAlertSetup({ open: false })}>Cancel</button>
+          )}
         </div>
       </Modal>
 
@@ -700,7 +725,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       <Modal
         open={editingCardId !== null}
         onClose={cancelEditCard}
-        title="Editing this card"
+        title="Edit card"
         description="Re-upload statements after changing parser settings for them to take effect."
       >
         <ModalBodyPanel>
@@ -755,6 +780,11 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           </div>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
+          {editingCardId && (
+            <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { const id = editingCardId; cancelEditCard(); void removeCard(id); }}>
+              Remove
+            </button>
+          )}
           <button type="button" className="btn" onClick={cancelEditCard}>
             Cancel
           </button>

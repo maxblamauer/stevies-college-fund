@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { Modal } from '../ui/Modal';
+import { useDialogs } from '../ui/dialogContext';
 import { summaryErrorText } from './shared';
 import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db, functions } from '../../firebase';
@@ -47,28 +48,31 @@ const firstName = (m: Member) => (m.name || 'Someone').split(' ')[0];
  */
 export function EmailSettings({ householdId, onOpenCards }: { householdId: string; onOpenCards: () => void }) {
   const me = auth.currentUser?.uid;
-  const [summaryTest, setSummaryTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
-  const [summaryPreview, setSummaryPreview] = useState<{ open: boolean; data?: { subject: string; html: string }; error?: string }>({ open: false });
-  const openSummaryPreview = async () => {
-    setSummaryTest({ state: 'idle' });
-    setSummaryPreview({ open: true });
+  const dialogs = useDialogs();
+  const [test, setTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
+  const [preview, setPreview] = useState<{ row?: EmailRow; data?: { subject: string; html: string; example: boolean }; error?: string }>({});
+  const openPreview = async (row: EmailRow) => {
+    setTest({ state: 'idle' });
+    setPreview({ row });
     try {
-      const call = httpsCallable<void, { subject: string; html: string }>(functions, 'summaryPreview');
-      const { data } = await call();
-      setSummaryPreview((p) => (p.open ? { open: true, data } : p));
+      const call = httpsCallable<{ kind: EmailKind }, { subject: string; html: string; example: boolean }>(functions, 'emailPreview');
+      const { data } = await call({ kind: row.kind });
+      setPreview((p) => (p.row?.kind === row.kind ? { row, data } : p));
     } catch (err) {
-      setSummaryPreview((p) => (p.open ? { open: true, error: summaryErrorText(err) } : p));
+      setPreview((p) => (p.row?.kind === row.kind ? { row, error: summaryErrorText(err) } : p));
     }
   };
-  const closeSummaryPreview = () => setSummaryPreview({ open: false });
-  const sendTestSummary = async () => {
-    setSummaryTest({ state: 'sending' });
+  const closePreview = () => setPreview({});
+  const sendTest = async () => {
+    if (!preview.row) return;
+    setTest({ state: 'sending' });
     try {
-      const call = httpsCallable<void, { month: string; email: string }>(functions, 'sendSummaryTest');
-      const { data } = await call();
-      setSummaryTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
+      const call = httpsCallable<{ kind: EmailKind }, { email: string }>(functions, 'sendEmailTest');
+      const { data } = await call({ kind: preview.row.kind });
+      setTest({ state: 'sent', message: `Sent to ${data.email}. It can take a minute to arrive.` });
+      dialogs.notify('Test email sent');
     } catch (err) {
-      setSummaryTest({ state: 'error', message: summaryErrorText(err) });
+      setTest({ state: 'error', message: summaryErrorText(err) });
     }
   };
   const [members, setMembers] = useState<Member[]>([]);
@@ -98,6 +102,8 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
     setError('');
     try {
       await updateDoc(doc(db, 'households', householdId, 'members', me), { [`emails.${kind}`]: on });
+      const name = SECTIONS.flatMap((x) => x.rows).find((r) => r.kind === kind)?.name ?? 'Email';
+      dialogs.notify(`${name} ${on ? 'on' : 'off'} for you`);
     } catch (err) {
       console.error('Failed to save email choice:', err);
       setError('Couldn’t save that. Try again.');
@@ -109,6 +115,7 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
     if (n === threshold) return;
     try {
       await updateDoc(doc(db, 'households', householdId), { largePurchaseAmount: n });
+      dialogs.notify(`Large purchase emails over $${n.toLocaleString('en-CA')}`);
     } catch (err) {
       console.error('Failed to save large purchase amount:', err);
       setError('Couldn’t save that. Try again.');
@@ -144,15 +151,13 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
               </span>
             ) : e.what}
           </span>
-          {others.length > 0 && (
-            <span className="email-also">{alsoOn.length ? `Also on for ${alsoOn.join(', ')}` : `Off for ${others.map(firstName).join(', ')}`}</span>
-          )}
+          <span className="email-also">
+            {others.length > 0 && <>{alsoOn.length ? `Also on for ${alsoOn.join(', ')}` : `Off for ${others.map(firstName).join(', ')}`}<span aria-hidden="true"> · </span></>}
+            <button type="button" className="pay-link email-preview-link" onClick={() => void openPreview(e)}>Preview</button>
+          </span>
         </td>
         <td className="mapping-cell-actions">
           <div className="summary-email-actions">
-            {e.kind === 'summary' && (
-              <button type="button" className="btn btn-xs" onClick={openSummaryPreview}>Preview</button>
-            )}
             <label className="fixed-expense-toggle" title={on ? 'On for you' : 'Off for you'}>
               <input type="checkbox" aria-label={`${e.name} email for you`} checked={on} disabled={!mine} onChange={(ev) => setMine(e.kind, ev.target.checked)} />
               <span className="fixed-expense-toggle-track" />
@@ -185,30 +190,32 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
       ))}
 
       <Modal
-        open={summaryPreview.open}
-        onClose={closeSummaryPreview}
-        title="Monthly summary"
-        description={summaryPreview.data ? summaryPreview.data.subject : 'The email for your latest month, as it would be sent.'}
+        open={preview.row !== undefined}
+        onClose={closePreview}
+        title={preview.row?.name ?? ''}
+        description={preview.data
+          ? (preview.data.example ? `Example: ${preview.data.subject}. Made-up numbers; the real one uses yours.` : preview.data.subject)
+          : 'Making the preview…'}
         panelClassName="modal-panel--summary-preview"
       >
         <div className="summary-preview-frame">
-          {summaryPreview.data ? (
-            <iframe title="Monthly summary email preview" sandbox="" srcDoc={summaryPreview.data.html} />
+          {preview.data ? (
+            <iframe title={`${preview.row?.name ?? 'Email'} preview`} sandbox="" srcDoc={preview.data.html} />
           ) : (
-            <p className={`summary-preview-message${summaryPreview.error ? ' summary-preview-message--error' : ''}`}>
-              {summaryPreview.error ?? 'Making the preview…'}
+            <p className={`summary-preview-message${preview.error ? ' summary-preview-message--error' : ''}`}>
+              {preview.error ?? 'Making the preview…'}
             </p>
           )}
         </div>
         <div className="summary-preview-footer">
-          <span className={`summary-test-status summary-test-status--${summaryTest.state}`} role="status">
-            {summaryTest.message ?? 'Sent to everyone who has it on.'}
+          <span className={`summary-test-status summary-test-status--${test.state}`} role="status">
+            {test.message ?? 'Only you get the test.'}
           </span>
           <div className="summary-preview-buttons">
-            <button type="button" className="btn" disabled={summaryTest.state === 'sending' || !summaryPreview.data} onClick={sendTestSummary}>
-              {summaryTest.state === 'sending' ? 'Sending…' : 'Send me a test'}
+            <button type="button" className="btn" onClick={closePreview}>Cancel</button>
+            <button type="button" className="btn btn-save" disabled={test.state === 'sending' || !preview.data} onClick={sendTest}>
+              {test.state === 'sending' ? 'Sending…' : 'Send me a test'}
             </button>
-            <button type="button" className="btn btn-save" onClick={closeSummaryPreview}>Done</button>
           </div>
         </div>
       </Modal>

@@ -5,7 +5,8 @@ import { DialogContext, type ConfirmOptions } from './dialogContext';
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<ConfirmOptions | null>(null);
   const answer = useRef<(yes: boolean) => void>(() => {});
-  const [message, setMessage] = useState('');
+  // A count with the text, so the same message twice in a row still shows again
+  const [message, setMessage] = useState<{ text: string; n: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const confirm = useCallback((o: ConfirmOptions) => new Promise<boolean>((resolve) => {
@@ -17,9 +18,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     answer.current(yes);
   };
   const notify = useCallback((text: string) => {
-    setMessage(text);
+    setMessage((m) => ({ text, n: (m?.n ?? 0) + 1 }));
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(''), 4000);
+    timer.current = setTimeout(() => setMessage(null), 2600);
   }, []);
 
   return (
@@ -36,7 +37,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           </button>
         </div>
       </Modal>
-      {message && <div className="toast" role="status">{message}</div>}
+      {message && <div key={message.n} className="toast" role="status">{message.text}</div>}
     </DialogContext.Provider>
   );
 }

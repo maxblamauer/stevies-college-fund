@@ -156,6 +156,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
     try {
       await deleteDoc(doc(db, 'households', householdId, 'fixedExpenses', id));
       fetchFixedExpenses();
+      dialogs.notify(`${e?.label ?? 'Expense'} removed`);
     } catch (err) {
       console.error('Remove error:', err);
       dialogs.notify('Couldn’t remove that. Try again.');
@@ -170,6 +171,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
         changes: (inc.changes ?? []).filter((c) => c.id !== changeId),
       });
       fetchIncomeSources();
+      dialogs.notify('Change undone');
     } catch (err) {
       console.error('Undo change error:', err);
       dialogs.notify('Couldn’t undo that. Try again.');
@@ -184,6 +186,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
       await deleteDoc(doc(db, 'households', householdId, 'incomeSources', id));
       setPanelFor(null);
       fetchIncomeSources();
+      dialogs.notify(`${inc?.person ?? 'That'}’s income removed`);
     } catch (err) {
       console.error('Remove error:', err);
       dialogs.notify('Couldn’t remove that. Try again.');
@@ -197,6 +200,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
     try {
       await deleteDoc(doc(db, 'households', householdId, 'budgetGoals', id));
       fetchBudgetGoals();
+      dialogs.notify(`${bg?.category ?? 'That'} budget removed`);
     } catch (err) {
       console.error('Remove error:', err);
       dialogs.notify('Couldn’t remove that. Try again.');
@@ -258,6 +262,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
       await updateDoc(doc(db, 'households', householdId, 'incomeSources', inc.id), { paystubs });
       setStubEdit(null);
       fetchIncomeSources();
+      dialogs.notify('Paystub saved');
     } catch (err) {
       console.error('Save paystub error:', err);
       setStubEdit({ ...stubEdit, error: err instanceof Error ? err.message : 'Could not save.' });
@@ -285,6 +290,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
       }
       closeExpenseModal();
       fetchFixedExpenses();
+      dialogs.notify(editingExpenseId ? `${label} saved` : `${label} added`);
     } catch (err) {
       console.error('Save expense error:', err);
       setExpenseError(err instanceof Error ? err.message : 'Could not save.');
@@ -302,6 +308,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
       } else {
         await addDoc(collection(db, 'households', householdId, 'budgetGoals'), { category: budgetCategory, monthlyAmount: amount });
       }
+      dialogs.notify(editingBudgetId ? 'Budget saved' : `${budgetCategory} budget added`);
       setAddingBudget(false);
       setEditingBudgetId(null);
       fetchBudgetGoals();
@@ -386,6 +393,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
         const data: Omit<IncomeSource, 'id'> = { person, amount, earlier, ...(job ? { job } : {}), ...(since ? { since } : {}) };
         await addDoc(collection(db, 'households', householdId, 'incomeSources'), data);
       }
+      dialogs.notify(editingIncomeId ? `${person}’s income saved` : `${person}’s income added`);
       closeIncomeModal();
       fetchIncomeSources();
     } catch (err) {
@@ -950,7 +958,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
           initial={changeInitial}
           initialKind={changeKind}
           onClose={() => { setChangeFor(null); setChangeKind(undefined); setChangeInitial(undefined); }}
-          onSaved={() => void fetchIncomeSources()}
+          onSaved={() => { void fetchIncomeSources(); dialogs.notify('Pay change saved'); }}
         />
       )}
       {paystubFor !== undefined && (
@@ -961,7 +969,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
           incomeSources={incomeSources}
           sourceId={paystubFor}
           people={memberNames}
-          onSaved={() => void fetchIncomeSources()}
+          onSaved={() => { void fetchIncomeSources(); dialogs.notify('Paystub saved'); }}
         />
       )}
     </>

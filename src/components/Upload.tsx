@@ -74,6 +74,8 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   // Re-check: read an uploaded statement's PDF again with today's parser
   const [recheckTarget, setRecheckTarget] = useState<StatementInfo | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  /** The statement whose Manage dialog is open: Re-check and Remove live there */
+  const [managing, setManaging] = useState<StatementInfo | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [expandedUploadGroups, setExpandedUploadGroups] = useState<Set<string>>(new Set());
   const [uploadModalCardId, setUploadModalCardId] = useState<string | null>(null);
@@ -266,6 +268,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         const byClaude = read.readBy === 'claude' ? ' (read by Claude, because the usual reading missed some)' : '';
 
         setStatus('success');
+        dialogs.notify(`Statement uploaded: ${lines.length} transactions`);
         if (live.length > 0 || !check.ok) {
           // Show what changed against the month's alert purchases, or what doesn't add up; Done moves on
           setMessage(`${lines.length} transactions added${byClaude}`);
@@ -285,7 +288,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         setMessage(err instanceof Error ? err.message : 'Failed to parse statement');
       }
     },
-    [onUploaded, householdId, fetchStatements, selectedProfileId, cardProfiles]
+    [onUploaded, householdId, fetchStatements, selectedProfileId, cardProfiles, dialogs]
   );
 
   const deletingLive = statements.find((x) => x.id === deleteTargetId)?.status === 'in-progress';
@@ -311,6 +314,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
       setDeleteTargetId(null);
       await fetchStatements();
       onUploaded();
+      dialogs.notify('Statement removed');
     } catch (err) {
       console.error('Delete statement error:', err);
       dialogs.notify('Couldn’t remove that statement. Try again.');
@@ -399,7 +403,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                     const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
                     const inProgress = s.status === 'in-progress';
                     return (
-                      <tr key={s.id}>
+                      <tr key={s.id} className={closed ? undefined : 'income-row'} onClick={closed ? undefined : (ev) => { if (!(ev.target as HTMLElement).closest('button')) setManaging(s); }}>
                         <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
                         <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
                         <td className="stmt-cell-balance">{inProgress ? '–' : fmtMoney(s.totalBalance)}</td>
@@ -421,32 +425,9 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                           ) : (
                             <RowActions
                               title={formatPeriod(r.periodStart, r.periodEnd)}
-                              actions={[
-                                ...(!s.closedWithoutStatement && !inProgress
-                                  ? [{ label: 'Re-check', hint: 'Read the PDF again and fix anything missed, keeping your edits', onSelect: () => setRecheckTarget(s) }]
-                                  : []),
-                                { label: 'Remove', destructive: !inProgress, onSelect: () => setDeleteTargetId(s.id) },
-                              ]}
+                              actions={[{ label: 'Manage', onSelect: () => setManaging(s) }]}
                             >
-                            <div className="summary-email-actions">
-                              {!s.closedWithoutStatement && !inProgress && (
-                                <button
-                                  type="button"
-                                  className="btn btn-xs"
-                                  title="Read the PDF again and fix anything missed, keeping your edits"
-                                  onClick={() => setRecheckTarget(s)}
-                                >
-                                  Re-check
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className={`btn btn-xs${inProgress ? '' : ' btn-destructive'}`}
-                                onClick={() => setDeleteTargetId(s.id)}
-                              >
-                                Remove
-                              </button>
-                            </div>
+                              <button type="button" className="btn btn-xs" onClick={() => setManaging(s)}>Manage</button>
                             </RowActions>
                           )}
                         </td>
@@ -542,6 +523,43 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         })()
       )}
 
+      {(() => {
+        const m = managing;
+        const r = m ? reconcileBillingPeriod(m.periodStart, m.periodEnd) : null;
+        const live = m?.status === 'in-progress';
+        const canRecheck = m && !m.closedWithoutStatement && !live;
+        const card = m?.cardProfileId ? cardProfiles.find((p) => p.id === m.cardProfileId) : undefined;
+        return (
+          <Modal
+            open={m !== null}
+            onClose={() => setManaging(null)}
+            title={m && r ? formatPeriod(r.periodStart, r.periodEnd) : 'Statement'}
+            description={m ? [card?.cardLabel, live ? 'In progress' : `Statement ${formatStmtDate(m.statementDate)}`].filter(Boolean).join(' · ') : ''}
+          >
+            {m && (
+              <ModalBodyPanel>
+                <dl className="modal-facts">
+                  <div><dt>Balance</dt><dd className="money">{live ? '–' : fmtMoney(m.totalBalance)}</dd></div>
+                  <div><dt>From</dt><dd>{live ? 'Purchase alerts, still being added' : m.closedWithoutStatement ? 'Purchase alerts' : m.filename}</dd></div>
+                </dl>
+                {canRecheck && <p className="modal-note">Re-check reads the PDF again and fixes anything missed. Your edits are kept.</p>}
+              </ModalBodyPanel>
+            )}
+            <div className="edit-card-panel-actions">
+              {m && (
+                <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { setManaging(null); setDeleteTargetId(m.id); }}>
+                  Remove
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setManaging(null)}>Cancel</button>
+              {canRecheck && (
+                <button type="button" className="btn btn-save" onClick={() => { setManaging(null); setRecheckTarget(m); }}>Re-check</button>
+              )}
+            </div>
+          </Modal>
+        );
+      })()}
+
       <Modal
         open={uploadModalCardId !== null}
         onClose={closeUploadModal}
@@ -595,9 +613,13 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
             )}
           </div>
         </ModalBodyPanel>
-        {status === 'success' && (
+        {status === 'success' ? (
           <div className="edit-card-panel-actions">
             <button type="button" className="btn btn-save" onClick={closeUploadModal}>Done</button>
+          </div>
+        ) : status !== 'uploading' && (
+          <div className="edit-card-panel-actions">
+            <button type="button" className="btn" onClick={closeUploadModal}>Cancel</button>
           </div>
         )}
       </Modal>

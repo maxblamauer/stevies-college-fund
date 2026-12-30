@@ -299,6 +299,7 @@ export function TransactionList({
       tags: tags.length ? tags : deleteField(),
     });
     setAllTransactions((all) => all.map((t) => (t.id === id ? { ...t, note: note || undefined, tags: tags.length ? tags : undefined } : t)));
+    dialogs.notify('Note and tags saved');
   };
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
@@ -315,6 +316,7 @@ export function TransactionList({
 
     fetchTransactions();
     onUpdate();
+    dialogs.notify(`Moved to ${newCategory}`);
   };
 
   const [editingPartialPay, setEditingPartialPay] = useState<string | null>(null);
@@ -332,8 +334,10 @@ export function TransactionList({
       setDeleteTargetId(null);
       fetchTransactions();
       onUpdate();
+      dialogs.notify('Purchase removed');
     } catch (err) {
       console.error('Delete transaction error:', err);
+      dialogs.notify('Couldn’t remove that. Try again.');
     } finally {
       setDeleteBusy(false);
     }
@@ -366,6 +370,7 @@ export function TransactionList({
     }
     fetchTransactions();
     onUpdate();
+    dialogs.notify({ awaiting: 'Marked as owed back', reimbursed: 'Marked as reimbursed', confirmed: 'Confirmed', unconfirmed: 'Marked unconfirmed' }[status]);
   };
 
   const savePartialPay = async (id: string) => {
@@ -381,6 +386,7 @@ export function TransactionList({
     setEditingPartialPay(null);
     fetchTransactions();
     onUpdate();
+    dialogs.notify(`Partial pay of $${(Math.round(val * 100) / 100).toFixed(2)} saved`);
   };
 
   type StatusValue = 'confirmed' | 'unconfirmed' | 'reimbursed' | 'partial' | 'awaiting';
@@ -435,6 +441,8 @@ export function TransactionList({
       setSelected(new Set());
       fetchTransactions();
       onUpdate();
+      const n = `${rows.length} purchase${rows.length === 1 ? '' : 's'}`;
+      dialogs.notify('category' in change ? `${n} moved to ${change.category}` : `${n} confirmed`);
     } catch (err) {
       console.error('Bulk update failed:', err);
       dialogs.notify('Couldn’t save those changes. Try again.');
@@ -453,6 +461,7 @@ export function TransactionList({
     await writeInBatches(db, open, (batch, d) => batch.update(d.ref, { confirmed: true }));
     fetchTransactions();
     onUpdate();
+    dialogs.notify(`${open.length} purchase${open.length === 1 ? '' : 's'} confirmed`);
   };
 
   const saveMerchantMapping = (pattern: string, category: string, cardProfileId?: string) =>

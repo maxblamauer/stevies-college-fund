@@ -9,6 +9,7 @@ import type { CategoryMapping } from '../lib/categorize';
 import { recheckStatement, type Recheck, type SavedLine } from '../lib/recheck';
 import { transactionsOfStatements } from '../lib/batchWrites';
 import type { CardProfile } from '../types';
+import { useDialogs } from './ui/dialogContext';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 
 interface Props {
@@ -33,6 +34,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Read an uploaded statement's PDF again and fix what the parser got wrong before, keeping every edit */
 export function RecheckStatement({ householdId, statement, profile, onClose, onChanged }: Props) {
+  const dialogs = useDialogs();
   const [state, setState] = useState<State>({ step: 'pick' });
   const [removeExtra, setRemoveExtra] = useState(false);
 
@@ -116,6 +118,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
       ].filter(Boolean);
       setState({ step: 'done', text: parts.length ? `Done: ${parts.join(', ')}. Your categories and reimbursements are untouched.` : 'Nothing needed changing.' });
       if (parts.length) onChanged();
+      dialogs.notify(parts.length ? 'Statement re-checked and fixed' : 'Statement re-checked: nothing to fix');
     } catch (err) {
       console.error('Re-check save failed:', err);
       setState({ step: 'error', text: 'Couldn’t save the changes. Nothing was changed; try again.' });

@@ -175,6 +175,71 @@ export async function sendTestSummary(db: Firestore, login: MailLogin, household
   return month;
 }
 
+/* ── Previews: every email, as it looks, for Settings › Emails ── */
+
+export const PREVIEW_KINDS: EmailKind[] = [
+  'summary', 'weekly', 'yearReview', 'budget', 'subscriptions', 'reimbursements', 'largePurchase', 'statementEnded', 'alertsStopped',
+];
+
+/** Made-up numbers for the emails that wait for something to happen; never the household's own */
+export function exampleMail(kind: EmailKind, today: string, largeOver: number): Mail | null {
+  const day = (n: number) => addDays(today, n);
+  switch (kind) {
+    case 'weekly':
+      return renderWeekly({
+        from: day(-7), to: day(-1), spent: 612.4, purchases: 14,
+        top: [{ name: 'Groceries', total: 248.1 }, { name: 'Dining', total: 131.75 }, { name: 'Gas', total: 92.3 }],
+        pace: { spent: 1840, usualByNow: 1710, daysLeft: 12, projected: 2950 }, toReview: 3,
+      }, APP_URL);
+    case 'budget':
+      return renderBudget([{ category: 'Dining', spent: 330, limit: 400, level: 80 }], 9, APP_URL, [{ category: 'Dining', spent: 330, projected: 470, limit: 400 }]);
+    case 'subscriptions':
+      return renderSubscriptions([
+        { name: 'Streaming service', kind: 'up', amount: 20.99, previous: 18.99 },
+        { name: 'Gym membership', kind: 'new', amount: 54.99 },
+        { name: 'Music app', kind: 'stopped', amount: 11.99 },
+      ], APP_URL);
+    case 'reimbursements':
+      return renderReimbursements([
+        { description: 'Concert tickets', amount: 186.5, transDate: day(-21) },
+        { description: 'Group dinner', amount: 92.4, transDate: day(-16) },
+      ], APP_URL);
+    case 'largePurchase':
+      return renderLargePurchase({ store: 'Furniture store', amount: Math.max(largeOver, 1) + 149.99, date: today, category: 'Shopping' }, APP_URL);
+    case 'statementEnded':
+      return renderReminder({ periodStart: day(-30), periodEnd: day(-1), purchases: 42, toReview: 5, cardName: 'Your card' }, APP_URL);
+    case 'alertsStopped':
+      return renderAlertsQuiet(Date.parse(`${day(-6)}T15:00:00Z`), today, APP_URL);
+    default:
+      return null;
+  }
+}
+
+/**
+ * One email, as it would look. The summaries use the household's own statements; the rest wait for
+ * something to happen, so they show made-up numbers. Null when there's nothing to show yet.
+ */
+export async function previewEmail(db: Firestore, householdId: string, kind: EmailKind, now = new Date()): Promise<{ subject: string; html: string; text: string; example: boolean } | null> {
+  if (kind === 'summary' || kind === 'yearReview') {
+    const h = await loadHousehold(db, householdId);
+    const month = monthToSend(h.statements, h.basis, undefined, Number.MAX_SAFE_INTEGER);
+    if (!month) return null;
+    const mail = kind === 'summary' ? await composeFor(db, h, month) : renderYearReview(await composeYear(db, h, month.slice(0, 4)), APP_URL);
+    return { ...mail, example: false };
+  }
+  const household = await db.doc(`households/${householdId}`).get();
+  const mail = exampleMail(kind, torontoDay(now), largePurchaseThreshold(household.get('largePurchaseAmount')));
+  return mail && { ...mail, example: true };
+}
+
+/** "Send me a test": one email to the person who asked only */
+export async function sendTestEmail(db: Firestore, login: MailLogin, householdId: string, kind: EmailKind, email: string): Promise<boolean> {
+  const mail = await previewEmail(db, householdId, kind);
+  if (!mail) return false;
+  await send(login, [email], { ...mail, subject: `[Test] ${mail.subject}` });
+  return true;
+}
+
 /** A year's review: its statements and the year before's (for changes), with income and fixed bills if set */
 async function composeYear(db: Firestore, h: Household, year: string) {
   const prev = String(+year - 1);

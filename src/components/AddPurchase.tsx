@@ -8,6 +8,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { allCategories } from '../lib/categoryGroups';
 import { categorizeTransaction, type CategoryMapping } from '../lib/categorize';
 import { cycleFor, openStatementId } from '../lib/openCycle';
+import { useDialogs } from './ui/dialogContext';
 import { todayIso } from '../lib/cycle';
 
 interface Props {
@@ -53,6 +54,7 @@ function errorText(err: unknown): string {
  * replaces them when it's uploaded: each one it matches keeps its category.
  */
 export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }: Props) {
+  const dialogs = useDialogs();
   const [mode, setMode] = useState<'type' | 'screenshot'>('type');
   const [cards, setCards] = useState<Card[]>([]);
   const [lastEnds, setLastEnds] = useState<Map<string, string>>(new Map());
@@ -161,6 +163,7 @@ export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }
       // Typed in by someone who knows what it was: no need to review it again
       await save([{ date, description, amount: value, isCredit, category, confirmed: true }], 'manual');
       onAdded();
+      dialogs.notify(`${description.trim()} added`);
       onClose();
     } catch (err) {
       console.error('Add purchase failed:', err);
@@ -195,8 +198,9 @@ export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }
         // Stores with a rule are confirmed; the rest wait in review
         return { date: t.date, description: t.description, amount: t.amount, isCredit: t.isCredit, category: c.category, confirmed: c.confirmed };
       });
-      const { onStatement } = await save(drafts, 'screenshot');
+      const { added, onStatement } = await save(drafts, 'screenshot');
       onAdded();
+      if (added > 0) dialogs.notify(`${added} purchase${added === 1 ? '' : 's'} added`);
       if (onStatement > 0) setError(`${onStatement} ${onStatement === 1 ? 'was' : 'were'} from before ${lastEndLabel}, already on a statement, so ${onStatement === 1 ? 'it was' : 'they were'} left out.`);
       else onClose();
       setRead(null);

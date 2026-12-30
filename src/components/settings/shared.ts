@@ -1,13 +1,6 @@
 import type { MonthBasis } from '../../lib/spendingMonth';
 import type { CustomCategory } from '../../types';
 
-export interface Mapping {
-  id: string;
-  merchantPattern: string;
-  category: string;
-  cardProfileId?: string;
-}
-
 /** What every Settings group is given by App */
 export interface SettingsProps {
   householdId: string;

@@ -2,7 +2,7 @@ import { addDoc, collection, getDocs, query, updateDoc, where, type DocumentData
 import { db } from '../firebase';
 import { writeInBatches } from './batchWrites';
 
-/** Remember a store's category (Settings › Categories › Store rules), or change the one it has. */
+/** Remember a store's category for its new purchases, or change the one it has. */
 export async function saveMerchantMapping(householdId: string, pattern: string, category: string, cardProfileId?: string): Promise<void> {
   const snap = await getDocs(query(
     collection(db, 'households', householdId, 'categoryMappings'),

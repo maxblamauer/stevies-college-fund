@@ -4,6 +4,7 @@ import { db } from '../firebase';
 import { allCategories, chartGroups } from '../lib/categoryGroups';
 import { categoryColor } from '../lib/appearance';
 import type { CustomCategory } from '../types';
+import { useDialogs } from './ui/dialogContext';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { RowActions } from './ui/RowActions';
 
@@ -22,6 +23,7 @@ export function CategoriesSettings({
   const [editing, setEditing] = useState<CustomCategory | 'new' | null>(null);
   const [name, setName] = useState('');
   const [parent, setParent] = useState(OWN_GROUP);
+  const dialogs = useDialogs();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<CustomCategory | null>(null);
@@ -68,12 +70,12 @@ export function CategoriesSettings({
     const next = isNew
       ? [...categories, entry]
       : categories.map((c) => (c.name === entry.name ? entry : c));
-    if (await save(next)) setEditing(null);
+    if (await save(next)) { setEditing(null); dialogs.notify(isNew ? `${entry.name} added` : `${entry.name} saved`); }
   };
 
   const confirmRemove = async () => {
     if (!removing) return;
-    if (await save(categories.filter((c) => c.name !== removing.name))) setRemoving(null);
+    if (await save(categories.filter((c) => c.name !== removing.name))) { setRemoving(null); dialogs.notify(`${removing.name} removed`); }
   };
 
   return (
@@ -101,21 +103,17 @@ export function CategoriesSettings({
           </thead>
           <tbody>
             {categories.map((c) => (
-              <tr key={c.name}>
+              <tr key={c.name} className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) openEdit(c); }}>
                 <td className="mapping-cell-primary">
                   <span className="category-name-cell">
                     <span className="vz-dot" style={{ background: categoryColor(c.name) }} />
-                    <strong>{c.name}</strong>
+                    <button type="button" className="income-person" onClick={() => openEdit(c)}>{c.name}</button>
                   </span>
                 </td>
                 <td className="mapping-cell-meta">{c.parent ?? 'Its own group'}</td>
                 <td className="mapping-cell-actions">
-                  <RowActions title={c.name} actions={[
-                    { label: 'Edit', onSelect: () => openEdit(c) },
-                    { label: 'Remove', destructive: true, onSelect: () => setRemoving(c) },
-                  ]}>
+                  <RowActions title={c.name} actions={[{ label: 'Edit', onSelect: () => openEdit(c) }]}>
                     <button type="button" className="btn btn-xs" onClick={() => openEdit(c)}>Edit</button>
-                    <button type="button" className="btn btn-xs btn-destructive" onClick={() => setRemoving(c)}>Remove</button>
                   </RowActions>
                 </td>
               </tr>
@@ -164,6 +162,11 @@ export function CategoriesSettings({
           </div>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
+          {editing !== null && editing !== 'new' && (
+            <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { const c = editing; setEditing(null); setRemoving(c); }}>
+              Remove
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
           <button type="button" className="btn btn-save" disabled={saving} onClick={() => void submit()}>
             {editing === 'new' ? 'Add category' : 'Save changes'}

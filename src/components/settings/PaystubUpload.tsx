@@ -232,6 +232,7 @@ export function PaystubUpload({ open, onClose, householdId, incomeSources, sourc
       ) : null}
       {step === 'pick' ? (
           <div className="edit-card-panel-actions">
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
             <button type="button" className="btn" onClick={typeIn} disabled={busy}>Type it in instead</button>
             <button type="button" className="btn btn-save" onClick={() => void read()} disabled={busy || !file}>
               {busy ? 'Reading…' : 'Read paystub'}

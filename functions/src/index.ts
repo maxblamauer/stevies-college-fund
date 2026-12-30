@@ -8,7 +8,8 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
-import { previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestSummary, sendYearReviews } from './mail';
+import { PREVIEW_KINDS, previewEmail, previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestEmail, sendTestSummary, sendYearReviews } from './mail';
+import type { EmailKind } from './notices';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
 import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
@@ -334,6 +335,52 @@ export const sendSummaryTest = onCall(
     return { month, email };
   },
 );
+
+/** Settings › Emails › Preview: any email, shown in the app, not sent */
+export const emailPreview = onCall(
+  { cors: true, maxInstances: 2 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    const kind = previewKind(request.data);
+    let preview;
+    try {
+      preview = await previewEmail(getFirestore(), householdId, kind);
+    } catch (err) {
+      console.error('Email preview failed', kind, err);
+      throw new HttpsError('unavailable', 'The preview could not be made. Try again later.');
+    }
+    if (!preview) throw new HttpsError('failed-precondition', 'Upload a statement first');
+    return { subject: preview.subject, html: preview.html, example: preview.example };
+  },
+);
+
+/** Settings › Emails › Preview › "Send me a test": that email, to the signed-in person only */
+export const sendEmailTest = onCall(
+  { secrets: [mailUser, mailAppPassword], cors: true, maxInstances: 1 },
+  async (request) => {
+    const householdId = await requireMember(request.auth?.uid);
+    const kind = previewKind(request.data);
+    const email = request.auth?.token.email;
+    if (!email || request.auth?.token.email_verified !== true) {
+      throw new HttpsError('failed-precondition', 'Your account has no verified email address');
+    }
+    let sent: boolean;
+    try {
+      sent = await sendTestEmail(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() }, householdId, kind, email);
+    } catch (err) {
+      console.error('Test email failed', kind, err);
+      throw new HttpsError('unavailable', 'The email could not be sent. Try again later.');
+    }
+    if (!sent) throw new HttpsError('failed-precondition', 'Upload a statement first');
+    return { email };
+  },
+);
+
+function previewKind(data: unknown): EmailKind {
+  const kind = data && typeof data === 'object' ? (data as { kind?: unknown }).kind : undefined;
+  if (typeof kind !== 'string' || !(PREVIEW_KINDS as string[]).includes(kind)) throw new HttpsError('invalid-argument', 'Unknown email');
+  return kind as EmailKind;
+}
 
 /* ── Purchases from BMO alert emails ── */
 

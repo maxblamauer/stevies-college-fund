@@ -1103,3 +1103,48 @@ body:not(.blur-amounts) .mappings-income-table .money:hover { filter: none; }
   /* On a card, the role sits under the employer at the same size as the other details */
   .transactions-table.mappings-income-table tbody td.mapping-cell-meta3 { display: block; width: auto; font-size: 13px; margin-top: 4px; }
 }
+
+/* Settings › Emails: Preview sits with who else gets it, the switch stays alone on the right */
+.email-also .email-preview-link { font-size: inherit; color: var(--text-muted); }
+.email-also .email-preview-link:hover { color: var(--text); }
+
+/* Cards › BMO purchase alerts › Manage: the on/off switch */
+.alerts-manage-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 14px; margin-bottom: 14px; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); cursor: pointer; }
+.alerts-manage-switch-text strong { font-size: 14px; font-weight: 600; }
+.alerts-manage-switch-text { display: flex; flex-direction: column; gap: 3px; }
+
+/* Dialogs: a few facts as quiet label/value rows in one soft box, and a short note under them */
+.modal-facts { margin: 0 0 14px; padding: 2px 14px; border-radius: var(--radius-card, 12px); background: var(--bg-hover); font-size: 14px; }
+.modal-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; }
+.modal-facts > div + div { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.modal-facts dt { color: var(--text-muted); flex: none; }
+.modal-facts dd { margin: 0; text-align: right; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.modal-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+
+/* A dropdown in a table row is the same size as the row's buttons (.btn-xs) */
+.mapping-cell-actions .filter-pill,
+.mapping-cell-actions .filter-select-shell {
+  padding: 4px 26px 4px 10px;
+  font-size: 12px;
+  line-height: 15px;
+  border-radius: var(--radius-ctl, 8px);
+  background-position: right 9px center;
+  max-width: 100%;
+}
+.mapping-cell-actions .filter-select-shell select { font-size: 12px; }
+@media (max-width: 640px) {
+  /* Phones: row buttons grow to 36px for fingers, so their dropdowns do too */
+  .mappings-page .transactions-table tbody td.mapping-cell-actions .filter-pill,
+  .mappings-page .transactions-table tbody td.mapping-cell-actions .filter-select-shell { min-height: 36px; padding: 6px 28px 6px 12px; }
+}
+.email-section-off a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); }
+.email-section-off a:hover { text-decoration-color: currentColor; }
+@media (max-width: 640px) {
+  /* Phones: rows are stacked cards, so the desktop column widths would squeeze names onto many lines */
+  .mappings-page .transactions-table.fixed-expenses-table tbody td.mapping-cell-primary,
+  .mappings-page .transactions-table.fixed-expenses-table tbody td.mapping-cell-meta,
+  .mappings-page .transactions-table.fixed-expenses-table tbody td.mapping-cell-meta2,
+  .mappings-page .transactions-table tbody td.mapping-cell-primary,
+  .mappings-page .transactions-table tbody td.mapping-cell-meta,
+  .mappings-page .transactions-table tbody td.mapping-cell-meta2 { width: auto; }
+}
