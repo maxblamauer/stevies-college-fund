@@ -18,6 +18,7 @@ import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactio
 import { Check, Download, Lock, Plus, Search, Tag, X } from 'lucide-react';
 import { knownTags } from '../lib/tags';
 import { TagTotalsWindow, TxnMeta, TxnNoteEditor } from './TxnTags';
+import { PurchaseSheet } from './PurchaseSheet';
 import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
@@ -319,6 +320,8 @@ export function TransactionList({
   const [editingPartialPay, setEditingPartialPay] = useState<string | null>(null);
   const [partialPayInput, setPartialPayInput] = useState('');
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  /** Phones: the purchase whose sheet is open */
+  const [sheetId, setSheetId] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const confirmDeleteTransaction = async () => {
@@ -853,7 +856,11 @@ export function TransactionList({
                     )}
                   </td>
                 )}
-                <td className="txn-index-cell">{index + 1}</td>
+                <td className="txn-index-cell">
+                  {index + 1}
+                  {/* Phones: the whole row opens the purchase sheet */}
+                  <button type="button" className="txn-open" onClick={() => setSheetId(txn.id)} aria-label={`${nameOf(txn.description, txn.description)}, ${formatTxnAmount(txn.amount, txn.isCredit)}: details`} />
+                </td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
                   {!locked && (
@@ -873,6 +880,9 @@ export function TransactionList({
                   <TxnMeta note={txn.note} tags={txn.tags} onTag={(t) => setSearch(`#${t}`)} />
                 </td>
                 {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
+                <td className="txn-mobile-meta">
+                  {[formatTxnDisplayDate(txn.transDate).replace(/, \d{4}$/, ''), showHolder ? txn.cardholder.split(' ')[0] : '', txn.category].filter(Boolean).join(' · ')}
+                </td>
                 <td className={`amount-cell ${txn.isCredit || txn.reimbursed ? 'credit' : 'charge'}`}>
                   {txn.partialPayAmount != null && txn.partialPayAmount > 0 ? (
                     excludeReimbursed ? (
@@ -909,7 +919,7 @@ export function TransactionList({
                     </select>}
                   </span>
                 </td>
-                <td className="txn-status-cell">
+                <td className={`txn-status-cell txn-status-cell--${getStatusValue(txn)}`}>
                   {(() => {
                     const status = getStatusValue(txn);
                     // Unconfirmed: the badge's own ✓ confirms; the rest of the badge opens the status menu
@@ -1065,6 +1075,36 @@ export function TransactionList({
             onClose={() => setNoteTargetId(null)}
           />
         ) : null;
+      })()}
+      {(() => {
+        const txn = sheetId ? allTransactions.find((t) => t.id === sheetId) : null;
+        if (!txn) return null;
+        const status = getStatusValue(txn);
+        const card = cardProfiles.find((c) => c.id === txn.cardProfileId)?.cardLabel;
+        const name = nameOf(txn.description, txn.description);
+        return (
+          <PurchaseSheet
+            open
+            onClose={() => setSheetId(null)}
+            name={name}
+            raw={txn.description}
+            amount={formatTxnAmount(txn.amount, txn.isCredit)}
+            meta={[formatTxnDisplayDate(txn.transDate), txn.cardholder.split(' ')[0], card].filter(Boolean).join(' · ')}
+            category={txn.category}
+            status={status}
+            statusDetail={status === 'partial' ? `You paid $${txn.partialPayAmount!.toFixed(2)}` : undefined}
+            note={txn.note}
+            tags={txn.tags}
+            locked={isLocked(txn)}
+            onCategory={(c) => { if (c !== txn.category) void updateCategory(txn.id, txn.description, c); }}
+            onStatus={(st) => {
+              if (st === 'partial') setSheetId(null);
+              if (st !== status || st === 'partial') void updateStatus(txn.id, txn.description, st);
+            }}
+            onNote={() => { setSheetId(null); setNoteTargetId(txn.id); }}
+            onRemove={() => { setSheetId(null); setDeleteTargetId(txn.id); }}
+          />
+        );
       })()}
       <TagTotalsWindow open={showTags} txns={allTransactions} onPick={(t) => setSearch(`#${t}`)} onClose={() => setShowTags(false)} />
       {(() => {

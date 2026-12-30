@@ -27,6 +27,8 @@ interface Props {
  * What the Dashboard and Transactions are looking at: year, statement, card and person, in the same
  * order on both. A choice made on one screen is still there on the other. Pickers with nothing to
  * choose between (one card, one person) are left out.
+ * Phones show year, statement and card in one row; the person picker only once someone is picked
+ * (picked on a wider screen), so it can be cleared.
  */
 export function ScopeBar({
   years, year, onYear, closedYears,
@@ -57,7 +59,7 @@ export function ScopeBar({
       />
       {cards.length > 1 && (
         <FilterSelect
-          className="filter-pill"
+          className={`filter-pill scope-card${card ? ' is-set' : ''}`}
           ariaLabel="Card"
           value={card}
           onChange={onCard}
@@ -66,7 +68,7 @@ export function ScopeBar({
       )}
       {people.length > 1 && (
         <FilterSelect
-          className="filter-pill"
+          className={`filter-pill scope-person${person ? ' is-set' : ''}`}
           ariaLabel="Cardholder"
           value={person}
           onChange={onPerson}

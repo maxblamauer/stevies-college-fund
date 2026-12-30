@@ -88,6 +88,8 @@ function applyAppearance(mode: Theme, a: ResolvedAppearance) {
   root.style.setProperty('--font-ui', a.font.stack);
   root.style.setProperty('--font-features', a.font.features);
   root.style.setProperty('--font-figures', a.font.stack);
+  // Safari and Chrome tint their own bars with this, so the address bar blends into the page
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', a.scheme[mode].bg);
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

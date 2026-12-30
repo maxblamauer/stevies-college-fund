@@ -10,6 +10,7 @@ import { Modal, ModalBodyPanel } from '../ui/Modal';
 import type { BudgetGoal, FixedExpense, IncomeSource } from '../../types';
 
 import { type SettingsProps } from './shared';
+import { RowActions } from '../ui/RowActions';
 
 /** 'YYYY-MM' as 'Mar 2026' */
 function monthName(key: string): string {
@@ -339,16 +340,21 @@ export function PlanSettings({ householdId }: SettingsProps) {
                       ))}
                     </td>
                     <td className="mapping-cell-actions">
-                      <button type="button" className="btn btn-xs" onClick={() => openEditIncome(inc)}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-destructive"
-                        onClick={() => void removeIncome(inc.id)}
-                      >
-                        Remove
-                      </button>
+                      <RowActions title={inc.person} actions={[
+                        { label: 'Edit', onSelect: () => openEditIncome(inc) },
+                        { label: 'Remove', destructive: true, onSelect: () => void removeIncome(inc.id) },
+                      ]}>
+                        <button type="button" className="btn btn-xs" onClick={() => openEditIncome(inc)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-destructive"
+                          onClick={() => void removeIncome(inc.id)}
+                        >
+                          Remove
+                        </button>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -419,16 +425,21 @@ export function PlanSettings({ householdId }: SettingsProps) {
                       </span>
                     </td>
                     <td className="mapping-cell-actions">
-                      <button type="button" className="btn btn-xs" onClick={() => openEditExpense(e)}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-destructive"
-                        onClick={() => void removeExpense(e.id)}
-                      >
-                        Remove
-                      </button>
+                      <RowActions title={e.label} actions={[
+                        { label: 'Edit', onSelect: () => openEditExpense(e) },
+                        { label: 'Remove', destructive: true, onSelect: () => void removeExpense(e.id) },
+                      ]}>
+                        <button type="button" className="btn btn-xs" onClick={() => openEditExpense(e)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-destructive"
+                          onClick={() => void removeExpense(e.id)}
+                        >
+                          Remove
+                        </button>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -480,21 +491,31 @@ export function PlanSettings({ householdId }: SettingsProps) {
                       ${bg.monthlyAmount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}/mo
                     </td>
                     <td className="mapping-cell-actions">
-                      <button type="button" className="btn btn-xs" onClick={() => {
+                      <RowActions title={bg.category} actions={[
+                        { label: 'Edit', onSelect: () => {
                         setEditingBudgetId(bg.id);
                         setBudgetCategory(bg.category);
                         setBudgetAmount(String(bg.monthlyAmount));
                         setBudgetError('');
-                      }}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-destructive"
-                        onClick={() => void removeBudget(bg.id)}
-                      >
-                        Remove
-                      </button>
+                      } },
+                        { label: 'Remove', destructive: true, onSelect: () => void removeBudget(bg.id) },
+                      ]}>
+                        <button type="button" className="btn btn-xs" onClick={() => {
+                          setEditingBudgetId(bg.id);
+                          setBudgetCategory(bg.category);
+                          setBudgetAmount(String(bg.monthlyAmount));
+                          setBudgetError('');
+                        }}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-destructive"
+                          onClick={() => void removeBudget(bg.id)}
+                        >
+                          Remove
+                        </button>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

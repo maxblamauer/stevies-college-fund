@@ -12,6 +12,7 @@ import type { CardProfile } from '../../types';
 import alertScriptTemplate from '../../../scripts/gmail-alerts.gs?raw';
 
 import { summaryErrorText, type SettingsProps } from './shared';
+import { RowActions } from '../ui/RowActions';
 
 /** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
 const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
@@ -442,16 +443,21 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                     <td className="mapping-cell-meta">{p.bankName}</td>
                     <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
                     <td className="mapping-cell-actions">
-                      <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-destructive"
-                        onClick={() => void removeCard(p.id)}
-                      >
-                        Remove
-                      </button>
+                      <RowActions title={p.cardLabel} actions={[
+                        { label: 'Edit', onSelect: () => startEditCard(p) },
+                        { label: 'Remove', destructive: true, onSelect: () => void removeCard(p.id) },
+                      ]}>
+                        <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-destructive"
+                          onClick={() => void removeCard(p.id)}
+                        >
+                          Remove
+                        </button>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}

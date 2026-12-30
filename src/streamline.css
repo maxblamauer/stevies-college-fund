@@ -10,26 +10,14 @@
   align-items: center;
   gap: 4px;
 }
-.header-icon-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; padding: 0;
-  border: 1px solid transparent; border-radius: var(--radius-ctl, 8px);
-  background: transparent; color: var(--text-muted);
-  cursor: pointer;
-}
-.header-icon-btn:hover { background: var(--bg-hover); color: var(--text); }
-.header-icon-btn.is-on { color: var(--text); border-color: var(--border); }
-.header-icon-btn:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; }
 
 @media (min-width: 641px) {
   .app-header { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .header-actions { margin-right: -8px; }
+  .header-actions { margin-left: 16px; }
 }
 @media (max-width: 640px) {
   .app-header { display: flex; }
   .header-actions { margin-left: auto; }
-  .header-actions .header-signout { margin-left: 0; }
-  .header-icon-btn { width: 44px; height: 44px; }
 }
 
 /* ===== Filter bar: year · statement · card · person ===== */
@@ -54,22 +42,14 @@
 .txn-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .txn-topbar .txn-focus { margin: 0; }
 
-/* Phones: one row that scrolls sideways, instead of two rows of half-width pickers */
+/* Phones: year, statement and card share one row (no sideways scrolling); fewer pickers, not smaller ones */
 @media (max-width: 640px) {
-  .scope-bar {
-    width: 100%;
-    margin-left: 0;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-    /* room for focus rings, and let the row run to the screen edge */
-    padding: 2px 16px;
-    margin: -2px -16px;
-    width: calc(100% + 32px);
-  }
-  .scope-bar::-webkit-scrollbar { display: none; }
-  .scope-bar .filter-pill { flex: 0 0 auto; }
-  .scope-bar .scope-statement { max-width: 230px; }
+  .scope-bar { width: 100%; margin-left: 0; justify-content: flex-start; flex-wrap: wrap; }
+  .scope-bar .filter-pill { flex: 1 1 0; min-width: 0; }
+  .scope-bar .scope-year { flex: 0 0 auto; }
+  .scope-bar .scope-statement { max-width: none; }
+  .scope-bar .scope-person:not(.is-set),
+  .scope-bar .scope-note { display: none; }
 }
 
 /* ===== Transactions: search · category · export ===== */
@@ -141,15 +121,14 @@
 }
 
 /* Transactions: the chips row sits under search */
-.txn-search-row + .txn-focus { margin: 12px 0 0; }
-.txn-focus { margin-bottom: 12px; }
+/* the same gap under the chips as above them */
+.txn-search-row + .txn-focus { margin: 0 0 12px; }
 .txn-focus-clear {
   border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 6px;
 }
 .txn-focus-clear:hover { color: var(--text); }
 .txn-search-row { margin-bottom: 12px; }
-.txn-search-row + .txn-focus { margin-top: 0; }
 .app-header .tabs .tab { display: inline-flex; align-items: center; }
 
 /* ===== Add purchases ===== */
@@ -276,3 +255,199 @@
 }
 .txn-select-col input[type='checkbox']:focus-visible,
 .txn-select-cell input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Phones ===== */
+
+/* Row menus: inline buttons on wide screens, one "⋯" on phones */
+.row-actions-inline { display: contents; }
+.row-actions-more { display: none; }
+.action-sheet-list { display: flex; flex-direction: column; gap: 2px; margin: 4px -4px 0; }
+.action-sheet-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 52px; padding: 10px 12px; justify-content: center;
+  border: 0; border-radius: var(--radius); background: transparent;
+  color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.action-sheet-item small { font-size: 13px; color: var(--text-muted); }
+.action-sheet-item:hover, .action-sheet-item:active { background: var(--bg-hover); }
+.action-sheet-item.is-destructive { color: var(--red); }
+
+/* Purchase sheet: opened by tapping a purchase */
+.txn-open { display: none; }
+.txn-mobile-meta { display: none; }
+.purchase-sheet-head { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; margin-bottom: 16px; }
+.purchase-sheet-head p { margin: 0; }
+.purchase-sheet-amount { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.purchase-sheet-name { font-size: 17px; font-weight: 500; }
+.purchase-sheet-raw { font-size: 12px; color: var(--text-muted); letter-spacing: 0.01em; }
+.purchase-sheet-meta { font-size: 13px; color: var(--text-muted); margin-top: 4px !important; }
+.purchase-sheet-locked { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+.purchase-sheet-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; padding: 0; border: 0; font-size: 13px; color: var(--text-muted); }
+.purchase-sheet-field legend { padding: 0; margin-bottom: 6px; }
+.purchase-sheet-select {
+  height: 48px; padding: 0 40px 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background-color: var(--bg-card); color: var(--text); font: inherit; font-size: 16px;
+  appearance: none; -webkit-appearance: none;
+  /* a chevron in the text colour, so it suits every theme */
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+.purchase-sheet-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.purchase-sheet-choices { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.purchase-sheet-choice {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 8px 14px; border: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.purchase-sheet-choice + .purchase-sheet-choice { border-top: 1px solid var(--border); }
+.purchase-sheet-choice-text { display: flex; flex-direction: column; gap: 1px; }
+.purchase-sheet-choice small { font-size: 12.5px; color: var(--text-muted); }
+.purchase-sheet-choice.is-on { background: color-mix(in srgb, var(--text) 6%, transparent); font-weight: 500; }
+.purchase-sheet-choice:active { background: var(--bg-hover); }
+.purchase-sheet-choice:disabled { cursor: default; opacity: 0.6; }
+.purchase-sheet-actions { display: flex; flex-direction: column; gap: 8px; }
+.purchase-sheet-action.btn-destructive { background: transparent; border-color: var(--border); color: var(--red); }
+.purchase-sheet-action.btn-destructive:hover:not(:disabled),
+.purchase-sheet-action.btn-destructive:active { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+.purchase-sheet-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 15px; }
+
+@media (max-width: 640px) {
+  /* Row menus */
+  .row-actions-inline { display: none; }
+  .row-actions-more {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: var(--radius); background: transparent; color: var(--text-muted); cursor: pointer;
+  }
+  .row-actions-more:active { background: var(--bg-hover); color: var(--text); }
+  .mappings-page .transactions-table tbody tr:has(.row-actions-more) { position: relative; padding-right: 48px; }
+  .mappings-page .transactions-table tbody td.mapping-cell-actions:has(.row-actions-more),
+  .transactions-table.mappings-rules-table .mapping-cell-actions:has(.row-actions-more) {
+    position: absolute; top: 50%; right: 2px; transform: translateY(-50%); margin: 0;
+  }
+  .transactions-table.mappings-rules-table tbody tr:has(.row-actions-more) { position: relative; padding-right: 48px; }
+  .statements-table tbody tr { grid-template-columns: 1fr auto 44px; align-items: center; padding-right: 4px; }
+  .statements-table .mapping-cell-actions { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
+
+  /* Purchases: a plain two-line list, tap a row for everything else */
+  .txn-table tbody tr { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 14px; }
+  /* The row number's cell is laid over the whole row and holds the open button */
+  .txn-table .txn-index-cell { display: block; position: absolute; inset: 0; width: auto; padding: 0; font-size: 0; border-radius: inherit; }
+  .txn-open {
+    display: block; position: absolute; inset: 0; z-index: 0;
+    padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer;
+  }
+  .txn-open:active { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .txn-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .txn-table td.date-cell,
+  .txn-table td.txn-cat-cell,
+  .txn-table .txn-tag-btn,
+  .txn-table .desc-raw,
+  .txn-table .status-overlay-select { display: none; }
+  .txn-table td.txn-mobile-meta {
+    display: block; grid-column: 1; grid-row: 2; min-width: 0;
+    font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .txn-table td.txn-status-cell { grid-row: 2; position: relative; z-index: 1; }
+  /* Most purchases are confirmed: only the ones that need something get a badge */
+  .txn-table td.txn-status-cell--confirmed { display: none; }
+  .txn-table .status-badge { height: 26px; font-size: 12px; }
+  .txn-table .status-confirm { width: 40px; height: 32px; }
+  .txn-table .status-group--split { border-radius: 16px; }
+  .txn-table .status-group--split .status-badge { height: 32px; }
+
+  /* Transactions: the totals in one compact strip, so purchases start higher up */
+  .txn-summary .monthly-summary-cell { padding: 10px 14px; }
+  .txn-summary .monthly-summary-value { font-size: 19px; }
+  .txn-summary .monthly-summary-detail { display: none; }
+
+  /* Buttons a thumb can hit */
+  .btn-sm, .section-head-action { min-height: 40px; }
+}
+@media (max-width: 640px) {
+  /* Statements: the card's name gets the room; the count is in each year's row */
+  .mappings-card-group-header .mappings-card-group-count { display: none; }
+}
+@media (max-width: 640px) {
+  /* Settings sections: the action sits beside the title, not floating above it */
+  .section-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 12px; }
+  .section-head-action { margin: 0; align-self: start; }
+  /* the gap above a section belongs to the whole header, so the button lines up with the title */
+  .section-head .mappings-page-section-title { margin-top: 0; }
+  .section-head:not(:first-child) { margin-top: 32px; }
+}
+/* Current statement card: "Review 5" stays on one line when the card's name is long */
+.so-far-actions .btn { white-space: nowrap; }
+.so-far-heading { min-width: 0; }
+
+/* Account menu: the header's one control on the right (Dark mode, Hide amounts, Settings, Sign out).
+   The bottom bar on phones keeps the three working sections. */
+.account-menu { position: relative; }
+.account-menu-button {
+  position: relative; display: inline-grid; place-items: center;
+  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+.account-menu-button:hover .avatar { filter: brightness(1.08); }
+/* Open, or you're in Settings: a ring around the badge */
+.account-menu-button[aria-expanded='true'] .avatar,
+.account-menu-button.is-on .avatar { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--text-muted); }
+.account-menu-button:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 3px; }
+.account-menu-dot {
+  position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--text-muted); border: 2px solid var(--bg-card);
+}
+.account-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 300;
+  min-width: 240px; padding: 6px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.account-menu-who { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.account-menu-who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.account-menu-who strong { font-size: 14px; font-weight: 600; }
+.account-menu-who-text span { font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.account-menu-item svg { color: var(--text-muted); flex: none; }
+.account-menu-item > span:not(.account-menu-switch) { flex: 1; }
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--bg-hover); outline: none; }
+.account-menu-sep { height: 1px; margin: 4px 0; background: var(--border); }
+/* A small on/off switch, drawn in the theme's own colours */
+.account-menu-switch {
+  position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 18%, transparent); transition: background 0.15s;
+}
+.account-menu-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s;
+}
+.account-menu-switch.is-on { background: var(--primary, var(--text)); }
+.account-menu-switch.is-on::after { transform: translateX(12px); }
+@media (prefers-reduced-motion: reduce) { .account-menu-switch, .account-menu-switch::after { transition: none; } }
+@media (max-width: 640px) {
+  .account-menu-button .avatar--md { width: 40px; height: 40px; }
+  .account-menu-item { min-height: 48px; font-size: 15px; }
+  .account-menu-panel { min-width: 260px; }
+}
+@media (max-width: 640px) {
+  .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Avatar: your Google photo, or your initials */
+.avatar {
+  display: inline-grid; place-items: center; flex: none; overflow: hidden;
+  border-radius: 50%; border: 1px solid var(--border);
+  background: var(--bg-hover); color: var(--text);
+  font-weight: 600; letter-spacing: 0.02em; line-height: 1; user-select: none;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--md { width: 36px; height: 36px; font-size: 13px; }
+.avatar--lg { width: 40px; height: 40px; font-size: 14px; }
+
+/* Header: Stevie and the household's name lead back to the Dashboard */
+.app-home { color: inherit; text-decoration: none; border-radius: var(--radius); cursor: pointer; }
+.app-home:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 4px; }
+.app-home:hover h1 { opacity: 0.8; }

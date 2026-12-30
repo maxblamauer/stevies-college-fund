@@ -9,6 +9,7 @@ import { Modal, ModalBodyPanel } from '../ui/Modal';
 import type { CardProfile } from '../../types';
 
 import { type Mapping, type SettingsProps } from './shared';
+import { RowActions } from '../ui/RowActions';
 
 
 
@@ -120,7 +121,7 @@ export function RulesSettings({ householdId, customCategories, onCustomCategorie
 
           {/* Mappings Section */}
           <h2 className="mappings-page-section-title">Store rules</h2>
-          <p className="hint">Saved when you set a store\'s category. New purchases from that store use it.</p>
+          <p className="hint">Saved when you set a store’s category. New purchases from that store use it.</p>
 
           {mappings.length === 0 ? (
             <p className="empty-state">
@@ -202,16 +203,21 @@ export function RulesSettings({ householdId, customCategories, onCustomCategorie
                                   </span>
                                 </td>
                                 <td className="mapping-cell-actions">
-                                  <button type="button" className="btn btn-xs" onClick={() => startEditMapping(m)}>
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-xs btn-destructive"
-                                    onClick={() => void removeMapping(m.id)}
-                                  >
-                                    Remove
-                                  </button>
+                                  <RowActions title={m.merchantPattern} actions={[
+                                    { label: 'Edit', onSelect: () => startEditMapping(m) },
+                                    { label: 'Remove', destructive: true, onSelect: () => void removeMapping(m.id) },
+                                  ]}>
+                                    <button type="button" className="btn btn-xs" onClick={() => startEditMapping(m)}>
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-xs btn-destructive"
+                                      onClick={() => void removeMapping(m.id)}
+                                    >
+                                      Remove
+                                    </button>
+                                  </RowActions>
                                 </td>
                               </tr>
                             ))}

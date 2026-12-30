@@ -9,9 +9,10 @@ import { auth, db } from './firebase';
 import { withTimeout } from './lib/withTimeout';
 import type { CustomCategory, TxnFocus } from './types';
 import { setCustomCategories } from './lib/categoryGroups';
-import { LayoutDashboard, ReceiptText, Upload as UploadIcon, Settings as SettingsIcon, LogOut, Eye, EyeOff } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, Upload as UploadIcon } from 'lucide-react';
 import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './ThemeContext';
+import { AccountMenu } from './components/AccountMenu';
 import { TransactionList } from './components/TransactionList';
 import { Dashboard } from './components/Dashboard';
 import { ReviewSheet } from './components/ReviewSheet';
@@ -36,11 +37,11 @@ const screenLoading = <div className="auth-loading"><StevieLoader /></div>;
 
 type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
 
-const TABS: { id: Tab; label: string; Icon: typeof LayoutDashboard }[] = [
+/** The sections you work in. Settings is the gear in the header, on every screen size. */
+const TABS: { id: Exclude<Tab, 'settings'>; label: string; Icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'transactions', label: 'Transactions', Icon: ReceiptText },
   { id: 'upload', label: 'Statements', Icon: UploadIcon },
-  { id: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];
 
 function App() {
@@ -406,7 +407,18 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="app-header-brand">
+        {/* Stevie and the household's name: back to the Dashboard, like a site's logo */}
+        <a
+          className="app-header-brand app-home"
+          href={window.location.pathname}
+          aria-label={`${householdName}: Dashboard`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            goToTab('dashboard');
+            window.scrollTo({ top: 0 });
+          }}
+        >
           <div className="stevie-mood-anchor">
             <div className="stevie-mood-btn stevie-mood-btn--good">
               <div className="stevie-logo-clip stevie-logo-clip-sm" aria-hidden>
@@ -415,7 +427,7 @@ function App() {
             </div>
           </div>
           <h1>{householdName}</h1>
-        </div>
+        </a>
         <nav className="tabs" aria-label="Sections">
           {TABS.map(({ id, label }) => (
             <button
@@ -432,21 +444,16 @@ function App() {
           ))}
         </nav>
         <div className="header-actions">
-          <button
-            type="button"
-            className={`header-icon-btn${blurAmounts ? ' is-on' : ''}`}
-            onClick={() => toggleBlurAmounts(!blurAmounts)}
-            aria-pressed={blurAmounts}
-            aria-label={blurAmounts ? 'Show amounts' : 'Hide amounts'}
-            title={blurAmounts ? 'Show amounts' : 'Hide amounts on this device'}
-          >
-            {blurAmounts ? <EyeOff size={18} strokeWidth={1.5} aria-hidden /> : <Eye size={18} strokeWidth={1.5} aria-hidden />}
-          </button>
-          {/* Phones: sign out sits top right (on desktop it lives in Settings › Account) */}
-          <button type="button" className="header-signout" onClick={handleLogout}>
-            <LogOut size={18} strokeWidth={1.5} aria-hidden />
-            <span>Sign out</span>
-          </button>
+          <AccountMenu
+            name={user.displayName || 'You'}
+            email={user.email}
+            blurAmounts={blurAmounts}
+            onBlurAmounts={toggleBlurAmounts}
+            inSettings={activeTab === 'settings'}
+            onSettings={() => goToTab('settings')}
+            onSignOut={handleLogout}
+            photoURL={user.photoURL}
+          />
         </div>
       </header>
       {/* Phones: the same sections as a tab bar along the bottom, within thumb reach */}

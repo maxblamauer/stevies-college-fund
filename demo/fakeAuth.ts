@@ -1,12 +1,14 @@
 /** Demo mode only: someone already signed in, so the app opens straight onto the demo household. */
 type Listener = (user: DemoUser | null) => void;
-interface DemoUser { uid: string; displayName: string; email: string; emailVerified: boolean; delete(): Promise<void> }
+interface DemoUser { uid: string; displayName: string; email: string; emailVerified: boolean; photoURL: string | null; delete(): Promise<void> }
 
 const user: DemoUser = {
   uid: 'demo-user',
   displayName: 'Alex Morgan',
   email: 'alex@example.com',
   emailVerified: true,
+  // No Google photo, so the header shows initials (a real account shows its Google photo)
+  photoURL: null,
   delete: async () => undefined,
 };
 let current: DemoUser | null = user;

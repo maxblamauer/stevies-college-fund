@@ -5,6 +5,7 @@ import { allCategories, chartGroups } from '../lib/categoryGroups';
 import { categoryColor } from '../lib/appearance';
 import type { CustomCategory } from '../types';
 import { Modal, ModalBodyPanel } from './ui/Modal';
+import { RowActions } from './ui/RowActions';
 
 const OWN_GROUP = '';
 
@@ -109,8 +110,13 @@ export function CategoriesSettings({
                 </td>
                 <td className="mapping-cell-meta">{c.parent ?? 'Its own group'}</td>
                 <td className="mapping-cell-actions">
-                  <button type="button" className="btn btn-xs" onClick={() => openEdit(c)}>Edit</button>
-                  <button type="button" className="btn btn-xs btn-destructive" onClick={() => setRemoving(c)}>Remove</button>
+                  <RowActions title={c.name} actions={[
+                    { label: 'Edit', onSelect: () => openEdit(c) },
+                    { label: 'Remove', destructive: true, onSelect: () => setRemoving(c) },
+                  ]}>
+                    <button type="button" className="btn btn-xs" onClick={() => openEdit(c)}>Edit</button>
+                    <button type="button" className="btn btn-xs btn-destructive" onClick={() => setRemoving(c)}>Remove</button>
+                  </RowActions>
                 </td>
               </tr>
             ))}

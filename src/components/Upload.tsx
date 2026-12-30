@@ -14,6 +14,7 @@ import { spendingYear, type MonthBasis } from '../lib/spendingMonth';
 import { deleteAll, transactionsOfStatements } from '../lib/batchWrites';
 import { reconcile, type LivePurchase, type Reconciled } from '../lib/reconcile';
 import { Lock } from 'lucide-react';
+import { RowActions } from './ui/RowActions';
 import { RecheckStatement } from './RecheckStatement';
 import { useDialogs } from './ui/dialogContext';
 
@@ -418,6 +419,15 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                           {closed ? (
                             <span className="txn-locked-icon" title={`${year} is closed`}><Lock size={13} /></span>
                           ) : (
+                            <RowActions
+                              title={formatPeriod(r.periodStart, r.periodEnd)}
+                              actions={[
+                                ...(!s.closedWithoutStatement && !inProgress
+                                  ? [{ label: 'Re-check', hint: 'Read the PDF again and fix anything missed, keeping your edits', onSelect: () => setRecheckTarget(s) }]
+                                  : []),
+                                { label: 'Remove', destructive: !inProgress, onSelect: () => setDeleteTargetId(s.id) },
+                              ]}
+                            >
                             <div className="summary-email-actions">
                               {!s.closedWithoutStatement && !inProgress && (
                                 <button
@@ -437,6 +447,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                                 Remove
                               </button>
                             </div>
+                            </RowActions>
                           )}
                         </td>
                       </tr>
