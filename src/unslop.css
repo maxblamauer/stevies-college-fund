@@ -890,7 +890,6 @@ td .btn-destructive:hover:not(:disabled),
 .txn-summary--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .txn-summary--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Confirmed is the normal state: quiet text. Unconfirmed, reimbursed and partial keep their badges */
-.status-quiet { color: var(--text-muted); font-size: 13px; }
 
 @media (max-width: 640px) {
   /* Two figures share a row; an odd one out takes the full width */
@@ -914,7 +913,6 @@ td .btn-destructive:hover:not(:disabled),
   .txn-table tbody tr + tr { border-top: 1px solid var(--border); }
   .txn-table tbody tr:hover { background: var(--bg-hover); }
   /* On phones only statuses that need attention show */
-  .txn-table .status-quiet { display: none; }
 }
 
 /* Month picker: month and year dropdowns side by side */

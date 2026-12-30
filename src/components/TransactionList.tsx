@@ -882,39 +882,49 @@ export function TransactionList({
                   </span>
                 </td>
                 <td className="txn-status-cell">
-                  <span className="status-cell-wrapper">
-                    <span className={getStatusValue(txn) === 'confirmed' ? 'status-quiet' : `${getStatusValue(txn)}-badge`}>
-                      {getStatusValue(txn) === 'partial'
-                        ? <>Partial <span className="money">${txn.partialPayAmount!.toFixed(2)}</span></>
-                        : getStatusLabel(txn)}
-                    </span>
-                    {!locked && <select
-                      className="status-overlay-select"
-                      value=""
-                      onChange={(e) => {
-                        const newStatus = e.target.value as StatusValue;
-                        if (newStatus) updateStatus(txn.id, txn.description, newStatus);
-                      }}
-                    >
-                      <option value="" disabled>Change status...</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="unconfirmed">Unconfirmed</option>
-                      <option value="awaiting">Expecting money back</option>
-                      <option value="reimbursed">Reimbursed</option>
-                      <option value="partial">Partial pay...</option>
-                    </select>}
-                  </span>
-                  {!locked && getStatusValue(txn) === 'unconfirmed' && (
-                    <button
-                      type="button"
-                      className="txn-quick-confirm"
-                      title="Confirm"
-                      aria-label={`Confirm ${nameOf(txn.description, txn.description)}`}
-                      onClick={() => updateStatus(txn.id, txn.description, 'confirmed')}
-                    >
-                      <Check size={14} />
-                    </button>
-                  )}
+                  {(() => {
+                    const status = getStatusValue(txn);
+                    // Unconfirmed: the badge's own ✓ confirms; the rest of the badge opens the status menu
+                    const quick = !locked && status === 'unconfirmed';
+                    return (
+                      <span className={`status-group${quick ? ' status-group--split' : ''}`}>
+                        <span className="status-cell-wrapper">
+                          <span className={`status-badge ${status}-badge`}>
+                            {status === 'partial'
+                              ? <>Partial <span className="money">${txn.partialPayAmount!.toFixed(2)}</span></>
+                              : getStatusLabel(txn)}
+                          </span>
+                          {!locked && <select
+                            className="status-overlay-select"
+                            value=""
+                            aria-label={`Status of ${nameOf(txn.description, txn.description)}: ${getStatusLabel(txn)}`}
+                            onChange={(e) => {
+                              const newStatus = e.target.value as StatusValue;
+                              if (newStatus) updateStatus(txn.id, txn.description, newStatus);
+                            }}
+                          >
+                            <option value="" disabled>Change status...</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="unconfirmed">Unconfirmed</option>
+                            <option value="awaiting">Expecting money back</option>
+                            <option value="reimbursed">Reimbursed</option>
+                            <option value="partial">Partial pay...</option>
+                          </select>}
+                        </span>
+                        {quick && (
+                          <button
+                            type="button"
+                            className="status-confirm"
+                            title="Confirm"
+                            aria-label={`Confirm ${nameOf(txn.description, txn.description)}`}
+                            onClick={() => updateStatus(txn.id, txn.description, 'confirmed')}
+                          >
+                            <Check size={13} strokeWidth={2.25} />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })()}
                 </td>
                 <td className="txn-delete-cell">
                   {locked ? (

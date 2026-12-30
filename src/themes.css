@@ -1638,14 +1638,6 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 
 /* Transactions: confirm a row in one click */
 .txn-status-cell { white-space: nowrap; }
-.txn-quick-confirm {
-  display: inline-grid; place-items: center; vertical-align: middle;
-  width: 26px; height: 26px; margin-left: 6px;
-  border: 1px solid var(--border); border-radius: 50%;
-  background: var(--bg-card); color: var(--text-muted); cursor: pointer;
-}
-.txn-quick-confirm:hover { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--bg-card)); }
-.txn-quick-confirm:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 @media (max-width: 760px) {
   .txn-table .txn-select-cell { display: none; }

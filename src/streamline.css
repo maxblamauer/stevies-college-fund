@@ -102,7 +102,8 @@
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px;
   border-radius: 999px;
-  background: var(--yellow, #b89b4d); color: #1a1a1a;
+  /* the theme's own button colour, so the count suits every theme and mode */
+  background: var(--primary); color: var(--on-primary);
   font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
   vertical-align: 1px;
 }
@@ -212,3 +213,66 @@
 }
 .vz-link:hover { text-decoration-color: currentColor; }
 .vz-edit-plan { font-size: 13px; color: var(--text-muted); white-space: nowrap; align-self: flex-start; }
+
+/* ===== Transactions: every status is a badge, the same size and weight ===== */
+.txn-table .status-badge,
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+}
+.status-badge.confirmed-badge {
+  /* the theme's green, pulled a little toward the text colour so it reads on its own tint in light themes */
+  color: color-mix(in srgb, var(--green) 70%, var(--text));
+  /* see-through tints, so badges hold up on a hovered or selected row */
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.status-badge.unconfirmed-badge { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
+.status-badge.partial-badge { color: var(--orange); background: color-mix(in srgb, var(--orange) 14%, transparent); font-weight: 500; }
+.status-badge.reimbursed-badge { color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent); font-weight: 500; }
+[data-theme='dark'] .status-badge.confirmed-badge { background: color-mix(in srgb, var(--green) 18%, transparent); }
+[data-theme='dark'] .status-badge.unconfirmed-badge { background: color-mix(in srgb, var(--yellow) 18%, transparent); }
+[data-theme='dark'] .status-badge.partial-badge { background: color-mix(in srgb, var(--orange) 18%, transparent); }
+[data-theme='dark'] .status-badge.reimbursed-badge { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+/* Phones showed nothing for confirmed; a badge now, like everywhere else */
+.txn-table .status-badge.confirmed-badge { display: inline-flex; }
+
+/* Unconfirmed: one pill, with a ✓ segment on its right that confirms */
+.status-group { display: inline-flex; align-items: center; vertical-align: middle; }
+.status-group--split {
+  border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--yellow) 14%, transparent);
+}
+[data-theme='dark'] .status-group--split { background: color-mix(in srgb, var(--yellow) 18%, transparent); }
+[data-theme] .status-group--split .status-badge { background: transparent; padding-right: 8px; }
+.status-confirm {
+  display: inline-grid; place-items: center;
+  width: 28px; height: 24px; padding: 0;
+  border: 0; border-left: 1px solid color-mix(in srgb, var(--yellow) 30%, transparent);
+  background: transparent; color: var(--yellow); cursor: pointer;
+}
+.status-confirm:hover { background: color-mix(in srgb, var(--green) 20%, transparent); color: color-mix(in srgb, var(--green) 70%, var(--text)); }
+.status-confirm:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: none) { .status-confirm { width: 34px; } }
+
+/* Row selection: a quiet box that suits the dark and light themes, not the browser's bright default */
+.txn-select-col input[type='checkbox'],
+.txn-select-cell input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none;
+  display: inline-grid; place-items: center;
+  width: 16px; height: 16px; margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 70%, transparent); border-radius: 4px;
+  background: transparent; cursor: pointer; vertical-align: middle;
+  transition: border-color 0.12s, background 0.12s;
+}
+.txn-select-col input[type='checkbox']:hover,
+.txn-select-cell input[type='checkbox']:hover { border-color: var(--text); }
+.txn-select-col input[type='checkbox']:checked,
+.txn-select-cell input[type='checkbox']:checked { background: var(--text); border-color: var(--text); }
+.txn-select-col input[type='checkbox']:checked::after,
+.txn-select-cell input[type='checkbox']:checked::after {
+  content: ''; width: 4px; height: 8px; margin-top: -2px;
+  border: solid var(--bg-card); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.txn-select-col input[type='checkbox']:focus-visible,
+.txn-select-cell input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

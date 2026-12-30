@@ -186,6 +186,10 @@ export interface SchemeTokens {
   /** Good and bad changes: under budget, less than usual, money left over. Text contrast (4.5:1) on cards. */
   green: string;
   red: string;
+  /** Status badges: unconfirmed, partly paid, reimbursed. Text contrast (4.5:1) on their own tint, on cards and hovered rows. */
+  yellow: string;
+  orange: string;
+  blue: string;
 }
 
 export interface SchemeDef {
@@ -208,15 +212,15 @@ export const SCHEMES: SchemeDef[] = [
     id: 'classic',
     name: 'Classic',
     description: "Graphite or warm paper, with plain buttons",
-    dark: { bg: '#1c1c1d', card: '#222223', hover: '#2a2a2b', border: '#333334', text: '#ededed', muted: '#a3a3a3', track: '#2a2a2b', grid: '#2e2e2f', axis: '#8a8a8a', tip: '#262627', accent: '#999999', primary: '#ededed', primaryHover: '#ffffff', onPrimary: '#1c1c1d', green: '#8fbf7a', red: '#d58a7c' },
-    light: { bg: '#f4f4f0', card: '#fbfbf8', hover: '#ecece7', border: '#dcdcd5', text: '#1f1f1d', muted: '#5f625c', track: '#e7e7e1', grid: '#e4e4de', axis: '#6b6e67', tip: '#fbfbf8', accent: '#5b7fa8', primary: '#1f1f1d', primaryHover: '#3a3a37', onPrimary: '#ffffff', green: '#4f8a4a', red: '#b5523f' },
+    dark: { bg: '#1c1c1d', card: '#222223', hover: '#2a2a2b', border: '#333334', text: '#ededed', muted: '#a3a3a3', track: '#2a2a2b', grid: '#2e2e2f', axis: '#8a8a8a', tip: '#262627', accent: '#999999', primary: '#ededed', primaryHover: '#ffffff', onPrimary: '#1c1c1d', green: '#8fbf7a', red: '#d58a7c', yellow: '#d0ad5f', orange: '#e2a273', blue: '#91b3dc' },
+    light: { bg: '#f4f4f0', card: '#fbfbf8', hover: '#ecece7', border: '#dcdcd5', text: '#1f1f1d', muted: '#5f625c', track: '#e7e7e1', grid: '#e4e4de', axis: '#6b6e67', tip: '#fbfbf8', accent: '#5b7fa8', primary: '#1f1f1d', primaryHover: '#3a3a37', onPrimary: '#ffffff', green: '#4f8a4a', red: '#b5523f', yellow: '#735616', orange: '#904718', blue: '#365e8c' },
   },
   {
     id: 'midnight',
     name: 'Midnight',
     description: "Cool greys, with indigo buttons",
-    dark: { bg: '#101113', card: '#17181b', hover: '#1f2024', border: '#26282d', text: '#eeeff1', muted: '#9a9ca4', track: '#1f2024', grid: '#222428', axis: '#868892', tip: '#1b1c20', accent: '#8b93e6', primary: '#5e6ad2', primaryHover: '#5260c6', onPrimary: '#ffffff', green: '#60bb83', red: '#e68582' },
-    light: { bg: '#f7f8f9', card: '#ffffff', hover: '#eff0f3', border: '#e1e3e8', text: '#1b1c20', muted: '#5e626e', track: '#eceef2', grid: '#e8eaee', axis: '#6a6e79', tip: '#ffffff', accent: '#5e6ad2', primary: '#5e6ad2', primaryHover: '#4f5bc4', onPrimary: '#ffffff', green: '#008246', red: '#c4474b' },
+    dark: { bg: '#101113', card: '#17181b', hover: '#1f2024', border: '#26282d', text: '#eeeff1', muted: '#9a9ca4', track: '#1f2024', grid: '#222428', axis: '#868892', tip: '#1b1c20', accent: '#8b93e6', primary: '#5e6ad2', primaryHover: '#5260c6', onPrimary: '#ffffff', green: '#60bb83', red: '#e68582', yellow: '#d7ad5b', orange: '#e2925a', blue: '#959ce8' },
+    light: { bg: '#f7f8f9', card: '#ffffff', hover: '#eff0f3', border: '#e1e3e8', text: '#1b1c20', muted: '#5e626e', track: '#eceef2', grid: '#e8eaee', axis: '#6a6e79', tip: '#ffffff', accent: '#5e6ad2', primary: '#5e6ad2', primaryHover: '#4f5bc4', onPrimary: '#ffffff', green: '#008246', red: '#c4474b', yellow: '#7a5600', orange: '#9c4410', blue: '#4853b8' },
     chart: {
       dark: ['#4e66c5', '#00b481', '#5b7c00', '#cf71bd', '#a05d00', '#00aed1', '#b64340', '#e37742', '#9d4998'],
       light: ['#435ab8', '#00b481', '#507000', '#cf71bd', '#935200', '#00aed1', '#a83634', '#e37742', '#903d8b'],
@@ -226,8 +230,8 @@ export const SCHEMES: SchemeDef[] = [
     id: 'slate',
     name: 'Slate',
     description: "Blue-greys, with green buttons",
-    dark: { bg: '#0d1117', card: '#161b22', hover: '#1c2129', border: '#30363d', text: '#e6edf3', muted: '#9198a1', track: '#21262d', grid: '#21262d', axis: '#8b949e', tip: '#1c2129', accent: '#4493f8', primary: '#238636', primaryHover: '#1f7a31', onPrimary: '#ffffff', green: '#69ba7c', red: '#e6867b' },
-    light: { bg: '#f6f8fa', card: '#ffffff', hover: '#eef1f4', border: '#d1d9e0', text: '#1f2328', muted: '#59636e', track: '#eaeef2', grid: '#e6eaef', axis: '#59636e', tip: '#ffffff', accent: '#0969da', primary: '#1f883d', primaryHover: '#1a7f37', onPrimary: '#ffffff', green: '#11813c', red: '#c44840' },
+    dark: { bg: '#0d1117', card: '#161b22', hover: '#1c2129', border: '#30363d', text: '#e6edf3', muted: '#9198a1', track: '#21262d', grid: '#21262d', axis: '#8b949e', tip: '#1c2129', accent: '#4493f8', primary: '#238636', primaryHover: '#1f7a31', onPrimary: '#ffffff', green: '#69ba7c', red: '#e6867b', yellow: '#d29922', orange: '#e58d57', blue: '#58a6ff' },
+    light: { bg: '#f6f8fa', card: '#ffffff', hover: '#eef1f4', border: '#d1d9e0', text: '#1f2328', muted: '#59636e', track: '#eaeef2', grid: '#e6eaef', axis: '#59636e', tip: '#ffffff', accent: '#0969da', primary: '#1f883d', primaryHover: '#1a7f37', onPrimary: '#ffffff', green: '#11813c', red: '#c44840', yellow: '#7e5600', orange: '#9e400d', blue: '#085abb' },
     chart: {
       dark: ['#4c9deb', '#b1464c', '#a682e1', '#2d8336', '#00b3ab', '#aa5300', '#d472ac', '#6062bd', '#ce871b'],
       light: ['#4c9deb', '#a43a41', '#a682e1', '#1e7729', '#00b3ab', '#9d4700', '#d472ac', '#5656b0', '#ce871b'],
@@ -237,8 +241,8 @@ export const SCHEMES: SchemeDef[] = [
     id: 'paper',
     name: 'Paper',
     description: "Warm white or soft charcoal, with blue buttons",
-    dark: { bg: '#191919', card: '#202020', hover: '#2a2a2a', border: '#2f2f2f', text: '#e6e6e4', muted: '#9b9b98', track: '#2a2a2a', grid: '#2b2b2b', axis: '#8f8f8c', tip: '#252525', accent: '#529cca', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#7bb76e', red: '#e68774' },
-    light: { bg: '#f7f6f3', card: '#ffffff', hover: '#efeeea', border: '#e6e5e1', text: '#37352f', muted: '#6c6b66', track: '#efeeea', grid: '#ecebe7', axis: '#6c6b66', tip: '#ffffff', accent: '#1d76d1', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#397e28', red: '#c04732' },
+    dark: { bg: '#191919', card: '#202020', hover: '#2a2a2a', border: '#2f2f2f', text: '#e6e6e4', muted: '#9b9b98', track: '#2a2a2a', grid: '#2b2b2b', axis: '#8f8f8c', tip: '#252525', accent: '#529cca', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#7bb76e', red: '#e68774', yellow: '#d5aa5f', orange: '#e2a076', blue: '#7fb6d8' },
+    light: { bg: '#f7f6f3', card: '#ffffff', hover: '#efeeea', border: '#e6e5e1', text: '#37352f', muted: '#6c6b66', track: '#efeeea', grid: '#ecebe7', axis: '#6c6b66', tip: '#ffffff', accent: '#1d76d1', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#397e28', red: '#c04732', yellow: '#7c5400', orange: '#994413', blue: '#185ca3' },
     chart: {
       dark: ['#559fda', '#a75245', '#a985d1', '#477f3b', '#09aeae', '#986106', '#d0799c', '#5c68b1', '#a9993b'],
       light: ['#559fda', '#9a463a', '#a985d1', '#3c732f', '#09aeae', '#8c5500', '#d0799c', '#515ca4', '#a9993b'],
@@ -248,8 +252,8 @@ export const SCHEMES: SchemeDef[] = [
     id: 'harbour',
     name: 'Harbour',
     description: "Cool white or deep navy, with violet buttons",
-    dark: { bg: '#0b1526', card: '#111f35', hover: '#172840', border: '#22344f', text: '#e7ecf3', muted: '#9aa8bc', track: '#172840', grid: '#1a2b44', axis: '#8c9bb0', tip: '#14243c', accent: '#9a95ff', primary: '#635bff', primaryHover: '#544cf0', onPrimary: '#ffffff', green: '#4dbc92', red: '#e68488' },
-    light: { bg: '#f6f9fc', card: '#ffffff', hover: '#edf2f7', border: '#e0e6ed', text: '#1a1f36', muted: '#566079', track: '#e9eef4', grid: '#e6ebf1', axis: '#5f6b84', tip: '#ffffff', accent: '#635bff', primary: '#635bff', primaryHover: '#5249e6', onPrimary: '#ffffff', green: '#008154', red: '#c34652' },
+    dark: { bg: '#0b1526', card: '#111f35', hover: '#172840', border: '#22344f', text: '#e7ecf3', muted: '#9aa8bc', track: '#172840', grid: '#1a2b44', axis: '#8c9bb0', tip: '#14243c', accent: '#9a95ff', primary: '#635bff', primaryHover: '#544cf0', onPrimary: '#ffffff', green: '#4dbc92', red: '#e68488', yellow: '#e1b458', orange: '#ec9564', blue: '#7cb0ff' },
+    light: { bg: '#f6f9fc', card: '#ffffff', hover: '#edf2f7', border: '#e0e6ed', text: '#1a1f36', muted: '#566079', track: '#e9eef4', grid: '#e6ebf1', axis: '#5f6b84', tip: '#ffffff', accent: '#635bff', primary: '#635bff', primaryHover: '#5249e6', onPrimary: '#ffffff', green: '#008154', red: '#c34652', yellow: '#825600', orange: '#9c4117', blue: '#2758b8' },
     chart: {
       dark: ['#5f5fc8', '#00b789', '#647a00', '#d76cb7', '#9e5f00', '#00a5ec', '#b93c50', '#ee705e', '#0082a8'],
       light: ['#5552bb', '#00b789', '#596e00', '#d76cb7', '#915300', '#00a5ec', '#ab2e45', '#ee705e', '#00769b'],
@@ -259,8 +263,8 @@ export const SCHEMES: SchemeDef[] = [
     id: 'forest',
     name: 'Forest',
     description: "Green-grey like Stevie's lake, with green buttons",
-    dark: { bg: '#141a16', card: '#1a221d', hover: '#212b25', border: '#2b3630', text: '#e8ede9', muted: '#9fb0a4', track: '#212b25', grid: '#25302a', axis: '#8fa094', tip: '#1e2721', accent: '#8fbf7a', primary: '#8fbf7a', primaryHover: '#a3cc90', onPrimary: '#1c1c1d', green: '#7eb66b', red: '#e58870' },
-    light: { bg: '#f2f5f0', card: '#fbfcfa', hover: '#e9eee6', border: '#d9e1d5', text: '#1c241f', muted: '#57655b', track: '#e3e9df', grid: '#e0e7dc', axis: '#5f6d63', tip: '#fbfcfa', accent: '#3f7a3a', primary: '#3f7a3a', primaryHover: '#356a31', onPrimary: '#ffffff', green: '#3e7e23', red: '#c0482a' },
+    dark: { bg: '#141a16', card: '#1a221d', hover: '#212b25', border: '#2b3630', text: '#e8ede9', muted: '#9fb0a4', track: '#212b25', grid: '#25302a', axis: '#8fa094', tip: '#1e2721', accent: '#8fbf7a', primary: '#8fbf7a', primaryHover: '#a3cc90', onPrimary: '#1c1c1d', green: '#7eb66b', red: '#e58870', yellow: '#cfaa5a', orange: '#e19f73', blue: '#87b5d2' },
+    light: { bg: '#f2f5f0', card: '#fbfcfa', hover: '#e9eee6', border: '#d9e1d5', text: '#1c241f', muted: '#57655b', track: '#e3e9df', grid: '#e0e7dc', axis: '#5f6d63', tip: '#fbfcfa', accent: '#3f7a3a', primary: '#3f7a3a', primaryHover: '#356a31', onPrimary: '#ffffff', green: '#3e7e23', red: '#c0482a', yellow: '#735717', orange: '#91451a', blue: '#2b6286' },
     chart: {
       dark: ['#63ac66', '#007aa9', '#bb912b', '#a54c72', '#d97c5b', '#755eaf', '#00b1a2', '#6f7800', '#7a93e5'],
       light: ['#63ac66', '#006e9c', '#bb912b', '#984067', '#d97c5b', '#6952a2', '#00b1a2', '#646d00', '#7a93e5'],
@@ -297,6 +301,9 @@ export function schemeVars(t: SchemeTokens): Record<string, string> {
     '--on-primary': t.onPrimary,
     '--green': t.green,
     '--red': t.red,
+    '--yellow': t.yellow,
+    '--orange': t.orange,
+    '--blue': t.blue,
   };
 }
 
