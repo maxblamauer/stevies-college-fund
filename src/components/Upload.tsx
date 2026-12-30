@@ -354,8 +354,8 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
         onClose={() => setRecheckTarget(null)}
         onChanged={() => { fetchStatements(); fetchCardProfiles(); onUploaded(); }}
       />
-      <h2>Statements</h2>
-      <p className="hint">Each card's statements by year. Upload a new one from its card.</p>
+      {/* No page heading, like Dashboard and Transactions: the tab says where you are */}
+      <h2 className="sr-only">Statements</h2>
 
       {cardProfiles.length === 0 ? (
         <p className="empty-state">No cards set up yet. Add a card from the Settings tab to start uploading statements.</p>
@@ -374,16 +374,24 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
 
           const renderYearGroups = (stmts: StatementInfo[], groupKey: string) => {
             const byYear = new Map<string, StatementInfo[]>();
+            // The open statement (purchases still arriving from alerts) gets its own group at the top,
+            // named like the dashboard's "Current statement", not by the year its cycle ends in
+            const CURRENT = 'Current';
             for (const s of stmts) {
-              const y = spendingYear(s, monthBasis) || 'Unknown';
+              const y = s.status === 'in-progress' ? CURRENT : spendingYear(s, monthBasis) || 'Unknown';
               if (!byYear.has(y)) byYear.set(y, []);
               byYear.get(y)!.push(s);
             }
-            const years = Array.from(byYear.keys()).sort().reverse();
-            const focusYear = selectedYear && byYear.has(selectedYear) ? selectedYear : years[0];
+            const years = Array.from(byYear.keys())
+              .filter((y) => y !== CURRENT)
+              .sort()
+              .reverse();
+            if (byYear.has(CURRENT)) years.unshift(CURRENT);
+            const pastYears = years.filter((y) => y !== CURRENT);
+            const focusYear = selectedYear && byYear.has(selectedYear) ? selectedYear : pastYears[0];
             return years.map((year) => {
               const key = `${groupKey}:${year}`;
-              const expanded = yearToggles.get(key) ?? year === focusYear;
+              const expanded = yearToggles.get(key) ?? (year === focusYear || year === CURRENT);
               const closed = closedYears.includes(year);
               const yearStmts = byYear.get(year)!;
               return (

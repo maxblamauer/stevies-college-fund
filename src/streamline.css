@@ -343,6 +343,7 @@
   .txn-table td.txn-cat-cell,
   .txn-table td.txn-notes-cell,
   .txn-table .desc-raw,
+  .txn-table .desc-note,
   .txn-table .status-overlay-select { display: none; }
   .txn-table td.txn-mobile-meta {
     display: block; grid-column: 1; grid-row: 2; min-width: 0;
