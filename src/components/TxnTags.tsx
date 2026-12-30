@@ -9,19 +9,7 @@ import './TxnTags.css';
 
 const fmt = (n: number) => n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
 
-/** The note and tags shown under a purchase's name */
-export function TxnMeta({ note, tags, onTag }: { note?: string; tags?: string[]; onTag: (tag: string) => void }) {
-  if (!note && !tags?.length) return null;
-  return (
-    <span className="txn-meta">
-      {tags?.map((t) => (
-        <button key={t} type="button" className="txn-tag" onClick={() => onTag(t)} title={`Show everything tagged ${t}`}>{t}</button>
-      ))}
-      {note && <span className="txn-note">{note}</span>}
-    </span>
-  );
-}
-
+/** The window for editing one purchase's note and tags */
 export function TxnNoteEditor({ open, title, amount, note, tags, suggestions, onSave, onClose }: {
   open: boolean;
   /** The store, for the window's heading */

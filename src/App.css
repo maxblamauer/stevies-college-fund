@@ -428,8 +428,8 @@ body {
 }
 
 /* ===== UPLOAD ===== */
+/* Same width as Dashboard and Transactions (the page's own width) */
 .upload-page {
-  max-width: 1000px;
   margin: 0 auto;
 }
 
@@ -2398,12 +2398,12 @@ tr:hover {
   vertical-align: middle;
 }
 
+/* Stays a table cell (a flex cell drops its row line half a pixel); buttons sit side by side on the right */
 .mappings-card-group > .statements-table .mapping-cell-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
   white-space: nowrap;
+}
+.mappings-card-group > .statements-table .mapping-cell-actions > * + * {
+  margin-left: 6px;
 }
 
 .mappings-card-group > .table-wrapper {

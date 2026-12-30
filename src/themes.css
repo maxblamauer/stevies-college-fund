@@ -1721,3 +1721,9 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .blur-amounts input.money:focus { filter: none; }
 /* The monthly summary preview is one picture of the email */
 .blur-amounts .summary-preview-frame iframe { filter: blur(6px); }
+
+/* Grey badges (category, tag) stay visible on a hovered row, which is the same grey */
+.txn-table tbody tr:hover .category-badge,
+.txn-table tbody tr:hover .txn-tag {
+  background: color-mix(in srgb, var(--text) 9%, var(--bg-hover));
+}

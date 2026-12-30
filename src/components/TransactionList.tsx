@@ -15,9 +15,9 @@ import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Check, Download, Lock, Pencil, Plus, Search, Tag, X } from 'lucide-react';
+import { Check, Download, Lock, Plus, Search, Tag, X } from 'lucide-react';
 import { knownTags } from '../lib/tags';
-import { TagTotalsWindow, TxnMeta, TxnNoteEditor } from './TxnTags';
+import { TagTotalsWindow, TxnNoteEditor } from './TxnTags';
 import { PurchaseSheet } from './PurchaseSheet';
 import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
 import { writeInBatches } from '../lib/batchWrites';
@@ -552,10 +552,10 @@ export function TransactionList({
   const primaryLabel = filter.statement
     ? hasExtraFilters
       ? liveStatement ? 'In this view so far' : 'In this view'
-      : liveStatement ? 'Charges so far' : 'Statement charges'
+      : liveStatement ? 'Spending so far' : 'Statement spending'
     : hasAnyFilter
-      ? 'Filtered charges'
-      : 'All charges';
+      ? 'Filtered spending'
+      : selectedYear ? `${selectedYear} spending` : 'Total spending';
 
   const primarySubtitleParts: string[] = [];
   if (filter.category) {
@@ -639,7 +639,7 @@ export function TransactionList({
                   <span className="monthly-summary-label">{primaryLabel}</span>
                   <span className="monthly-summary-value">{fmtMoney(currentStatementSpending)}</span>
                   {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: <span className="money">{fmtMoney(currentStatementSpending - totalRefunds)}</span></span>}
-                  {!totalRefunds && <span className="monthly-summary-detail">{chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}{primarySubtitle ? `, ${primarySubtitle.replace(/ · /g, ', ')}` : ''}</span>}
+                  {!totalRefunds && <span className="monthly-summary-detail">{chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}{primarySubtitle ? ` · ${primarySubtitle}` : ''}</span>}
                 </div>
                 {showPrev && (
                   <div className="monthly-summary-cell">
@@ -657,7 +657,7 @@ export function TransactionList({
                 )}
                 {showAvg && (
                   <div className="monthly-summary-cell">
-                    <span className="monthly-summary-label">Avg charge</span>
+                    <span className="monthly-summary-label">Average charge</span>
                     <span className="monthly-summary-value">{fmtMoney(avgCharge)}</span>
                     <span className="monthly-summary-detail">Across {chargeCount} charges</span>
                   </div>
@@ -665,7 +665,7 @@ export function TransactionList({
                 {showRefunds && (
                   <div className="monthly-summary-cell">
                     <span className="monthly-summary-label">Refunds</span>
-                    <span className="monthly-summary-value" style={{ color: 'var(--green)' }}>-{fmtMoney(totalRefunds)}</span>
+                    <span className="monthly-summary-value" style={{ color: 'var(--green)' }}>{fmtMoney(totalRefunds)}</span>
                     <span className="monthly-summary-detail">Cashback and reimbursements</span>
                   </div>
                 )}
@@ -849,7 +849,7 @@ export function TransactionList({
               {showHolder && <th>Cardholder</th>}
               <th className="amount-col">Amount</th>
               <th>Category</th>
-              <th className="txn-notes-col">Tags &amp; notes</th>
+              <th className="txn-notes-col">Tags</th>
               <th>Status</th>
               <th className="txn-delete-col"></th>
             </tr>
@@ -882,6 +882,7 @@ export function TransactionList({
                       </>
                     );
                   })()}
+                  {txn.note && <span className="desc-note">{txn.note}</span>}
                 </td>
                 {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
                 <td className="txn-mobile-meta">
@@ -924,20 +925,22 @@ export function TransactionList({
                   </span>
                 </td>
                 <td className="txn-notes-cell">
-                  <div className="txn-notes-wrap">
-                  <TxnMeta note={txn.note} tags={txn.tags} onTag={(t) => setSearch(`#${t}`)} />
-                  {!locked && (
-                    <button
-                      type="button"
-                      className={`txn-tag-btn${txn.note || txn.tags?.length ? '' : ' txn-tag-btn--add'}`}
-                      onClick={() => setNoteTargetId(txn.id)}
-                      aria-label={`${txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}: ${nameOf(txn.description, txn.description)}`}
-                      title={txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}
-                    >
-                      {txn.note || txn.tags?.length ? <Pencil size={13} aria-hidden="true" /> : <><Tag size={13} aria-hidden="true" /><span>Add</span></>}
-                    </button>
-                  )}
-                  </div>
+                  {(() => {
+                    const chips = txn.tags?.map((t) => <span key={t} className="txn-tag">{t}</span>);
+                    if (locked) return chips?.length ? <span className="txn-tags">{chips}</span> : null;
+                    // The tags themselves open the editor; an empty cell offers "Add" on hover
+                    const name = nameOf(txn.description, txn.description);
+                    return (
+                      <button
+                        type="button"
+                        className={`txn-tags txn-tags-edit${chips?.length ? '' : ' txn-tags-edit--empty'}`}
+                        onClick={() => setNoteTargetId(txn.id)}
+                        aria-label={chips?.length ? `Tags: ${txn.tags!.join(', ')}. Edit tags and note for ${name}` : `Add a tag or note to ${name}`}
+                      >
+                        {chips?.length ? chips : <><Tag size={13} aria-hidden="true" /><span>Add</span></>}
+                      </button>
+                    );
+                  })()}
                 </td>
                 <td className={`txn-status-cell txn-status-cell--${getStatusValue(txn)}`}>
                   {(() => {

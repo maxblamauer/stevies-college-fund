@@ -4,43 +4,35 @@
 .txn-tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: none;
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.txn-tag:hover { color: var(--text); border-color: var(--text-muted); }
-.txn-note { font-size: 12px; color: var(--text-muted); white-space: normal; }
-
-/* Their own column: tags and the note, then an edit button that shows on hover (or "Add" when empty) */
-.txn-table th.txn-notes-col { width: 18%; }
-.txn-notes-cell { min-width: 120px; max-width: 260px; }
-.txn-notes-wrap { display: flex; align-items: center; gap: 6px; }
-.txn-notes-wrap .txn-meta { min-width: 0; }
-.txn-notes-wrap .txn-tag-btn { flex: none; }
-.txn-tag-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 6px;
+  padding: 3px 10px;
   border: 0;
-  border-radius: var(--radius);
-  background: none;
+  border-radius: 12px;
+  background: var(--bg-hover);
   font: inherit;
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--text-muted);
-  opacity: 0;
-  cursor: pointer;
+  white-space: nowrap;
 }
-tr:hover .txn-tag-btn, .txn-tag-btn:focus-visible { opacity: 0.7; }
-.txn-tag-btn:hover, .txn-tag-btn:focus-visible { opacity: 1; color: var(--text); background: var(--bg-hover); }
-@media (hover: none) { .txn-tag-btn { opacity: 0.6; } }
+.txn-note { font-size: 12px; color: var(--text-muted); white-space: normal; }
+/* A purchase's note, under its name in the table */
+.desc-cell .desc-note { display: block; margin-top: 2px; font-size: 12px; font-style: italic; color: var(--text-muted); white-space: normal; }
+
+/* Their own column: just the tags. Clicking them opens the editor; an empty cell shows "Add" on hover */
+.txn-table th.txn-notes-col { width: 18%; }
+.txn-notes-cell { min-width: 120px; max-width: 260px; }
+.txn-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.txn-tags-edit {
+  margin: -4px -6px; padding: 4px 6px; border: 0; border-radius: var(--radius);
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.txn-tags-edit:hover .txn-tag { color: var(--text); }
+.txn-tags-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.txn-tags-edit--empty { gap: 4px; font-size: 12px; color: var(--text-muted); opacity: 0; }
+tr:hover .txn-tags-edit--empty, .txn-tags-edit--empty:focus-visible { opacity: 0.7; }
+.txn-tags-edit--empty:hover { opacity: 1; color: var(--text); background: var(--bg-hover); }
+@media (hover: none) { .txn-tags-edit--empty { opacity: 0.6; } }
 
 .txn-tags-field { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 500; }
 .txn-tags-field > span { color: var(--text); }

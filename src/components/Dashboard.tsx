@@ -818,7 +818,7 @@ export function Dashboard({
               {
                 label: 'Average',
                 value: fmtMoney(avgSpending),
-                detail: `across ${chartStmts.length} statement${chartStmts.length !== 1 ? 's' : ''}`,
+                detail: `Across ${chartStmts.length} statement${chartStmts.length !== 1 ? 's' : ''}`,
               },
               {
                 label: 'Daily average',
@@ -1483,7 +1483,7 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
 
       <div className="so-far-actions">
         {toReview > 0 ? (
-          <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
+          <button type="button" className="btn btn-sm btn-save so-far-review" onClick={onReview}>
             Review {toReview}
           </button>
         ) : null}
