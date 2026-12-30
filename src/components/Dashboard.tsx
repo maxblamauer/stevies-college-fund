@@ -14,6 +14,8 @@ import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
+import { budgetForecasts, FORECAST_AFTER_DAYS } from '../lib/forecast';
+import { YearReviewLink } from './YearReview';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
@@ -125,6 +127,11 @@ interface Props {
 
 function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
+}
+
+/** Whole dollars, for guesses where cents would be false precision */
+function fmtDollars(n: number): string {
+  return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
 }
 
 
@@ -714,6 +721,7 @@ export function Dashboard({
           total={total}
           typical={avgSpending}
           txns={txns}
+          budgets={budgetGoals}
           periodStart={s.periodStart}
           periodEnd={s.periodEnd}
           cardLabel={showCardFilter ? cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel : undefined}
@@ -881,11 +889,22 @@ export function Dashboard({
             return (
               <div className="monthly-summary-compact">
                 <div className="monthly-summary-grid monthly-summary-grid--4">
-                  {displayCells.map((c) => (
+                  {displayCells.map((c, i) => (
                     <div key={c.label} className="monthly-summary-cell">
                       <span className="monthly-summary-label">{c.label}</span>
                       <span className="monthly-summary-value" style={c.valueColor ? { color: c.valueColor } : undefined}>{c.value}</span>
                       {(c.detail || c.detailHighlight) && <span className="monthly-summary-detail">{c.detail}{c.detailHighlight && <span className="money" style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</span>}
+                      {i === 0 && !selectedStatement && (
+                        <YearReviewLink
+                          year={selectedYear}
+                          today={todayIso()}
+                          statements={rawStatements}
+                          txns={fetchedTransactions}
+                          incomeSources={incomeSources}
+                          fixedExpenses={fixedExpenses}
+                          monthBasis={monthBasis}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1312,11 +1331,13 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
  * This cycle's purchases from bank alerts, kept out of every total until the month is closed: by uploading
  * its statement, or (once the cycle is over and every purchase is confirmed) by closing it as it is.
  */
-function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, onOpen, onReview, onUpload, onClose }: {
+function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, cardLabel, onOpen, onReview, onUpload, onClose }: {
   total: number;
   /** An average statement's spending, to compare with */
   typical: number;
   txns: TransactionDoc[];
+  /** Monthly limits by category or group, for the forecast line */
+  budgets?: Map<string, number>;
   periodStart: string;
   periodEnd: string;
   cardLabel?: string;
@@ -1347,6 +1368,10 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
   // For the hover panel: where a usual month would be by today, and where this pace ends up
   const usualByToday = typical * (dayOf / cycleDays);
   const projected = dayOf > 0 ? (total / dayOf) * cycleDays : total;
+  // Budgets this pace takes past their limit, once there's a week to go on
+  const overBudgets = budgets && !partial && !ended && dayOf >= FORECAST_AFTER_DAYS
+    ? budgetForecasts([...budgets].map(([category, limit]) => ({ category, limit })), txns, dayOf, cycleDays, (c) => CHILD_TO_PARENT[c] ?? c)
+    : [];
   const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace with a usual month';
 
   const close = async () => {
@@ -1428,6 +1453,18 @@ function SoFarCard({ total, typical, txns, periodStart, periodEnd, cardLabel, on
             <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
           </div>
         </div>
+      )}
+
+      {overBudgets.length > 0 && (
+        <p className="so-far-forecast">
+          Heading over:{' '}
+          {overBudgets.slice(0, 2).map((f, i) => (
+            <span key={f.category}>
+              {i > 0 && ', '}{f.category} <span className="money">{fmtDollars(f.projected)}</span> of <span className="money">{fmtDollars(f.limit)}</span>
+            </span>
+          ))}
+          {overBudgets.length > 2 && ` and ${overBudgets.length - 2} more`}
+        </p>
       )}
 
       <p className="so-far-note">

@@ -14,11 +14,11 @@ describe('csv', () => {
     expect(csvCell('-4.50')).toBe('-4.50');
   });
   it('writes a header and one row per purchase', () => {
-    const out = toCsv([base, { ...base, isCredit: true, amount: 10, confirmed: false, reimbursePending: true }], () => 'Coffee Shop');
+    const out = toCsv([base, { ...base, isCredit: true, amount: 10, confirmed: false, reimbursePending: true, tags: ['Gifts', 'Trip'], note: '=for Sam' }], () => 'Coffee Shop');
     const lines = out.trim().split('\r\n');
-    expect(lines[0]).toBe('Date,Store,Original description,Amount,Category,Cardholder,Status,Confirmed');
-    expect(lines[1]).toBe('2026-03-04,Coffee Shop,COFFEE SHOP #12,4.50,Coffee,Sam,,Yes');
-    expect(lines[2]).toBe('2026-03-04,Coffee Shop,COFFEE SHOP #12,-10.00,Coffee,Sam,Owed back,No');
+    expect(lines[0]).toBe('Date,Store,Original description,Amount,Category,Cardholder,Status,Confirmed,Tags,Note');
+    expect(lines[1]).toBe('2026-03-04,Coffee Shop,COFFEE SHOP #12,4.50,Coffee,Sam,,Yes,,');
+    expect(lines[2]).toBe('2026-03-04,Coffee Shop,COFFEE SHOP #12,-10.00,Coffee,Sam,Owed back,No,"Gifts, Trip",\'=for Sam');
   });
   it('names the file from the view', () => {
     expect(csvFileName('Dec 2026 · in progress')).toBe('spending-dec-2026-in-progress.csv');

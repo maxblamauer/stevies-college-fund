@@ -17,6 +17,7 @@ const SECTIONS: { title: string; needsAlerts?: boolean; rows: EmailRow[] }[] = [
     rows: [
       { kind: 'summary', name: 'Monthly summary', what: 'Where the month went. After its last statement.' },
       { kind: 'weekly', name: 'Weekly check-in', what: 'Sundays: the week’s spending and your pace.' },
+      { kind: 'yearReview', name: 'Year in review', what: 'Once a year, after December’s statements.' },
     ],
   },
   {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
 import { isPayment } from '../lib/payments';
 import { matchesSearch } from '../lib/txnSearch';
-import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, deleteField, query, where, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { TxnFocus } from '../types';
 import { merchantNamer } from './views/data';
@@ -15,7 +15,9 @@ import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Check, Download, Lock, Plus, Search, X } from 'lucide-react';
+import { Check, Download, Lock, Plus, Search, Tag, X } from 'lucide-react';
+import { knownTags } from '../lib/tags';
+import { TagTotalsWindow, TxnMeta, TxnNoteEditor } from './TxnTags';
 import { csvFileName, downloadCsv, toCsv } from '../lib/csv';
 import { writeInBatches } from '../lib/batchWrites';
 import { withTimeout } from '../lib/withTimeout';
@@ -38,6 +40,8 @@ interface Transaction {
   reimbursePending?: boolean;
   pendingSince?: string;
   cardProfileId?: string;
+  note?: string;
+  tags?: string[];
 }
 
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
@@ -283,6 +287,18 @@ export function TransactionList({
     if (search.trim()) filtered = filtered.filter((t) => matchesSearch(t, search, nameOf(t.description, t.description)));
     setTransactions(filtered);
   }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus, justConfirmed, search, nameOf]);
+
+  // Notes and tags: the purchase being edited, and the Tags window
+  const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
+  const [showTags, setShowTags] = useState(false);
+  const tagSuggestions = useMemo(() => knownTags(rawTransactions), [rawTransactions]);
+  const saveNote = async (id: string, note: string, tags: string[]) => {
+    await updateDoc(doc(db, 'households', householdId, 'transactions', id), {
+      note: note || deleteField(),
+      tags: tags.length ? tags : deleteField(),
+    });
+    setAllTransactions((all) => all.map((t) => (t.id === id ? { ...t, note: note || undefined, tags: tags.length ? tags : undefined } : t)));
+  };
 
   const updateCategory = async (id: string, description: string, newCategory: string) => {
     const pattern = extractMerchantPattern(description);
@@ -661,7 +677,7 @@ export function TransactionList({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search store, category or amount"
+          placeholder="Search store, category, tag or amount"
           aria-label="Search transactions"
         />
         {search && (
@@ -687,6 +703,12 @@ export function TransactionList({
           <button type="button" className="btn txn-add" onClick={onAdd} title="Add purchases the statement doesn't have yet">
             <Plus size={15} aria-hidden="true" />
             <span>Add</span>
+          </button>
+        )}
+        {tagSuggestions.length > 0 && (
+          <button type="button" className="btn txn-export" onClick={() => setShowTags(true)} title="What each tag cost">
+            <Tag size={15} aria-hidden="true" />
+            <span>Tags</span>
           </button>
         )}
         <button
@@ -834,6 +856,11 @@ export function TransactionList({
                 <td className="txn-index-cell">{index + 1}</td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
+                  {!locked && (
+                    <button type="button" className="txn-tag-btn" onClick={() => setNoteTargetId(txn.id)} aria-label={txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'} title="Note and tags">
+                      <Tag size={13} aria-hidden="true" />
+                    </button>
+                  )}
                   {(() => {
                     const name = nameOf(txn.description, txn.description);
                     return name === txn.description ? name : (
@@ -843,6 +870,7 @@ export function TransactionList({
                       </>
                     );
                   })()}
+                  <TxnMeta note={txn.note} tags={txn.tags} onTag={(t) => setSearch(`#${t}`)} />
                 </td>
                 {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
                 <td className={`amount-cell ${txn.isCredit || txn.reimbursed ? 'credit' : 'charge'}`}>
@@ -1022,6 +1050,23 @@ export function TransactionList({
           </Modal>
         );
       })()}
+      {(() => {
+        const txn = noteTargetId ? allTransactions.find((t) => t.id === noteTargetId) : null;
+        return txn ? (
+          <TxnNoteEditor
+            key={txn.id}
+            open
+            title={nameOf(txn.description, txn.description)}
+            amount={txn.amount}
+            note={txn.note}
+            tags={txn.tags}
+            suggestions={tagSuggestions}
+            onSave={(note, tags) => saveNote(txn.id, note, tags)}
+            onClose={() => setNoteTargetId(null)}
+          />
+        ) : null;
+      })()}
+      <TagTotalsWindow open={showTags} txns={allTransactions} onPick={(t) => setSearch(`#${t}`)} onClose={() => setShowTags(false)} />
       {(() => {
         const deleteTxn = deleteTargetId ? allTransactions.find((t) => t.id === deleteTargetId) : null;
         return (

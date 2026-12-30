@@ -478,6 +478,7 @@ body {
 /* Button shape (Settings › Appearance): every control shares one corner, groups one step rounder */
 .btn,
 .filter-pill,
+.tab,
 .theme-seg button,
 .theme-toggle { border-radius: var(--radius-ctl, var(--radius)); }
 .theme-seg { border-radius: var(--radius-group, 10px); }

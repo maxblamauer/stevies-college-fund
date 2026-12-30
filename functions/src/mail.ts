@@ -3,8 +3,8 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { addDays, torontoDay } from './alerts';
 import { reminderDue, renderReminder } from './reminder';
 import {
-  alertsQuiet, budgetLevels, budgetNews, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet, renderBudget,
-  renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, subscriptionChanges, wantsEmail,
+  alertsQuiet, budgetForecasts, budgetLevels, budgetNews, projectTotal, largePurchaseThreshold, overdueReimbursements, renderAlertsQuiet, renderBudget,
+  renderLargePurchase, renderReimbursements, renderSubscriptions, renderWeekly, renderYearReview, subscriptionChanges, wantsEmail,
   type EmailKind, type Mail, type Spend,
 } from './notices';
 import { createTransport } from 'nodemailer';
@@ -12,6 +12,7 @@ import {
   buildSummary, groupLookup, monthToSend, prevMonth, renderSummary, statementMonth,
   type MonthBasis, type SummaryStatement, type SummaryTxn,
 } from './summary';
+import { amountInMonth, buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, yearToReview } from './yearReview';
 
 export const APP_URL = 'https://maxblamauer.github.io/stevies-college-fund/';
 
@@ -67,7 +68,8 @@ async function loadHousehold(db: Firestore, householdId: string) {
         uploadedAt: uploadedAt && typeof uploadedAt.toMillis === 'function' ? uploadedAt.toMillis() : undefined,
       };
     });
-  const emails = (await audience(ref, household))('summary');
+  const who = await audience(ref, household);
+  const emails = who('summary');
   const custom = household.get('customCategories');
   return {
     ref,
@@ -79,6 +81,8 @@ async function loadHousehold(db: Firestore, householdId: string) {
       : [],
     statements,
     emails,
+    reviewEmails: who('yearReview'),
+    reviewSent: str(household.get('yearReviewSent')),
   };
 }
 
@@ -170,6 +174,58 @@ export async function sendTestSummary(db: Firestore, login: MailLogin, household
   return month;
 }
 
+/** A year's review: its statements and the year before's (for changes), with income and fixed bills if set */
+async function composeYear(db: Firestore, h: Household, year: string) {
+  const prev = String(+year - 1);
+  const monthOf = new Map(h.statements.map((s) => [s.id, statementMonth(s, h.basis)]));
+  const ids = h.statements.filter((s) => { const m = monthOf.get(s.id) ?? ''; return m.startsWith(`${year}-`) || m.startsWith(`${prev}-`); }).map((s) => s.id);
+  const [txns, income, fixed] = await Promise.all([
+    loadTransactions(db, h, ids),
+    h.ref.collection('incomeSources').get(),
+    h.ref.collection('fixedExpenses').get(),
+  ]);
+  const groupOf = groupLookup(h.customCategories);
+  const lines = txns
+    .map((t) => ({ month: monthOf.get(t.statementId) ?? '', group: groupOf(t.category), description: t.description, amount: reviewAmount(t) }))
+    .filter((l) => l.month && l.amount !== 0);
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const earlier = (v: unknown) => (Array.isArray(v) ? v.filter((e) => e && typeof e.until === 'string' && typeof e.amount === 'number') : undefined);
+  const sources = income.docs.map((d) => ({ amount: num(d.get('amount')), earlier: earlier(d.get('earlier')) }));
+  const bills = fixed.docs
+    .filter((d) => typeof d.get('startDate') === 'string')
+    .map((d) => ({ amount: num(d.get('amount')), startDate: d.get('startDate') as string, endDate: str(d.get('endDate')), earlier: earlier(d.get('earlier')) }));
+  return buildYearReview({
+    year,
+    lines,
+    incomeIn: sources.length ? (m) => sources.reduce((s, src) => s + amountInMonth(src, m), 0) : undefined,
+    fixedIn: (m) => fixedInMonth(bills, m),
+  });
+}
+
+/**
+ * The daily check for the year in review: once December's statements settle, one email to whoever
+ * wants it. Returns what was sent, for the logs.
+ */
+export async function sendYearReviews(db: Firestore, login: MailLogin, now = Date.now()): Promise<string[]> {
+  const sent: string[] = [];
+  for (const householdId of await approvedHouseholds(db)) {
+    try {
+      const h = await loadHousehold(db, householdId);
+      const year = yearToReview(monthToSend(h.statements, h.basis, undefined, now), h.reviewSent);
+      if (!year || h.reviewEmails.length === 0) continue;
+      const review = await composeYear(db, h, year);
+      if (review.months < REVIEW_MIN_MONTHS) continue;
+      // Mark it first: a retry after a half-finished run should skip, not send twice
+      await h.ref.update({ yearReviewSent: year });
+      await send(login, h.reviewEmails, renderYearReview(review, APP_URL));
+      sent.push(`${householdId} ${year}`);
+    } catch (err) {
+      console.error('Year in review failed for', householdId, err);
+    }
+  }
+  return sent;
+}
+
 /**
  * The daily check for cycle-end reminders: each in-progress statement (built from purchase alerts)
  * whose cycle ended in the last week gets one email to the household, unless it's turned off.
@@ -256,6 +312,15 @@ export async function sendLargePurchase(db: Firestore, login: MailLogin, househo
   return true;
 }
 
+/** How far into the current statement period today is (by the one that ends first, when there are several cards) */
+function periodDays(current: FirebaseFirestore.QueryDocumentSnapshot[], today: string): { daysIn: number; days: number } {
+  const s = [...current].sort((a, b) => String(a.get('periodEnd')).localeCompare(String(b.get('periodEnd'))))[0];
+  const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+  const start = String(s.get('periodStart'));
+  const end = String(s.get('periodEnd'));
+  return { daysIn: Math.round((at(today) - at(start)) / 86_400_000) + 1, days: Math.round((at(end) - at(start)) / 86_400_000) + 1 };
+}
+
 /** Every morning: whichever notices are due for each household. Returns what was sent, for the logs. */
 export async function sendDailyNotices(db: Firestore, login: MailLogin, now = new Date()): Promise<string[]> {
   const sent: string[] = [];
@@ -298,12 +363,14 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
           const key = current.map((s) => s.id).sort().join(',');
           const prev = household.get('budgetWarned');
           const warned: Record<string, number> = prev && prev.key === key ? prev.levels ?? {} : {};
-          const news = budgetNews(budgetLevels(goals, await txnsOf(ref, current.map((s) => s.id)), group), warned);
+          const levels = budgetLevels(goals, await txnsOf(ref, current.map((s) => s.id)), group);
+          const news = budgetNews(levels, warned);
           if (news.length === 0) return null;
           await ref.set({ budgetWarned: { key, levels: { ...warned, ...Object.fromEntries(news.map((l) => [l.category, l.level])) } } }, { merge: true });
           const end = current.map((s) => str(s.get('periodEnd'))!).sort()[0];
           const daysLeft = Math.max(0, Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000));
-          return renderBudget(news, daysLeft, APP_URL);
+          const { daysIn, days } = periodDays(current, today);
+          return renderBudget(news, daysLeft, APP_URL, budgetForecasts(levels, daysIn, days));
         });
       }
 
@@ -320,6 +387,7 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
           for (const t of week) byGroup.set(group(t.category), (byGroup.get(group(t.category)) ?? 0) + paidOf(t));
           const top = [...byGroup].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, total]) => ({ name, total }));
           let pace = null;
+          let forecasts: ReturnType<typeof budgetForecasts> = [];
           let toReview = 0;
           if (current.length) {
             const liveTxns = await txnsOf(ref, current.map((s) => s.id));
@@ -343,10 +411,14 @@ export async function sendDailyNotices(db: Firestore, login: MailLogin, now = ne
                 usualByNow += (pastTxns.reduce((a, t) => a + paidOf(t), 0) / past.length) * (daysIn / days);
               }
             }
-            if (usualByNow > 0) pace = { spent, usualByNow, daysLeft };
+            const { daysIn, days } = periodDays(current, today);
+            if (usualByNow > 0) pace = { spent, usualByNow, daysLeft, projected: projectTotal(spent, daysIn, days) };
+            const goals = (await ref.collection('budgetGoals').get()).docs
+              .map((d) => ({ category: str(d.get('category')) ?? '', monthlyAmount: num(d.get('monthlyAmount')) ?? 0 }));
+            if (goals.length) forecasts = budgetForecasts(budgetLevels(goals, liveTxns, group), daysIn, days);
           }
           if (week.length === 0 && !pace) return null;
-          return renderWeekly({ from, to: to7, spent: week.reduce((a, t) => a + paidOf(t), 0), purchases: week.length, top, pace, toReview }, APP_URL);
+          return renderWeekly({ from, to: to7, spent: week.reduce((a, t) => a + paidOf(t), 0), purchases: week.length, top, pace, forecasts, toReview }, APP_URL);
         });
       }
 

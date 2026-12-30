@@ -1,0 +1,74 @@
+/* Notes and tags in Transactions */
+
+.txn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
+.txn-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.txn-tag:hover { color: var(--text); border-color: var(--text-muted); }
+.txn-note { font-size: 12px; color: var(--text-muted); white-space: normal; }
+
+.txn-tag-btn {
+  float: right;
+  display: inline-flex;
+  margin: 0 0 0 6px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: pointer;
+}
+.txn-tag-btn:hover, .txn-tag-btn:focus-visible { opacity: 1; color: var(--text); }
+
+.txn-tags-field { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 500; }
+.txn-tags-field > span { color: var(--text); }
+.txn-tags-field em { font-style: normal; font-weight: 400; color: var(--text-muted); margin-left: 6px; }
+.txn-tags-field textarea, .txn-tags-field input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+}
+.txn-tags-field textarea:focus, .txn-tags-field input:focus { outline: none; border-color: var(--blue, #3b82f6); }
+.txn-tags-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.txn-tags-error { margin: 8px 0 0; font-size: 13px; color: var(--red); }
+
+.txn-tags-empty { margin: 0; font-size: 14px; color: var(--text-muted); }
+.txn-tags-list { list-style: none; margin: 0; padding: 0; }
+.txn-tags-list li + li { border-top: 1px solid var(--border); }
+.txn-tags-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.txn-tags-list button:hover .txn-tags-name { text-decoration: underline; }
+.txn-tags-name { display: grid; gap: 2px; min-width: 0; }
+.txn-tags-name span { font-size: 12px; color: var(--text-muted); }
+.txn-tags-list .money { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }

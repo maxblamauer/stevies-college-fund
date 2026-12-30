@@ -8,7 +8,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
 import { requireApprovedMember } from './access';
-import { previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestSummary } from './mail';
+import { previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestSummary, sendYearReviews } from './mail';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
 import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
@@ -262,7 +262,7 @@ Also:
 const mailUser = defineSecret('MAIL_USER');
 const mailAppPassword = defineSecret('MAIL_APP_PASSWORD');
 
-/** Every morning: the monthly summary (once a month, after statements settle) and cycle-end reminders. */
+/** Every morning: the monthly summary (once a month, after statements settle), cycle-end reminders, the year in review and the other notices. */
 export const monthlySummaries = onSchedule(
   { schedule: 'every day 09:00', timeZone: 'America/Toronto', secrets: [mailUser, mailAppPassword], maxInstances: 1 },
   async () => {
@@ -271,6 +271,8 @@ export const monthlySummaries = onSchedule(
     console.log(sent.length ? `Sent monthly summaries: ${sent.join(', ')}` : 'No monthly summaries due');
     const reminded = await sendCycleReminders(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     if (reminded.length) console.log(`Sent cycle reminders: ${reminded.join(', ')}`);
+    const reviews = await sendYearReviews(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
+    if (reviews.length) console.log(`Sent year in review: ${reviews.join(', ')}`);
     const notices = await sendDailyNotices(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     if (notices.length) console.log(`Sent notices: ${notices.join(', ')}`);
   },
