@@ -15,7 +15,7 @@ import { statementOptions } from '../lib/statementOptions';
 import { peopleOptions } from '../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
-import { Check, Download, Lock, Plus, Search, Tag, X } from 'lucide-react';
+import { Check, Download, Lock, Pencil, Plus, Search, Tag, X } from 'lucide-react';
 import { knownTags } from '../lib/tags';
 import { TagTotalsWindow, TxnMeta, TxnNoteEditor } from './TxnTags';
 import { PurchaseSheet } from './PurchaseSheet';
@@ -840,6 +840,7 @@ export function TransactionList({
               {showHolder && <th>Cardholder</th>}
               <th className="amount-col">Amount</th>
               <th>Category</th>
+              <th className="txn-notes-col">Tags &amp; notes</th>
               <th>Status</th>
               <th className="txn-delete-col"></th>
             </tr>
@@ -863,11 +864,6 @@ export function TransactionList({
                 </td>
                 <td className="date-cell">{formatTxnDisplayDate(txn.transDate)}</td>
                 <td className="desc-cell" title={txn.description}>
-                  {!locked && (
-                    <button type="button" className="txn-tag-btn" onClick={() => setNoteTargetId(txn.id)} aria-label={txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'} title="Note and tags">
-                      <Tag size={13} aria-hidden="true" />
-                    </button>
-                  )}
                   {(() => {
                     const name = nameOf(txn.description, txn.description);
                     return name === txn.description ? name : (
@@ -877,7 +873,6 @@ export function TransactionList({
                       </>
                     );
                   })()}
-                  <TxnMeta note={txn.note} tags={txn.tags} onTag={(t) => setSearch(`#${t}`)} />
                 </td>
                 {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
                 <td className="txn-mobile-meta">
@@ -918,6 +913,22 @@ export function TransactionList({
                       ))}
                     </select>}
                   </span>
+                </td>
+                <td className="txn-notes-cell">
+                  <div className="txn-notes-wrap">
+                  <TxnMeta note={txn.note} tags={txn.tags} onTag={(t) => setSearch(`#${t}`)} />
+                  {!locked && (
+                    <button
+                      type="button"
+                      className={`txn-tag-btn${txn.note || txn.tags?.length ? '' : ' txn-tag-btn--add'}`}
+                      onClick={() => setNoteTargetId(txn.id)}
+                      aria-label={`${txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}: ${nameOf(txn.description, txn.description)}`}
+                      title={txn.note || txn.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}
+                    >
+                      {txn.note || txn.tags?.length ? <Pencil size={13} aria-hidden="true" /> : <><Tag size={13} aria-hidden="true" /><span>Add</span></>}
+                    </button>
+                  )}
+                  </div>
                 </td>
                 <td className={`txn-status-cell txn-status-cell--${getStatusValue(txn)}`}>
                   {(() => {

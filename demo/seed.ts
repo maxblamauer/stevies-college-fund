@@ -82,10 +82,14 @@ export function seed(): [string, Record<string, unknown>][] {
         const day = new Date(start.getTime() + Math.floor(rand() * days) * 86400000);
         const amount = Math.round((lo + rand() * (hi - lo)) * 100) / 100;
         total += amount;
+        const holder = card === 'amex' ? 'Alex Morgan' : pick(PEOPLE);
+        // Alerts name the card by its last four: each BMO cardholder has their own card
+        const cardEnding = card === 'amex' ? '1005' : holder === PEOPLE[0] ? '4417' : '2286';
         put(`${H}/transactions/t${++n}`, {
           statementId: id, transDate: iso(day), postingDate: iso(day), description: desc, amount, isCredit: false,
-          cardholder: card === 'amex' ? 'Alex Morgan' : pick(PEOPLE), category: cat, cardProfileId: card,
+          cardholder: holder, category: cat, cardProfileId: card,
           confirmed: open ? rand() > 0.4 : true, source: open ? 'alert' : 'pdf',
+          ...(open ? { cardEnding } : {}),
         });
       }
     }

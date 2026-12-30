@@ -87,7 +87,7 @@ function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: 
 interface CategoryStat { category: string; total: number; count: number; }
 interface PieSlice { id: string; label: string; value: number; color: string; reimbPct: number }
 interface StatementInfo { id: string; statementDate: string; periodStart: string; periodEnd: string; totalBalance: number; filename: string; cardProfileId?: string; status?: string; }
-interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; confirmed?: boolean; }
+interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; confirmed?: boolean; cardEnding?: string; }
 
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
@@ -668,6 +668,39 @@ export function Dashboard({
   };
   const themeView = themeId === 'classic' || periods.length === 0 ? null : themeId;
 
+  // The open statement is this month, not history: Overview shows it first, above the totals
+  const showSoFar = !loading && !loadError && !selectedStatement && !themeView && soFar.length > 0;
+  // Year, month, card and person, beside the view tabs
+  const scopeBar = (
+    <ScopeBar
+      excludeReimbursed={excludeReimbursed}
+      onIncludeReimbursed={onIncludeReimbursed}
+      years={availableYears}
+      year={selectedYear}
+      onYear={onYearChange}
+      closedYears={closedYears}
+      statements={statementOptions(
+        statements.filter((s) => !selectedCard || s.cardProfileId === selectedCard),
+        monthBasis,
+        showCardFilter && !selectedCard ? (id) => cardProfiles.find((p) => p.id === id)?.cardLabel : undefined,
+      )}
+      statement={selectedStatement}
+      onStatement={onStatementChange}
+      cards={cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel }))}
+      card={selectedCard}
+      onCard={(value) => {
+        onCardChange(value);
+        if (value && selectedStatement) {
+          const stmt = statements.find((s) => s.id === selectedStatement);
+          if (stmt && stmt.cardProfileId !== value) onStatementChange('');
+        }
+      }}
+      people={peopleOptions(effectiveTransactions.map((t) => t.cardholder))}
+      person={cardholder}
+      onPerson={onCardholderChange}
+    />
+  );
+
   return (
     <div className="dashboard">
       <div className="dashboard-top-bar dashboard-top-bar--views">
@@ -686,36 +719,10 @@ export function Dashboard({
             </button>
           ))}
         </div>
-        <ScopeBar
-          excludeReimbursed={excludeReimbursed}
-          onIncludeReimbursed={onIncludeReimbursed}
-          years={availableYears}
-          year={selectedYear}
-          onYear={onYearChange}
-          closedYears={closedYears}
-          statements={statementOptions(
-            statements.filter((s) => !selectedCard || s.cardProfileId === selectedCard),
-            monthBasis,
-            showCardFilter && !selectedCard ? (id) => cardProfiles.find((p) => p.id === id)?.cardLabel : undefined,
-          )}
-          statement={selectedStatement}
-          onStatement={onStatementChange}
-          cards={cardProfiles.map((p) => ({ value: p.id, label: p.cardLabel }))}
-          card={selectedCard}
-          onCard={(value) => {
-            onCardChange(value);
-            if (value && selectedStatement) {
-              const stmt = statements.find((s) => s.id === selectedStatement);
-              if (stmt && stmt.cardProfileId !== value) onStatementChange('');
-            }
-          }}
-          people={peopleOptions(effectiveTransactions.map((t) => t.cardholder))}
-          person={cardholder}
-          onPerson={onCardholderChange}
-        />
+        {scopeBar}
       </div>
 
-      {!loading && !loadError && !selectedStatement && soFar.map(({ statement: s, txns, total }) => (
+      {showSoFar && <div className="so-far-stack">{soFar.map(({ statement: s, txns, total }) => (
         <SoFarCard
           key={s.id}
           total={total}
@@ -739,7 +746,7 @@ export function Dashboard({
             setLoadAttempt((n) => n + 1);
           }}
         />
-      ))}
+      ))}</div>}
 
       {loadError ? (
         <div className="load-error" role="alert">
@@ -1372,7 +1379,7 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
   const overBudgets = budgets && !partial && !ended && dayOf >= FORECAST_AFTER_DAYS
     ? budgetForecasts([...budgets].map(([category, limit]) => ({ category, limit })), txns, dayOf, cycleDays, (c) => CHILD_TO_PARENT[c] ?? c)
     : [];
-  const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace with a usual month';
+  const paceText = ahead ? 'Ahead of a usual month' : behind ? 'Below a usual month' : 'On pace';
 
   const close = async () => {
     if (!await dialogs.confirm({
@@ -1390,92 +1397,107 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
     }
   };
 
+  const showPace = typical > 0 && !partial && !ended;
+  const daysLeftText = left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`;
+  const tone = ended ? 'ended' : ahead ? 'ahead' : 'on';
+  // The cards these purchases came from, by their last four digits (from the alerts), most used first
+  const endings = (() => {
+    const by = new Map<string, { count: number; holder: string }>();
+    for (const t of txns) {
+      if (!t.cardEnding) continue;
+      const e = by.get(t.cardEnding) ?? { count: 0, holder: t.cardholder };
+      e.count += 1;
+      by.set(t.cardEnding, e);
+    }
+    return [...by].sort((a, b) => b[1].count - a[1].count);
+  })();
+
   return (
-    <section className={`so-far-card${ended ? ' so-far-card--ended' : ''}`} aria-label="Current statement">
-      <div className="so-far-head">
-        <div className="so-far-heading">
-          <span className="so-far-title">{ended ? `${monthName} statement` : 'Current statement'}{cardLabel ? ` · ${cardLabel}` : ''}</span>
-          <span className={`so-far-pill${ended ? ' so-far-pill--ended' : ''}`}>
-            <span className="so-far-live" aria-hidden="true" />
-            {ended ? `Ended ${shortDay(periodEnd)}` : `Open · ${left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`}`}
-          </span>
-        </div>
-        <div className="so-far-actions">
-          {toReview > 0 ? (
-            <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
-              Review {toReview}
-            </button>
-          ) : (
-            <span className="so-far-reviewed">All confirmed</span>
-          )}
-          {ended && (
-            <>
-              {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
-              <button
-                type="button"
-                className="btn btn-sm btn-save"
-                disabled={toReview > 0 || closing}
-                title={toReview > 0 ? 'Confirm every purchase first' : undefined}
-                onClick={close}
-              >
-                {closing ? 'Closing…' : 'Close statement'}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+    <section className={`so-far-card so-far-card--${tone}`} aria-label="Current statement">
+      <span className={`so-far-live${ended ? '' : ' so-far-live--on'}`} aria-hidden="true" />
 
-      <div className="so-far-body">
-        <button type="button" className="so-far-total-btn" onClick={onOpen} title="See this statement's purchases">
+      <button
+        type="button"
+        className="so-far-main"
+        onClick={onOpen}
+        title={`See this statement's ${txns.length} purchase${txns.length !== 1 ? 's' : ''}. Added from purchase alerts as you spend, and not in your totals until it's closed.`}
+      >
+        <span className="so-far-label">
+          {/* With several cards each row is named by its card; the live dot already says it's the current one */}
+          {ended ? `${cardLabel ? `${cardLabel} · ` : ''}${monthName} statement` : cardLabel || 'Current statement'}
+          {endings.map(([ending, { holder }]) => (
+            <span key={ending} className="so-far-ending" title={holder ? `Card ending ${ending} · ${holder}` : `Card ending ${ending}`}>
+              <span aria-hidden="true">••</span>{ending}
+            </span>
+          ))}
+          {!showPace && <>{' · '}<span className="so-far-when">{ended ? `ended ${shortDay(periodEnd)}` : daysLeftText}</span></>}
+        </span>
+        <span className="so-far-amount">
           <strong className="so-far-total money">{fmtMoney(total)}</strong>
-          <span className="so-far-sub">
-            {txns.length} purchase{txns.length !== 1 ? 's' : ''}{partial ? ` since ${shortDay(first)}` : ''} · {shortDay(periodStart)} to {shortDay(periodEnd)}
-          </span>
-        </button>
+        </span>
+      </button>
 
-        {typical > 0 && !partial && !ended && (
-          <dl className="so-far-stats">
-            <div><dt>Usual by day {dayOf}</dt><dd className="money">{fmtMoney(usualByToday)}</dd></div>
-            <div><dt>At this pace</dt><dd className="money">{fmtMoney(projected)}</dd></div>
-            <div><dt>Usual month</dt><dd className="money">{fmtMoney(typical)}</dd></div>
-          </dl>
+      <div className="so-far-progress">
+        {showPace ? (
+          <>
+            <div className="so-far-progress-text">
+              <span>
+                <span className="so-far-pace-text">{paceText}</span>
+                <span className="so-far-sub"> · {daysLeftText}</span>
+              </span>
+              {overBudgets.length > 0 && (
+                <span
+                  className="so-far-over"
+                  title={overBudgets.map((f) => `${f.category}: ${fmtDollars(f.projected)} of ${fmtDollars(f.limit)} at this pace`).join('\n')}
+                >
+                  {overBudgets.length === 1 ? `${overBudgets[0].category} heading over budget` : `${overBudgets.length} budgets heading over`}
+                </span>
+              )}
+            </div>
+            <div
+              className="so-far-bar"
+              role="img"
+              aria-label={`${Math.round(spentPct)}% of a usual month spent, day ${dayOf} of ${cycleDays}. ${fmtMoney(projected)} at this pace; a usual month is ${fmtMoney(typical)}.`}
+              title={`${fmtMoney(projected)} at this pace · usual ${fmtMoney(typical)} · usual by now ${fmtMoney(usualByToday)} · day ${dayOf} of ${cycleDays}`}
+            >
+              <span className="so-far-fill" style={{ width: `${spentPct}%` }} />
+              <span className="so-far-today" style={{ left: `${timePct}%` }} />
+            </div>
+          </>
+        ) : (
+          <span className="so-far-sub">
+            {ended
+              ? toReview > 0
+                ? `Confirm the ${toReview} left, then close it to add it to your totals.`
+                : 'Close it to add it to your totals, or upload the bank\u2019s statement to check it first.'
+              : partial
+                ? `Alerts started ${shortDay(first)}, so this isn\u2019t the whole statement.`
+                : `${shortDay(periodStart)} to ${shortDay(periodEnd)}`}
+          </span>
         )}
       </div>
 
-      {typical > 0 && !partial && !ended && (
-        <div className="so-far-pace">
-          <div className="so-far-bar" role="img" aria-label={`${Math.round(spentPct)}% of a usual month spent, ${Math.round(timePct)}% of the way through`}>
-            <span className={`so-far-fill${ahead ? ' so-far-fill--ahead' : ''}`} style={{ width: `${spentPct}%` }} />
-            <span className="so-far-today" style={{ left: `${timePct}%` }} title={`Where a usual month is by day ${dayOf}`} />
-          </div>
-          <div className="so-far-pace-foot">
-            <span className={`so-far-pace-text${ahead ? ' so-far-pace-text--ahead' : ''}`}>{paceText}</span>
-            <span className="so-far-sub">{Math.round(spentPct)}% spent · day {dayOf} of {cycleDays}</span>
-          </div>
-        </div>
-      )}
-
-      {overBudgets.length > 0 && (
-        <p className="so-far-forecast">
-          Heading over:{' '}
-          {overBudgets.slice(0, 2).map((f, i) => (
-            <span key={f.category}>
-              {i > 0 && ', '}{f.category} <span className="money">{fmtDollars(f.projected)}</span> of <span className="money">{fmtDollars(f.limit)}</span>
-            </span>
-          ))}
-          {overBudgets.length > 2 && ` and ${overBudgets.length - 2} more`}
-        </p>
-      )}
-
-      <p className="so-far-note">
-        {ended
-          ? toReview > 0
-            ? `Confirm the ${toReview} left, then close the statement. Or upload the bank's statement to check everything first.`
-            : 'Close the statement to add it to your totals, or upload the bank\u2019s statement to check it first.'
-          : partial
-            ? 'Alerts started partway through, so this isn\u2019t the whole statement. Not in your totals until it\u2019s closed.'
-            : 'Added from purchase alerts as you spend. Not in your totals until it\u2019s closed.'}
-      </p>
+      <div className="so-far-actions">
+        {toReview > 0 ? (
+          <button type="button" className="btn btn-sm so-far-review" onClick={onReview}>
+            Review {toReview}
+          </button>
+        ) : null}
+        {ended && (
+          <>
+            {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
+            <button
+              type="button"
+              className="btn btn-sm btn-save"
+              disabled={toReview > 0 || closing}
+              title={toReview > 0 ? 'Confirm every purchase first' : undefined}
+              onClick={close}
+            >
+              {closing ? 'Closing…' : 'Close statement'}
+            </button>
+          </>
+        )}
+      </div>
     </section>
   );
 }

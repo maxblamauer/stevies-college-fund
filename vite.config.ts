@@ -33,6 +33,8 @@ export default defineConfig((env) => {
     base,
     server: {
       open: true,
+      // VITE_POLL=1: poll for file changes, for dev servers that don't get file-change events (e.g. sandboxed)
+      ...(process.env.VITE_POLL ? { watch: { usePolling: true, interval: 300 } } : {}),
     },
     plugins: [react(), injectBaseInIndexHtml(base)],
     test: {

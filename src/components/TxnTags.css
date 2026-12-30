@@ -1,6 +1,6 @@
 /* Notes and tags in Transactions */
 
-.txn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
+.txn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .txn-tag {
   display: inline-flex;
   align-items: center;
@@ -18,18 +18,29 @@
 .txn-tag:hover { color: var(--text); border-color: var(--text-muted); }
 .txn-note { font-size: 12px; color: var(--text-muted); white-space: normal; }
 
+/* Their own column: tags and the note, then an edit button that shows on hover (or "Add" when empty) */
+.txn-table th.txn-notes-col { width: 18%; }
+.txn-notes-cell { min-width: 120px; max-width: 260px; }
+.txn-notes-wrap { display: flex; align-items: center; gap: 6px; }
+.txn-notes-wrap .txn-meta { min-width: 0; }
+.txn-notes-wrap .txn-tag-btn { flex: none; }
 .txn-tag-btn {
-  float: right;
   display: inline-flex;
-  margin: 0 0 0 6px;
-  padding: 2px;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
   border: 0;
+  border-radius: var(--radius);
   background: none;
+  font: inherit;
+  font-size: 12px;
   color: var(--text-muted);
-  opacity: 0.45;
+  opacity: 0;
   cursor: pointer;
 }
-.txn-tag-btn:hover, .txn-tag-btn:focus-visible { opacity: 1; color: var(--text); }
+tr:hover .txn-tag-btn, .txn-tag-btn:focus-visible { opacity: 0.7; }
+.txn-tag-btn:hover, .txn-tag-btn:focus-visible { opacity: 1; color: var(--text); background: var(--bg-hover); }
+@media (hover: none) { .txn-tag-btn { opacity: 0.6; } }
 
 .txn-tags-field { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 500; }
 .txn-tags-field > span { color: var(--text); }

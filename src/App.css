@@ -4111,14 +4111,16 @@ tr:hover {
   gap: 8px;
   margin-bottom: 12px;
   padding: 10px 14px;
-  border: 1px solid var(--yellow);
+  /* Closed is a state, not a warning: a quiet card like the rest of the page */
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--bg-card);
   font-size: 13px;
   color: var(--text-muted);
 }
 
 .year-locked-note svg {
-  color: var(--yellow);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 

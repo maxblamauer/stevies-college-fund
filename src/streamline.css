@@ -341,7 +341,7 @@
   .txn-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .txn-table td.date-cell,
   .txn-table td.txn-cat-cell,
-  .txn-table .txn-tag-btn,
+  .txn-table td.txn-notes-cell,
   .txn-table .desc-raw,
   .txn-table .status-overlay-select { display: none; }
   .txn-table td.txn-mobile-meta {
@@ -388,6 +388,8 @@
   padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
 }
 .account-menu-button:hover .avatar { filter: brightness(1.08); }
+/* The badge matches Stevie on the left of the header (48px with its border) */
+.account-menu-button .avatar--md { width: 48px; height: 48px; font-size: 16px; }
 /* Open, or you're in Settings: a ring around the badge */
 .account-menu-button[aria-expanded='true'] .avatar,
 .account-menu-button.is-on .avatar { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--text-muted); }
@@ -428,7 +430,9 @@
 .account-menu-switch.is-on::after { transform: translateX(12px); }
 @media (prefers-reduced-motion: reduce) { .account-menu-switch, .account-menu-switch::after { transition: none; } }
 @media (max-width: 640px) {
-  .account-menu-button .avatar--md { width: 40px; height: 40px; }
+  /* Same size as Stevie on phones (32px), inside a 44px tap target */
+  .account-menu-button { min-width: 44px; min-height: 44px; }
+  .account-menu-button .avatar--md { width: 32px; height: 32px; }
   .account-menu-item { min-height: 48px; font-size: 15px; }
   .account-menu-panel { min-width: 260px; }
 }

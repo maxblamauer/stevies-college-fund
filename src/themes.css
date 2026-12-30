@@ -1418,62 +1418,86 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .recon-mark { width: 12px; flex: none; text-align: center; color: var(--text-muted); font-weight: 600; }
 .recon-detail { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
 
-/* Dashboard: this cycle's purchases from bank alerts, kept out of the totals until the month is closed */
-.so-far-card {
+/* Dashboard: this cycle's purchases from bank alerts, kept out of the totals until the month is closed.
+   Shaped like a live activity: one glanceable row on a plain card. Only the pulsing dot and the bar
+   carry colour: the theme's own main colour while it's on pace, red when ahead, yellow once the cycle
+   has ended. Several cards stack as one group. */
+.so-far-stack {
+  /* One grid for every row, so the bars line up when there's more than one card */
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  margin-bottom: 16px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 18px 12px;
-  margin-bottom: 16px;
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
 }
-.so-far-card--ended { border-color: color-mix(in srgb, var(--yellow) 55%, var(--border)); }
-.so-far-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
-.so-far-heading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.so-far-title { font-size: 14px; font-weight: 600; }
-.so-far-pill {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 2px 10px 2px 8px; border-radius: 999px;
-  font-size: 12px; font-weight: 500;
-  color: var(--green);
-  background: color-mix(in srgb, var(--green) 12%, var(--bg-card));
+.so-far-card {
+  --so-far-accent: var(--primary, var(--accent));
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: 6px 40px;
+  padding: 20px 24px;
 }
-.so-far-pill--ended { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, var(--bg-card)); }
-.so-far-live { width: 7px; height: 7px; border-radius: 50%; flex: none; background: currentColor; }
-.so-far-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 32px; flex-wrap: wrap; margin-top: 12px; }
-.so-far-stats { display: flex; gap: 28px; margin: 0; }
-.so-far-stats div { display: grid; gap: 2px; }
-.so-far-stats dt { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
-.so-far-stats dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.so-far-total-btn { display: grid; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
-.so-far-total-btn:hover .so-far-total { text-decoration: underline; text-underline-offset: 4px; }
-.so-far-total { font-size: 28px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
-.so-far-sub { display: block; font-size: 12px; color: var(--text-muted); }
-.so-far-pace { display: grid; gap: 8px; margin-top: 16px; }
-.so-far-pace-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
-.so-far-pace-text { font-size: 13px; font-weight: 500; }
-.so-far-pace-text--ahead { color: var(--red); }
-.so-far-bar { position: relative; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
-.so-far-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--green); }
-.so-far-fill--ahead { background: var(--red); }
-.so-far-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.so-far-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.so-far-card + .so-far-card { border-top: 1px solid var(--border); }
+.so-far-card--ahead { --so-far-accent: var(--red); }
+.so-far-card--ended { --so-far-accent: var(--yellow); }
+
+/* The live dot: a soft ring pulses out of it while the statement is open */
+.so-far-live {
+  position: relative; width: 8px; height: 8px; margin-right: -8px; border-radius: 50%; background: var(--so-far-accent);
+}
+.so-far-live--on::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--so-far-accent);
+  animation: so-far-pulse 2s ease-out infinite;
+}
+@keyframes so-far-pulse {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .so-far-live--on::after { animation: none; opacity: 0; } }
+
+.so-far-main {
+  display: grid; gap: 4px; min-width: 0; padding: 0; border: 0; background: none;
+  color: inherit; text-align: left; cursor: pointer; font: inherit;
+}
+.so-far-main:hover .so-far-total { text-decoration: underline; text-underline-offset: 3px; }
+.so-far-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.so-far-label { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.so-far-when, .so-far-ending { white-space: nowrap; }
+.so-far-ending { margin-left: 6px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.so-far-ending span { margin-right: 1px; letter-spacing: -0.05em; }
+.so-far-amount { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.so-far-total { font-size: 26px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
+.so-far-sub { font-size: 13px; color: var(--text-muted); }
+
+.so-far-progress { display: grid; gap: 10px; min-width: 0; }
+.so-far-progress-text { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.so-far-pace-text { font-size: 14px; font-weight: 500; color: var(--text); }
+.so-far-card--ahead .so-far-pace-text { color: var(--red); }
+.so-far-over { font-size: 13px; font-weight: 500; color: var(--red); }
+.so-far-bar { position: relative; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 18%, transparent); }
+.so-far-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--so-far-accent); }
+.so-far-today { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--bg-card); }
+
+.so-far-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .so-far-review { font-weight: 600; }
-.so-far-reviewed { font-size: 12px; color: var(--green); }
-.so-far-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
-.so-far-forecast { margin: 10px 0 0; font-size: 13px; color: var(--text); }
+
+/* Phones: dot, name and amount, button on the first row; progress underneath */
 @media (max-width: 640px) {
-  .so-far-card { padding: 14px 14px 12px; }
-  .so-far-head { flex-wrap: nowrap; align-items: flex-start; }
-  .so-far-heading { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .so-far-actions { justify-content: flex-end; }
-  .so-far-card--ended .so-far-head { flex-wrap: wrap; }
-  .so-far-card--ended .so-far-actions { width: 100%; }
+  .so-far-stack { display: block; }
+  .so-far-label { white-space: normal; }
+  .so-far-amount { flex-wrap: wrap; row-gap: 0; }
+  .so-far-card { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 14px; padding: 16px; }
+  .so-far-total { font-size: 24px; }
+  .so-far-progress { grid-column: 1 / -1; grid-row: 2; }
+  .so-far-live { margin-right: 0; }
+  .so-far-actions { grid-column: 3; grid-row: 1; }
+  .so-far-card--ended .so-far-actions { grid-column: 1 / -1; grid-row: 3; }
   .so-far-card--ended .so-far-actions .btn { flex: 1; }
-  .so-far-body { flex-direction: column; align-items: stretch; }
-  .so-far-total { font-size: 26px; }
-  .so-far-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
-  .so-far-stats dt { white-space: normal; font-size: 11px; }
-  .so-far-stats dd { font-size: 14px; }
 }
 
 /* Settings: setting up automatic purchases */
