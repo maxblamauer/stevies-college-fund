@@ -164,7 +164,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
             <p className="vz-sub"><span className="vz-only-wide-inline">Band widths show amounts. </span>{yearly ? 'Select a month below to see just that month.' : ''}</p>
           </div>
           {data.onEditPlan && (
-            <button type="button" className="vz-link vz-edit-plan" onClick={data.onEditPlan}>Income and bills</button>
+            <button type="button" className="vz-link vz-edit-plan" onClick={data.onEditPlan}>Edit income</button>
           )}
         </div>
         {income > 0 && (

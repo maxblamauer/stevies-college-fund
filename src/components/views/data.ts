@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CHILD_TO_PARENT } from '../../lib/categoryGroups';
 import type { FixedExpense, IncomeSource, TxnFocus } from '../../types';
+import { incomeInMonth as payrollIncomeInMonth } from '../../../functions/src/payroll';
 
 export interface ViewTxn {
   statementId: string;
@@ -52,7 +53,7 @@ export interface ViewData {
   yearLabel: string;
   /** Focus a month (null for the default), which also sets the statement filter. */
   onPick: (index: number | null) => void;
-  /** Open Settings › Money plan, where income and fixed bills are set */
+  /** Open Settings › Income, where each person’s income and pay history are set */
   onEditPlan?: () => void;
 }
 
@@ -133,10 +134,12 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-/** A person's monthly income in a month ('YYYY-MM'): the earlier amount that covers it, otherwise today's. */
+/**
+ * A person's take-home income in a month ('YYYY-MM'): from their first paystub on, that month's
+ * paycheques; before that (or with no paystubs) the earlier amount that covers it, otherwise today's.
+ */
 export function incomeInMonth(source: IncomeSource, key: string): number {
-  const covering = (source.earlier ?? []).filter((e) => e.until >= key).sort((a, b) => a.until.localeCompare(b.until));
-  return covering.length ? covering[0].amount : source.amount;
+  return payrollIncomeInMonth(source, key);
 }
 
 /** What a fixed expense cost in a month ('YYYY-MM'): the earlier amount that covers it, otherwise today's. */

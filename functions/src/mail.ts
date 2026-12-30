@@ -12,7 +12,8 @@ import {
   buildSummary, groupLookup, monthToSend, prevMonth, renderSummary, statementMonth,
   type MonthBasis, type SummaryStatement, type SummaryTxn,
 } from './summary';
-import { amountInMonth, buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, yearToReview } from './yearReview';
+import { buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, yearToReview } from './yearReview';
+import { incomeInMonth, readChanges, readPaystubs } from './payroll';
 
 export const APP_URL = 'https://maxblamauer.github.io/stevies-college-fund/';
 
@@ -190,14 +191,14 @@ async function composeYear(db: Firestore, h: Household, year: string) {
     .filter((l) => l.month && l.amount !== 0);
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   const earlier = (v: unknown) => (Array.isArray(v) ? v.filter((e) => e && typeof e.until === 'string' && typeof e.amount === 'number') : undefined);
-  const sources = income.docs.map((d) => ({ amount: num(d.get('amount')), earlier: earlier(d.get('earlier')) }));
+  const sources = income.docs.map((d) => ({ amount: num(d.get('amount')), earlier: earlier(d.get('earlier')), since: str(d.get('since'))?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0], paystubs: readPaystubs(d.get('paystubs')), changes: readChanges(d.get('changes')) }));
   const bills = fixed.docs
     .filter((d) => typeof d.get('startDate') === 'string')
     .map((d) => ({ amount: num(d.get('amount')), startDate: d.get('startDate') as string, endDate: str(d.get('endDate')), earlier: earlier(d.get('earlier')) }));
   return buildYearReview({
     year,
     lines,
-    incomeIn: sources.length ? (m) => sources.reduce((s, src) => s + amountInMonth(src, m), 0) : undefined,
+    incomeIn: sources.length ? (m) => sources.reduce((s, src) => s + incomeInMonth(src, m), 0) : undefined,
     fixedIn: (m) => fixedInMonth(bills, m),
   });
 }

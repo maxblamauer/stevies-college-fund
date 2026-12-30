@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getAuth, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { clearIndexedDbPersistence, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
@@ -29,3 +29,24 @@ export const db = initializeFirestore(app, {
   ...(isSafari ? { experimentalForceLongPolling: true } : {}),
 });
 export const functions = getFunctions(app);
+
+/**
+ * Sign out, and erase this device's copy of the household's data (statements, income, paystubs), so
+ * nothing stays on a shared or borrowed computer. Then reload: the cache can't be used once erased.
+ * If another tab of the app is open, the copy can't be erased until it closes; signing out still works.
+ */
+export async function signOutAndForget(): Promise<void> {
+  await signOut(auth);
+  await forgetThisDevice();
+}
+
+/** Erase this device's copy of the household's data, then reload. For after signing out or deleting the account. */
+export async function forgetThisDevice(): Promise<void> {
+  try {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch (err) {
+    console.warn('This device’s copy of the data could not be erased (is the app open in another tab?)', err);
+  }
+  window.location.reload();
+}

@@ -4,13 +4,14 @@
  */
 import { useMemo, useState } from 'react';
 import {
-  amountInMonth, buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, type GroupChange, type ReviewSource,
+  buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, type GroupChange, type ReviewSource,
 } from '../../functions/src/yearReview';
 import { categoryColor } from '../lib/appearance';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import { spendingMonth, type MonthBasis, type StatementDates } from '../lib/spendingMonth';
 import type { FixedExpense, IncomeSource } from '../types';
 import { Modal } from './ui/Modal';
+import { incomeInMonth } from './views/data';
 import './YearReview.css';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -50,7 +51,7 @@ export function YearReviewLink({ year: picked, today, statements, txns, incomeSo
     return buildYearReview({
       year,
       lines,
-      incomeIn: incomeSources.length ? (m) => incomeSources.reduce((s, src) => s + amountInMonth(src, m), 0) : undefined,
+      incomeIn: incomeSources.length ? (m) => incomeSources.reduce((s, src) => s + incomeInMonth(src, m), 0) : undefined,
       fixedIn: (m) => fixedInMonth(fixedExpenses, m),
     });
   }, [year, statements, txns, incomeSources, fixedExpenses, monthBasis]);

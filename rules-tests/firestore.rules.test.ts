@@ -186,3 +186,24 @@ describe('members', () => {
     await assertFails(getDoc(doc(partner(), 'users/owner')));
   });
 });
+
+describe('paystubs', () => {
+  // Paystubs are saved on each person's income (incomeSources), so only their household sees them
+  const stub = { id: 's1', frequency: 'biweekly', payDate: '2026-12-18', gross: 3461.54, net: 2400 };
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `households/${HOUSEHOLD}/incomeSources/i1`), { person: 'Owner', amount: 5000, paystubs: [stub] });
+    });
+  });
+
+  it('can be read and added to by anyone in the household', async () => {
+    await assertSucceeds(getDoc(doc(partner(), `households/${HOUSEHOLD}/incomeSources/i1`)));
+    await assertSucceeds(updateDoc(doc(partner(), `households/${HOUSEHOLD}/incomeSources/i1`), { paystubs: [stub, { ...stub, id: 's2' }] }));
+  });
+
+  it('cannot be seen or changed by anyone outside it', async () => {
+    await assertFails(getDoc(doc(stranger(), `households/${HOUSEHOLD}/incomeSources/i1`)));
+    await assertFails(getDocs(collection(stranger(), `households/${HOUSEHOLD}/incomeSources`)));
+    await assertFails(updateDoc(doc(stranger(), `households/${HOUSEHOLD}/incomeSources/i1`), { paystubs: [] }));
+  });
+});

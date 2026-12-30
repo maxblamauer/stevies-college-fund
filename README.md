@@ -8,7 +8,7 @@ budgets, fixed expenses and income.
 - **Data and sign-in:** Firebase (Firestore and Google sign-in), shared per household
 - **Claude:** two Cloud Functions in `functions/` use Claude Haiku to learn a new card's statement
   layout and categorize its merchants (`generateMappings`), and to read transactions from a
-  screenshot (`extractScreenshot`)
+  screenshot (`extractScreenshot`), and to read paystubs (`readPaystub`)
 
 ## Run it locally
 
@@ -97,6 +97,26 @@ firebase functions:secrets:set MAIL_USER          # the Gmail address it sends f
 firebase functions:secrets:set MAIL_APP_PASSWORD  # Google Account › Security › App passwords (needs 2-Step Verification)
 ```
 
+## Paystubs
+
+Settings › Income › Upload paystub: pick the person, say how often they're paid, and upload the PDF (or a
+picture). Claude reads it (the file isn't kept), you check the amounts, and they're saved on that person's
+income (`incomeSources/{id}.paystubs`, with changes in `.changes`), so only the household sees them. From the first paystub's month
+on, income is the paycheques paid each month, worked out in `functions/src/payroll.ts`: CPP, CPP2 and EI
+stop at the year's maximum and start again in January, and income tax follows the CRA payroll formula
+(federal and Ontario), set to match what the paystub withheld. A newer paystub (a raise, a new job)
+takes over from its own pay date.
+
+**Record a change** on a person's income adds a raise, a new job, or a job ending (laid off, quit, leave,
+with severance and EI benefits) to their pay history, from its date on. Months before it keep what was
+earned then; a future date is a plan. A raise keeps counting CPP and EI at the same employer; a new job
+starts them again. Typing a new monthly amount asks whether it changed from a month on (the old amount
+stays for earlier months) or was entered wrong. Removing a history entry is for fixing mistakes.
+
+**Each November**, when the CRA publishes next year's rates, add the year to `PAYROLL_YEARS` in
+`functions/src/payroll.ts` (CPP and EI limits, federal and Ontario brackets and credits). Until then the
+nearest year's rates are used.
+
 ## How the data is organized
 
 Everything belongs to a household: `households/{id}/…` holds `statements`, `transactions`,
@@ -114,4 +134,6 @@ create a household, and only approved households can use the Claude functions (s
 | `src/lib/fixedExpenses.ts`, `src/components/views/data.ts` | Fixed expenses and income, including past amounts |
 | `src/lib/statementYear.ts`, `statementPeriod.ts` | Which year a statement counts in, and billing periods that cross New Year |
 | `src/lib/batchWrites.ts` | Firestore writes in batches of 500 (Firestore's limit) |
+| `functions/src/payroll.ts` | Paycheques from paystubs: CPP, CPP2, EI, Ontario and federal tax, pay dates. Shared with the app |
+| `src/lib/paystub.ts` | Turns what Claude read off a paystub into amounts, and checks they add up |
 | `functions/src/categories.ts` | Categories offered to Claude; a test keeps it in step with `src/types/index.ts` |

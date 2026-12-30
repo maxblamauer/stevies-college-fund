@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { signOut } from 'firebase/auth';
 import { doc, getDoc, setDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { db, signOutAndForget } from '../firebase';
 import stevieLogoWithText from '../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../assets/stevie-logo-login-note-open.png';
 import { ThemeToggleButton } from './ui/ThemeToggleButton';
@@ -75,7 +74,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
   const switchGoogleAccount = async () => {
     setError('');
     try {
-      await signOut(auth);
+      await signOutAndForget();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign out');
     }

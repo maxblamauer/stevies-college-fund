@@ -906,3 +906,200 @@ td .btn-destructive:hover:not(:disabled),
 /* Month picker: month and year dropdowns side by side */
 .month-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; flex: 1 1 auto; min-width: 0; }
 .month-input select { min-width: 0; }
+
+/* Paystubs (Settings › Income) */
+.income-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.paystub-upload { max-width: 640px; }
+.paystub-muted { color: var(--text-muted); font-size: 13px; margin: 0; }
+.paystub-frequency { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.paystub-frequency legend { margin-bottom: 6px; }
+.paystub-drop {
+  display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px dashed var(--border);
+  border-radius: 10px; color: var(--text); font-size: 14px; cursor: pointer;
+}
+.paystub-drop:hover { background: var(--bar-track); }
+.paystub-drop:focus-within { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+.paystub-section { display: flex; flex-direction: column; gap: 8px; }
+.paystub-section h3 { margin: 4px 0 0; }
+.paystub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.paystub-grid input { width: 100%; min-width: 0; }
+@media (max-width: 520px) { .paystub-grid { grid-template-columns: minmax(0, 1fr); } }
+.paystub-checks, .paystub-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.paystub-checks li { display: flex; gap: 8px; align-items: flex-start; }
+.paystub-checks li svg { flex-shrink: 0; margin-top: 2px; }
+.paystub-checks .is-ok svg { color: var(--green, currentColor); }
+.paystub-checks .is-warn { color: var(--text); }
+.paystub-checks .is-warn svg { color: var(--amber, var(--red)); }
+.paystub-changes { color: var(--text-muted); }
+.paystub-cheques { border-collapse: collapse; font-size: 14px; width: 100%; max-width: 320px; }
+.paystub-cheques td { padding: 3px 0; }
+.paystub-cheques td:last-child { text-align: right; }
+.paystub-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+/* Edit income: the monthly amounts as a small table, oldest first, ending where the paystub takes over */
+.income-timeline { display: flex; flex-direction: column; gap: 12px; }
+.income-timeline .income-earlier-add { align-self: flex-start; }
+/* Each amount is its own card: when it started, the take-home, then where it was earned */
+.income-amount-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-group, 10px); }
+.income-amount-card-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--text); }
+.income-amount-remove { color: var(--text-muted); font-weight: 400; }
+.income-amount-remove:hover { color: var(--red); }
+.income-amount-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.income-amount-grid .edit-card-field { margin: 0; min-width: 0; }
+.income-amount-grid .household-input { width: 100%; min-width: 0; }
+.income-amount-wide { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .income-amount-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* Income table: this month's take-home, and the job as a badge. The rest lives in the pay panel. */
+.income-total { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.income-total > .money { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.income-total-month { color: var(--text-muted); font-size: 13px; }
+.income-job { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.income-job .category-badge { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.income-job-none { color: var(--text-muted); }
+.transactions-table.mappings-income-table { table-layout: fixed; }
+.transactions-table.mappings-income-table .mapping-cell-primary { width: 18%; }
+.transactions-table.mappings-income-table .mapping-cell-meta { width: 20%; }
+.transactions-table.mappings-income-table .mapping-cell-meta2 { width: 24%; }
+.transactions-table.mappings-income-table .mapping-cell-meta3 { width: 26%; }
+.transactions-table.mappings-income-table .mapping-cell-actions { width: 12%; }
+/* One line each: a long employer or role is cut short with "…" (the whole of it shows on hover) */
+.income-job { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
+.income-job .category-badge { min-width: 0; }
+.income-role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A tall row keeps its name and buttons at the top, next to the month's total */
+.transactions-table.mappings-income-table tbody td,
+.transactions-table.mappings-income-table tbody td.mapping-cell-actions { vertical-align: middle; }
+.income-history-note { margin: 6px 0 0; color: var(--text-muted); font-size: 12px; }
+.income-undo { margin-left: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text); text-decoration: underline; cursor: pointer; }
+.income-history summary { cursor: pointer; color: var(--text-muted); width: fit-content; }
+.income-history ul { margin: 6px 0 0; padding-left: 16px; color: var(--text-muted); display: flex; flex-direction: column; gap: 3px; }
+@media (max-width: 640px) {
+  .income-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .income-facts dd + dt { margin-top: 6px; }
+}
+
+/* ── Pay panel: a person's pay as one timeline, docked on the right ── */
+.income-row { cursor: pointer; }
+.income-person {
+  padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left;
+}
+.income-person:hover { text-decoration: underline; }
+.income-person:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.modal-backdrop:has(> .pay-panel) { justify-content: flex-end; align-items: stretch; padding: 0; }
+.modal-panel.pay-panel {
+  max-width: 520px; max-height: none; height: 100%; border-radius: 0; border-width: 0 0 0 1px;
+  display: flex; flex-direction: column;
+}
+.pay-panel .modal-body { flex: 1; display: flex; flex-direction: column; padding: 0 24px 24px; }
+.pay-panel-head { position: relative; padding: 4px 0 18px; border-bottom: 1px solid var(--border); }
+.pay-panel-total { margin: 0; font-size: 22px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+.pay-panel-muted { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.pay-add { position: absolute; top: 4px; right: 0; }
+.pay-add-button { display: inline-flex; align-items: center; gap: 4px; }
+.pay-add-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: 280px; padding: 6px;
+  display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg-card); box-shadow: 0 12px 32px color-mix(in srgb, var(--text) 16%, transparent);
+}
+.pay-add-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; font: inherit; font-size: 14px; color: var(--text); text-align: left; cursor: pointer;
+}
+.pay-add-item small { color: var(--text-muted); font-size: 12px; }
+.pay-add-item:hover, .pay-add-item:focus-visible { background: var(--bg-hover); outline: none; }
+
+.pay-timeline { display: flex; flex-direction: column; gap: 22px; padding-top: 20px; }
+.pay-group-head { display: flex; align-items: center; gap: 8px; }
+.pay-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 2px solid var(--text-muted); box-sizing: border-box; }
+.pay-group.is-current .pay-dot { background: var(--accent); border-color: var(--accent); }
+.pay-group-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.pay-group-meta { margin: 2px 0 0 20px; color: var(--text-muted); font-size: 13px; }
+/* Entries hang off the group's dot on a guide line, like the category breakdown's subcategories */
+.pay-entries {
+  list-style: none; margin: 10px 0 0 5px; padding: 0 0 0 15px; border-left: 2px solid var(--border);
+  display: flex; flex-direction: column;
+}
+.pay-entry {
+  display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: baseline;
+  padding: 8px 0; font-size: 14px;
+}
+.pay-entry + .pay-entry { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.pay-entry-when { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pay-entry-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pay-entry-title { color: var(--text); }
+.pay-entry-detail { color: var(--text-muted); font-size: 13px; }
+.pay-entry.is-auto .pay-entry-title { color: var(--text-muted); }
+.pay-entry-actions { display: inline-flex; gap: 10px; align-items: baseline; white-space: nowrap; }
+.pay-link {
+  padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent);
+}
+.pay-link:hover { text-decoration-color: currentColor; }
+.pay-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.pay-entry-tag { color: var(--text-muted); font-size: 12px; }
+.pay-panel-foot { margin-top: auto; padding-top: 28px; }
+.pay-remove { color: var(--red); }
+
+@media (max-width: 640px) {
+  .modal-panel.pay-panel { max-width: none; border-width: 0; }
+  .pay-panel .modal-body { padding: 0 16px 20px; }
+  .pay-entry { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .pay-entry-when { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  /* Income: two buttons don't fit beside the title, so they sit under the description, side by side */
+  .section-head:has(> .income-head-actions) { grid-template-columns: minmax(0, 1fr); }
+  .section-head > .section-head-action.income-head-actions { margin: 0 0 16px; }
+  .income-head-actions .btn { flex: 1 1 0; }
+  /* On a card there's no Job column to fill */
+  .income-job-none { display: none; }
+}
+
+/* A dropdown still on its "Choose…" line reads like an empty field's placeholder */
+select.household-input.is-placeholder { color: var(--text-muted); }
+select.household-input.is-placeholder option { color: var(--text); }
+
+/* A dialog's Remove sits on its own at the left, away from Save */
+.edit-card-panel-actions .edit-card-panel-remove { margin-right: auto; }
+.expense-panel-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Budget lines its limit up under the fixed expenses' amount */
+.transactions-table.fixed-expenses-table.budget-table .mapping-cell-meta { width: 60%; }
+.transactions-table.fixed-expenses-table.budget-table .mapping-cell-actions { width: 16%; }
+/* A bill that's paid off or cancelled steps back: its name and amount go quiet */
+.income-row.is-ended .income-person,
+.income-row.is-ended .income-total > .money { color: var(--text-muted); font-weight: 500; }
+/* A bill's amount, with a badge beside it when it's ending, ended or yet to start */
+.income-total.expense-amount { align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; }
+/* Bills: a wider amount column, so a badge fits on the same line as the amount; Budget lines up with it */
+.transactions-table.fixed-expenses-table.bills-table .mapping-cell-primary,
+.transactions-table.fixed-expenses-table.budget-table .mapping-cell-primary { width: 24%; }
+.transactions-table.fixed-expenses-table.bills-table .mapping-cell-meta { width: 34%; }
+.transactions-table.fixed-expenses-table.bills-table .mapping-cell-meta2 { width: 26%; }
+.transactions-table.fixed-expenses-table.bills-table .mapping-cell-actions { width: 16%; }
+/* Paid off: the last amount crossed out with one quick marker stroke, a little tilted and tapered at the ends */
+.expense-struck { position: relative; display: inline-block; }
+.expense-struck::after {
+  content: ''; position: absolute; left: -3px; right: -3px; top: 54%; height: 8px;
+  transform: translateY(-50%) rotate(-3deg);
+  background: color-mix(in srgb, var(--red) 55%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0.5 6.4 C 18 3.6, 46 4.8, 72 3.2 S 94 2.2, 99.5 2.6 C 99.8 3.4, 99.6 4.4, 99 5 C 88 5.4, 72 6.8, 52 7.4 S 14 8.4, 1.5 8.2 C 0.6 7.8, 0.3 7, 0.5 6.4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0.5 6.4 C 18 3.6, 46 4.8, 72 3.2 S 94 2.2, 99.5 2.6 C 99.8 3.4, 99.6 4.4, 99 5 C 88 5.4, 72 6.8, 52 7.4 S 14 8.4, 1.5 8.2 C 0.6 7.8, 0.3 7, 0.5 6.4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* A job title: plain text beside the employer badge, and first in a job's details in the panel */
+.income-role { color: var(--text); font-size: 14px; }
+.pay-group-role { color: var(--text); }
+
+/* Income is private: in the Income table, amounts stay blurred until you hover (or tap) one. Opening a person
+   shows them plainly. With Hide amounts on, the rule for the whole app keeps every amount blurred, hover or not. */
+body:not(.blur-amounts) .mappings-income-table .money { filter: blur(6px); transition: filter 0.15s ease; cursor: default; }
+body:not(.blur-amounts) .mappings-income-table .money:hover { filter: none; }
+@media (max-width: 640px) {
+  /* On a card, the role sits under the employer at the same size as the other details */
+  .transactions-table.mappings-income-table tbody td.mapping-cell-meta3 { display: block; width: auto; font-size: 13px; margin-top: 4px; }
+}

@@ -1,3 +1,5 @@
+import type { IncomeChange, Paystub, TypedJob } from '../../functions/src/payroll';
+
 export interface CardProfile {
   id?: string;
   cardLabel: string;            // user-friendly name, e.g. "BMO Mastercard"
@@ -28,9 +30,17 @@ export interface FixedExpense {
 export interface IncomeSource {
   id?: string;
   person: string;
-  amount: number;        // monthly amount now
+  amount: number;        // monthly amount now (before the first paystub, when there are paystubs)
   /** What this person earned before, each up to and including a month ('YYYY-MM'), oldest first. */
-  earlier?: { until: string; amount: number }[];
+  earlier?: { until: string; amount: number; job?: TypedJob }[];
+  /** When the earliest typed amount started ('YYYY-MM-DD', optional): nothing is counted before its month */
+  since?: string;
+  /** Where the monthly amount above was earned (optional, shown only) */
+  job?: TypedJob;
+  /** Paystubs uploaded for this person. From the first one's month on, income is worked out from them. */
+  paystubs?: Paystub[];
+  /** Raises, new jobs and jobs ending, each from its own date on. Earlier months keep what was earned then. */
+  changes?: IncomeChange[];
 }
 
 export interface BudgetGoal {

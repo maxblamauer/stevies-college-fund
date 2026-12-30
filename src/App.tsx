@@ -2,10 +2,10 @@ import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'rea
 import { lazyScreen } from './lib/lazyScreen';
 import { BlurContext } from './lib/blurContext';
 import { useDialogs } from './components/ui/dialogContext';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { auth, db, forgetThisDevice, signOutAndForget } from './firebase';
 import { withTimeout } from './lib/withTimeout';
 import type { CustomCategory, TxnFocus } from './types';
 import { setCustomCategories } from './lib/categoryGroups';
@@ -247,8 +247,8 @@ function App() {
 
 
   // Settings opens on the group named in the address
-  const openMoneyPlan = () => {
-    window.history.replaceState(null, '', '#settings/plan');
+  const openIncomeSettings = () => {
+    window.history.replaceState(null, '', '#settings/income');
     goToTab('settings');
   };
 
@@ -285,7 +285,7 @@ function App() {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
+    await signOutAndForget();
   };
 
   const handleDeleteAccount = async () => {
@@ -329,6 +329,7 @@ function App() {
 
       // Delete the Firebase Auth user (must be last)
       await currentUser.delete();
+      await forgetThisDevice();
     } catch (err) {
       if ((err as { code?: string } | null)?.code === 'auth/requires-recent-login') {
         dialogs.notify('For security, sign out and back in, then try again.');
@@ -487,7 +488,7 @@ function App() {
             onScrollRestored={() => setRestoreScroll(null)}
             onUploadStatement={() => goToTab('upload')}
             onReview={(statementId) => setReviewing({ statementId })}
-            onEditPlan={openMoneyPlan}
+            onEditPlan={openIncomeSettings}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}
