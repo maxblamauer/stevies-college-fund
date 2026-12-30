@@ -13,7 +13,7 @@ import { FilterSelect } from './ui/FilterSelect';
 import { billingPeriodInclusiveDays, reconcileBillingPeriod } from '../lib/statementPeriod';
 import { CHILD_TO_PARENT } from '../lib/categoryGroups';
 import { budgetForecasts, FORECAST_AFTER_DAYS } from '../lib/forecast';
-import { YearReviewCard } from './YearReview';
+import { YearReviewLink } from './YearReview';
 import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types';
 import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
@@ -742,17 +742,6 @@ export function Dashboard({
         />
       ))}
 
-      {!loading && !loadError && !selectedStatement && (
-        <YearReviewCard
-          today={todayIso()}
-          statements={rawStatements}
-          txns={fetchedTransactions}
-          incomeSources={incomeSources}
-          fixedExpenses={fixedExpenses}
-          monthBasis={monthBasis}
-        />
-      )}
-
       {loadError ? (
         <div className="load-error" role="alert">
           <p>Couldn't load your data. Check your connection and try again.</p>
@@ -901,11 +890,22 @@ export function Dashboard({
             return (
               <div className="monthly-summary-compact">
                 <div className="monthly-summary-grid monthly-summary-grid--4">
-                  {displayCells.map((c) => (
+                  {displayCells.map((c, i) => (
                     <div key={c.label} className="monthly-summary-cell">
                       <span className="monthly-summary-label">{c.label}</span>
                       <span className="monthly-summary-value" style={c.valueColor ? { color: c.valueColor } : undefined}>{c.value}</span>
                       {(c.detail || c.detailHighlight) && <span className="monthly-summary-detail">{c.detail}{c.detailHighlight && <span className="money" style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</span>}
+                      {i === 0 && !selectedStatement && (
+                        <YearReviewLink
+                          year={selectedYear}
+                          today={todayIso()}
+                          statements={rawStatements}
+                          txns={fetchedTransactions}
+                          incomeSources={incomeSources}
+                          fixedExpenses={fixedExpenses}
+                          monthBasis={monthBasis}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>

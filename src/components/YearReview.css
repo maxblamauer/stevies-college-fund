@@ -1,31 +1,20 @@
 /* Year in review: the dashboard card and its window */
 
-.yr-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  flex-wrap: wrap;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 18px;
-  margin-bottom: 16px;
-}
-.yr-card-text { display: grid; gap: 2px; min-width: 0; }
-.yr-card-title { font-size: 14px; font-weight: 600; }
-.yr-card-sub { font-size: 13px; color: var(--text-muted); }
-.yr-card-actions { display: flex; align-items: center; gap: 8px; }
-.yr-card-hide {
-  background: none;
+/* Sits under the year's total in the stats row */
+.yr-link {
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 0;
   border: 0;
-  padding: 4px 6px;
+  background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
+  text-align: left;
 }
-.yr-card-hide:hover { color: var(--text); }
+.yr-link:hover, .yr-link:focus-visible { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 .modal-panel.yr-panel { width: min(560px, calc(100vw - 24px)); }
 .yr-body { display: grid; gap: 4px; }

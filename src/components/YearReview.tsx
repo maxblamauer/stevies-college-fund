@@ -1,5 +1,5 @@
 /**
- * Year in review on the dashboard: a small card in December and January, and the recap in a window.
+ * Year in review on the dashboard: a "See 2026 in review" link on the year's total, and the recap in a window.
  * The numbers come from functions/src/yearReview.ts, the same code that writes the year-in-review email.
  */
 import { useMemo, useState } from 'react';
@@ -16,14 +16,10 @@ import './YearReview.css';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = (month: string) => MONTHS[+month.slice(5, 7) - 1];
 const dollars = (n: number) => n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
-const hiddenKey = (year: string) => `yearReviewHidden:${year}`;
 
-/** December shows this year; January still shows the one just ended */
-function reviewYear(today: string): string | null {
-  const m = +today.slice(5, 7);
-  if (m === 12) return today.slice(0, 4);
-  if (m === 1) return String(+today.slice(0, 4) - 1);
-  return null;
+/** A year can be reviewed once it's over, or from December while it's the current one */
+function reviewable(year: string, today: string): boolean {
+  return /^\d{4}$/.test(year) && (year < today.slice(0, 4) || (year === today.slice(0, 4) && today.slice(5, 7) === '12'));
 }
 
 function changeText(c: GroupChange): string {
@@ -32,7 +28,9 @@ function changeText(c: GroupChange): string {
   return `${c.perMonth > c.before ? 'up' : 'down'} from ${dollars(c.before)}`;
 }
 
-export function YearReviewCard({ today, statements, txns, incomeSources, fixedExpenses, monthBasis }: {
+export function YearReviewLink({ year: picked, today, statements, txns, incomeSources, fixedExpenses, monthBasis }: {
+  /** The year in view */
+  year: string;
   today: string;
   statements: (StatementDates & { id: string })[];
   txns: (ReviewSource & { statementId: string; description?: string })[];
@@ -40,9 +38,8 @@ export function YearReviewCard({ today, statements, txns, incomeSources, fixedEx
   fixedExpenses: FixedExpense[];
   monthBasis: MonthBasis;
 }) {
-  const year = reviewYear(today);
+  const year = reviewable(picked, today) ? picked : null;
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(() => (year ? localStorage.getItem(hiddenKey(year)) === '1' : true));
 
   const review = useMemo(() => {
     if (!year) return null;
@@ -58,30 +55,15 @@ export function YearReviewCard({ today, statements, txns, incomeSources, fixedEx
     });
   }, [year, statements, txns, incomeSources, fixedExpenses, monthBasis]);
 
-  if (!year || !review || hidden || review.months < REVIEW_MIN_MONTHS) return null;
-
-  const hide = () => {
-    localStorage.setItem(hiddenKey(year), '1');
-    setHidden(true);
-  };
+  if (!year || !review || review.months < REVIEW_MIN_MONTHS) return null;
   const top = review.groups[0]?.total ?? 0;
   const left = review.leftOver;
 
   return (
     <>
-      <section className="yr-card" aria-label={`${year} in review`}>
-        <div className="yr-card-text">
-          <span className="yr-card-title">Your {year} in review</span>
-          <span className="yr-card-sub">
-            <span className="money">{dollars(review.spent)}</span> over {review.months} months
-            {review.stores[0] && <> · most at {review.stores[0].name}</>}
-          </span>
-        </div>
-        <div className="yr-card-actions">
-          <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>See the year</button>
-          <button type="button" className="yr-card-hide" onClick={hide} aria-label="Hide the year in review">Hide</button>
-        </div>
-      </section>
+      <button type="button" className="yr-link" onClick={() => setOpen(true)}>
+        See {year} in review <span aria-hidden="true">→</span>
+      </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title={`Your ${year} in review`} panelClassName="yr-panel">
         <div className="yr-body">
