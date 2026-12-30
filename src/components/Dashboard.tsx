@@ -1458,11 +1458,15 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
               className="so-far-bar"
               role="img"
               aria-label={`${Math.round(spentPct)}% of a usual month spent, day ${dayOf} of ${cycleDays}. ${fmtMoney(projected)} at this pace; a usual month is ${fmtMoney(typical)}.`}
-              title={`${fmtMoney(projected)} at this pace · usual ${fmtMoney(typical)} · usual by now ${fmtMoney(usualByToday)} · day ${dayOf} of ${cycleDays}`}
             >
               <span className="so-far-fill" style={{ width: `${spentPct}%` }} />
               <span className="so-far-today" style={{ left: `${timePct}%` }} />
             </div>
+            <p className="so-far-stats-line so-far-sub">
+              <span>At this pace <span className="money">{fmtMoney(projected)}</span></span>
+              <span>Usual month <span className="money">{fmtMoney(typical)}</span></span>
+              <span>Usual by now <span className="money">{fmtMoney(usualByToday)}</span></span>
+            </p>
           </>
         ) : (
           <span className="so-far-sub">
