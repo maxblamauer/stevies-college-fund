@@ -30,6 +30,8 @@ export const initializeFirestore = () => DB;
 export const getFirestore = () => DB;
 export const persistentLocalCache = () => ({});
 export const persistentMultipleTabManager = () => ({});
+export const terminate = async () => {};
+export const clearIndexedDbPersistence = async () => {};
 
 export class DocumentReference {
   type = 'document' as const;

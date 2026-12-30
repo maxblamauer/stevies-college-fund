@@ -134,3 +134,13 @@ export function buildExpenseHistory(
     earlier: kept.slice(0, -1).map((a, i) => ({ amount: a.amount, until: prevMonth(kept[i + 1].from) })),
   };
 }
+
+/** Whether a fixed expense has stopped, is on its last payments, has yet to start, or is being paid this month */
+export function expenseStatus(e: FixedExpense): 'ended' | 'ending' | 'planned' | 'current' {
+  const month = thisMonth();
+  if (e.endDate && e.endDate.slice(0, 7) < month) return 'ended';
+  if (e.startDate.slice(0, 7) > month) return 'planned';
+  // Paid off or cancelled, with the last payment this month or later
+  if (e.endDate) return 'ending';
+  return 'current';
+}

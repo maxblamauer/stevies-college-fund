@@ -3,6 +3,7 @@
  * looked at without signing in to real data. Same numbers every time (seeded random).
  */
 import { Timestamp } from './fakeFirestore';
+import { contributions, incomeTax, payDatesInYear, payrollYear, type Paystub } from '../functions/src/payroll';
 
 const H = 'households/demo';
 let s = 42;
@@ -58,7 +59,7 @@ export function seed(): [string, Record<string, unknown>][] {
   put(`${H}/fixedExpenses/rent`, { label: 'Rent', amount: 2350, category: 'Utilities', frequency: 'monthly', startDate: '2025-01-01' });
   put(`${H}/fixedExpenses/hydro`, { label: 'Toronto Hydro', amount: 110, category: 'Utilities', frequency: 'monthly', startDate: '2025-01-01' });
   put(`${H}/fixedExpenses/insurance`, { label: 'Car insurance', amount: 185, category: 'Auto & Maintenance', frequency: 'monthly', startDate: '2025-01-01' });
-  put(`${H}/incomeSources/alex`, { person: 'Alex Morgan', amount: 4800 });
+  put(`${H}/incomeSources/alex`, { person: 'Alex Morgan', amount: 4800, paystubs: [demoPaystub(iso(new Date()), 85_000)] });
   put(`${H}/incomeSources/sam`, { person: 'Sam Lee', amount: 3900 });
   for (const [cat, amt] of [['Groceries', 900], ['Restaurants & Dining', 350], ['Shopping', 400], ['Gas & Fuel', 220]] as const) {
     put(`${H}/budgetGoals/${cat.replace(/\W/g, '')}`, { category: cat, monthlyAmount: amt });
@@ -115,4 +116,28 @@ export function seed(): [string, Record<string, unknown>][] {
     }
   }
   return out;
+}
+
+/** Alex's latest paystub: $85,000 a year every two weeks, worked out from January so the year-to-date totals add up */
+function demoPaystub(today: string, salary: number): Paystub {
+  const year = +today.slice(0, 4);
+  const y = payrollYear(year);
+  const dates = payDatesInYear('biweekly', `${year}-01-09`, year).filter((d) => d <= today);
+  const gross = Math.round((salary / 26) * 100) / 100;
+  const preTax = Math.round(gross * 0.05 * 100) / 100; // 5% pension
+  const afterTax = 32.5; // health and dental
+  let ytd = { pensionable: 0, cpp: 0, cpp2: 0, ei: 0 };
+  let last = { cpp: 0, cpp2: 0, ei: 0, tax: 0 };
+  for (let i = 0; i < dates.length; i++) {
+    const c = contributions(y, 26, gross, 0, ytd);
+    last = { ...c, tax: incomeTax(y, 26, { gross, taxableBenefits: 0, preTax, ...c }) };
+    ytd = { pensionable: ytd.pensionable + gross, cpp: ytd.cpp + c.cpp, cpp2: ytd.cpp2 + c.cpp2, ei: ytd.ei + c.ei };
+  }
+  const r = (n: number) => Math.round(n * 100) / 100;
+  return {
+    id: 'demo-stub', frequency: 'biweekly', payDate: dates.at(-1) ?? `${year}-01-09`, employer: 'Northwind Logistics',
+    gross, regularGross: gross, taxableBenefits: 0, preTax, afterTax, ...last,
+    net: r(gross - last.tax - last.cpp - last.cpp2 - last.ei - preTax - afterTax),
+    ytd: { gross: r(ytd.pensionable), taxableBenefits: 0, cpp: r(ytd.cpp), cpp2: r(ytd.cpp2), ei: r(ytd.ei) },
+  };
 }

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { customCategories } from '../lib/categoryGroups';
 import { useDropzone } from 'react-dropzone';
-import { signOut } from 'firebase/auth';
 import { collection, addDoc, writeBatch, doc, Timestamp, query, where, getDocs, getDoc, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { auth, db, functions } from '../firebase';
+import { db, functions, signOutAndForget } from '../firebase';
 import { parseStatement, extractText } from '../lib/parser';
 import { extractMerchantPattern } from '../lib/categorize';
 import type { CardProfile } from '../types';
@@ -259,7 +258,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
   const switchGoogleAccount = async () => {
     setError('');
     try {
-      await signOut(auth);
+      await signOutAndForget();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not sign out');
     }

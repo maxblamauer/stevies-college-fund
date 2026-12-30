@@ -1596,7 +1596,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .txn-summary-aside { color: var(--text-muted); }
 .stmt-in-progress { display: inline-flex; align-items: center; gap: 8px; }
 
-/* Settings: four groups, a list down the side on desktop and tabs across the top on phones */
+/* Settings: six groups, a list down the side on desktop and tabs across the top on phones */
 .settings-page { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 32px; align-items: start; }
 .settings-nav { position: sticky; top: 96px; display: grid; gap: 2px; }
 .settings-nav-item {

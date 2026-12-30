@@ -4,21 +4,26 @@ import { CardsSettings } from './settings/CardsSettings';
 import { PlanSettings } from './settings/PlanSettings';
 import { RulesSettings } from './settings/RulesSettings';
 import { HouseholdSettings } from './settings/HouseholdSettings';
-import { CreditCard, House, Mail, Tags, Wallet } from 'lucide-react';
+import { CreditCard, House, Mail, Receipt, Tags, Wallet } from 'lucide-react';
 import { EmailSettings } from './settings/EmailSettings';
 
-/** Settings is split into four groups; the open one is kept in the address (#settings/cards) so it can be linked to */
-export type SettingsGroup = 'cards' | 'plan' | 'categories' | 'emails' | 'household';
+/**
+ * Settings is split into six groups; the open one is kept in the address (#settings/household) so it can
+ * be linked to. Bills & budget keeps the id 'plan' from when it also held income (Money plan).
+ */
+export type SettingsGroup = 'household' | 'cards' | 'income' | 'plan' | 'categories' | 'emails';
 const SETTINGS_GROUPS: { id: SettingsGroup; label: string; short?: string; Icon: typeof CreditCard }[] = [
+  { id: 'household', label: 'Household', Icon: House },
   { id: 'cards', label: 'Cards', Icon: CreditCard },
-  { id: 'plan', label: 'Money plan', short: 'Plan', Icon: Wallet },
+  { id: 'income', label: 'Income', Icon: Wallet },
+  { id: 'plan', label: 'Bills & budget', short: 'Bills', Icon: Receipt },
   { id: 'categories', label: 'Categories', Icon: Tags },
   { id: 'emails', label: 'Emails', Icon: Mail },
-  { id: 'household', label: 'Household', Icon: House },
 ];
+/** The group in the address, or the first one */
 function groupFromHash(): SettingsGroup {
   const id = window.location.hash.replace(/^#settings\/?/, '');
-  return SETTINGS_GROUPS.some((g) => g.id === id) ? (id as SettingsGroup) : 'cards';
+  return SETTINGS_GROUPS.some((g) => g.id === id) ? (id as SettingsGroup) : SETTINGS_GROUPS[0].id;
 }
 
 interface Props extends SettingsProps {
@@ -27,7 +32,7 @@ interface Props extends SettingsProps {
   onThemeChange?: (theme: 'light' | 'dark') => void;
 }
 
-/** Settings: a nav of four groups, each in its own file under ./settings */
+/** Settings: a nav of six groups, each in its own file under ./settings */
 export function MappingsManager(props: Props) {
   const [group, setGroup] = useState<SettingsGroup>(groupFromHash);
   const openGroup = (g: SettingsGroup) => {
@@ -61,7 +66,8 @@ export function MappingsManager(props: Props) {
 
       <div className="settings-panel">
         {group === 'cards' && <CardsSettings {...props} />}
-        {group === 'plan' && <PlanSettings {...props} />}
+        {group === 'income' && <PlanSettings {...props} part="income" />}
+        {group === 'plan' && <PlanSettings {...props} part="bills" />}
         {group === 'categories' && <RulesSettings {...props} />}
         {group === 'emails' && <EmailSettings householdId={props.householdId} onOpenCards={() => openGroup('cards')} />}
         {group === 'household' && <HouseholdSettings {...props} />}

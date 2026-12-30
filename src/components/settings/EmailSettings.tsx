@@ -10,7 +10,7 @@ interface Member { id: string; name: string; emails?: Record<string, boolean> }
 
 interface EmailRow { kind: EmailKind; name: string; what: string }
 
-/** Three short lists: the regular ones, the ones about your money plan, and the ones that need card alerts */
+/** Three short lists: the regular ones, the ones about your income, bills and budget, and the ones that need card alerts */
 const SECTIONS: { title: string; needsAlerts?: boolean; rows: EmailRow[] }[] = [
   {
     title: 'Summaries',

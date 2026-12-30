@@ -12,6 +12,7 @@ import { previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries,
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
 import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
+import { PAYSTUB_PROMPT, ReadPaystubInput, paystubSchema, tidyPaystub } from './paystubReader';
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
@@ -68,7 +69,8 @@ async function askForJson<T extends z.ZodType>(
       throw new HttpsError('unavailable', 'Could not reach Claude. Try again.');
     }
     // parse() throws when the reply is cut off or doesn't match the schema
-    console.error('Claude reply did not match the schema', err);
+    // Only the kind of error: the message can hold what Claude read (paystub or statement amounts)
+    console.error('Claude reply did not match the schema', err instanceof Error ? err.name : typeof err);
     throw new HttpsError('internal', 'Claude’s answer could not be read. Try again.');
   }
 
@@ -177,6 +179,23 @@ export const readStatement = onCall(
     const input = readInput(ReadStatementInput, request.data);
     const { prompt, schema } = statementRequest(input);
     return tidyStatement(await askForJson(prompt, schema));
+  },
+);
+
+/* ── readPaystub: read a paystub (PDF or picture), for working out take-home pay ── */
+
+export const readPaystub = onCall(
+  { secrets: [anthropicKey], cors: true, maxInstances: 2, timeoutSeconds: 120 },
+  async (request) => {
+    await requireMember(request.auth?.uid);
+    const { fileBase64, mediaType } = readInput(ReadPaystubInput, request.data);
+    // Read and answered; the file itself isn't kept anywhere
+    const file: Anthropic.ContentBlockParam = mediaType === 'application/pdf'
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: fileBase64 } }
+      : { type: 'image', source: { type: 'base64', media_type: mediaType, data: fileBase64 } };
+    const result = await askForJson([file, { type: 'text', text: PAYSTUB_PROMPT }], paystubSchema);
+    if (!result.isPaystub) throw new HttpsError('failed-precondition', 'That doesn’t look like a paystub.');
+    return tidyPaystub(result);
   },
 );
 

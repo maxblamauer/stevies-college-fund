@@ -100,7 +100,7 @@ interface Props {
   onUploadStatement?: () => void;
   /** Open the one-at-a-time review for a statement; without it, Review opens Transactions filtered */
   onReview?: (statementId: string) => void;
-  /** Open Settings › Money plan (income, fixed bills, budgets) */
+  /** Open Settings › Income (from Cash flow’s income links) */
   onEditPlan?: () => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
   restoreScroll?: number | null;

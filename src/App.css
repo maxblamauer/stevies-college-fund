@@ -2757,17 +2757,6 @@ tr:hover {
   user-select: none;
 }
 
-/* Income amounts — always blurred for privacy, hover to reveal */
-.income-amount {
-  filter: blur(8px);
-  user-select: none;
-  transition: filter 0.15s;
-}
-
-.income-amount:hover {
-  filter: none;
-}
-
 /* Fixed expense amounts — only blurred when blur setting is on */
 .blur-amounts .fixed-expense-amount {
   filter: blur(8px);
