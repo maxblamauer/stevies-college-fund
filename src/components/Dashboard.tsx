@@ -136,8 +136,9 @@ function fmtDollars(n: number): string {
 }
 
 
-/** Largest N category groups get their own slice; the rest merge into one “smaller categories” wedge (rank-based so several ~1–2% categories still appear). */
-const PIE_MAX_INDIVIDUAL_SLICES = 9;
+/** The donut shows at most this many slices (style guide): with more groups, the largest
+ *  PIE_MAX_SLICES - 1 get their own slice and the rest merge into one “smaller categories” wedge. */
+const PIE_MAX_SLICES = 6;
 
 export function Dashboard({
   onCategoryClick,
@@ -345,9 +346,10 @@ export function Dashboard({
   let otherTotal = 0;
   let otherCount = 0;
   let otherReimb = 0;
+  const individualSlices = sortedPieGroups.length <= PIE_MAX_SLICES ? sortedPieGroups.length : PIE_MAX_SLICES - 1;
   for (let i = 0; i < sortedPieGroups.length; i++) {
     const g = sortedPieGroups[i];
-    if (i < PIE_MAX_INDIVIDUAL_SLICES) {
+    if (i < individualSlices) {
       let groupReimb = 0;
       if (g.isParent && g.children) {
         for (const child of g.children) groupReimb += pieReimbByCategory.get(child.category) || 0;
