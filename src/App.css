@@ -93,7 +93,7 @@ body {
 
 .app-header-brand h1 {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -616,6 +616,7 @@ th {
   padding: 10px 14px;
   text-align: left;
   font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
   letter-spacing: 0.01em;
   border-bottom: 1px solid var(--border);
@@ -908,22 +909,17 @@ tr:hover {
   opacity: 0.5;
 }
 
-/* Solid destructive actions (delete / remove) — opaque fill, no transparency */
+/* The final confirm of a remove: the only solid red button. --danger-fill is the scheme's red,
+   deepened where needed so white text keeps 4.5:1 (see dangerFill in appearance.ts) */
 .btn-destructive {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--danger-fill, var(--red));
+  border-color: var(--danger-fill, var(--red));
   color: #fff;
 }
 
 .btn-destructive:hover:not(:disabled) {
-  background: #985252;
-  border-color: #985252;
-  color: #fff;
-}
-
-[data-theme='dark'] .btn-destructive:hover:not(:disabled) {
-  background: #d08080;
-  border-color: #d08080;
+  background: color-mix(in srgb, var(--danger-fill, var(--red)) 88%, #000);
+  border-color: color-mix(in srgb, var(--danger-fill, var(--red)) 88%, #000);
   color: #fff;
 }
 
@@ -1181,7 +1177,7 @@ tr:hover {
 
 .monthly-summary-value {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1263,7 +1259,7 @@ tr:hover {
 
 .spark-card-value {
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* Stat body: value, optional %, optional subtitle (no card mascots — mood is in header). */
@@ -1569,7 +1565,7 @@ tr:hover {
 
   .monthly-summary-grid--4 .monthly-summary-value {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .monthly-summary-value {
@@ -2892,7 +2888,7 @@ tr:hover {
 
 .danger-card-title {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
   margin: 0 0 8px;
 }
@@ -3515,7 +3511,7 @@ tr:hover {
 
 .household-title {
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   margin: 0 0 4px;
   color: var(--text);
@@ -4121,7 +4117,7 @@ tr:hover {
 }
 
 .stmt-year-label {
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 

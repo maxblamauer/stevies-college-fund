@@ -427,7 +427,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
               <thead>
                 <tr>
                   <th>Person</th>
-                  <th>Monthly income</th>
+                  <th className="amount-col">Monthly income</th>
                   <th>Employer</th>
                   <th>Role</th>
                   <th></th>
@@ -439,7 +439,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
                     <td className="mapping-cell-primary">
                       <strong className="income-person">{inc.person}</strong>
                     </td>
-                    <td className="mapping-cell-meta income-cell"><IncomeAmount inc={inc} /></td>
+                    <td className="mapping-cell-meta income-cell amount-cell"><IncomeAmount inc={inc} /></td>
                     <td className="mapping-cell-meta2 income-job-cell"><IncomeJob inc={inc} part="employer" /></td>
                     <td className="mapping-cell-meta3 income-role-cell"><IncomeJob inc={inc} part="role" /></td>
                     <td className="mapping-cell-actions">
@@ -478,7 +478,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
               <thead>
                 <tr>
                   <th>Expense</th>
-                  <th>Monthly amount</th>
+                  <th className="amount-col">Monthly amount</th>
                   <th>Category</th>
                   <th></th>
                 </tr>
@@ -490,7 +490,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
                     <td className="mapping-cell-primary">
                       <strong className="income-person">{e.label}</strong>
                     </td>
-                    <td className="mapping-cell-meta fixed-expense-amount">
+                    <td className="mapping-cell-meta fixed-expense-amount amount-cell">
                       {/* A paid-off bill keeps its last amount, struck through, with when it ended */}
                       <span className="income-total expense-amount">
                         <span className={`money${expenseStatus(e) === 'ended' ? ' expense-struck' : ''}`}>{payMoney(e.amount)}</span>
@@ -541,7 +541,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Monthly limit</th>
+                  <th className="amount-col">Monthly limit</th>
                   <th></th>
                 </tr>
               </thead>
@@ -553,7 +553,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
                       <td className="mapping-cell-primary">
                         <strong className="income-person">{bg.category}</strong>
                       </td>
-                      <td className="mapping-cell-meta fixed-expense-amount">
+                      <td className="mapping-cell-meta fixed-expense-amount amount-cell">
                         <span className="income-total"><span className="money">{payMoney(bg.monthlyAmount)}</span></span>
                       </td>
                       <td className="mapping-cell-actions">

@@ -4,7 +4,8 @@
  * Direction
  *   Product    A household's shared card-spending tracker, named after the dog.
  *   Character  calm, exact, a little warm.
- *   World      Stevie's lake: forest green ring, graphite evenings.
+ *   World      Stevie's lake, cool and quiet. Colour comes from the chosen scheme (src/lib/appearance.ts):
+ *              each scheme has one colour for its buttons and links, and chrome stays neutral.
  *   Moments    The spending trend and the category split carry the color; chrome stays grey.
  *   Signature  Stevie's mood note in the header (already in the app).
  *
@@ -12,30 +13,32 @@
  * and so it doesn't collide with in-flight edits to App.css.
  */
 
-/* ---------- 1. Color: one graphite ramp, one accent from Stevie's ring ---------- */
+/* ---------- 1. Color: fallbacks only ----------
+   ThemeContext writes the chosen scheme's tokens over these on load. They match Classic, the
+   default scheme, so the first paint doesn't flash another look. Change colours in appearance.ts. */
 :root {
-  --bg: #1c1c1d;
-  --bg-card: #222223;
-  --bg-hover: #2a2a2b;
-  --text: #ededed;
-  --text-muted: #a3a3a3;
-  --border: #333334;
-  --accent: #8fbf7a;
-  --accent-hover: #a3cc90;
+  --bg: #0f141a;
+  --bg-card: #161c24;
+  --bg-hover: #1d242e;
+  --text: #b7bdc3;
+  --text-muted: #7f8b96;
+  --border: #22282f;
+  --accent: #6fa3e3;
+  --accent-hover: #6fa3e3;
   --on-accent: #1c1c1d;
-  --green: #8fbf7a;
-  --red: #d58a7c;
-  --yellow: #c9a75a;
+  --green: #69ba7c;
+  --red: #e6867b;
+  --yellow: #d29922;
   --radius: 8px;
   --radius-card: 12px;
   --shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
-  --bar-track: #2a2a2b;
-  --grid-line: #2e2e2f;
-  --axis-text: #8a8a8a;
-  --tooltip-bg: #262627;
-  --tooltip-border: #333334;
+  --bar-track: #1d242e;
+  --grid-line: #1f252d;
+  --axis-text: #7a8693;
+  --tooltip-bg: #1a212a;
+  --tooltip-border: #22282f;
   /* Fallbacks only: ThemeContext writes the chosen palette and font over these (src/lib/appearance.ts) */
-  --chart-accent: #8fbf7a;
+  --chart-accent: #639fdb;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-features: 'cv01', 'cv02', 'ss01';
   --font-figures: var(--font-ui);
@@ -43,24 +46,24 @@
 }
 
 [data-theme="light"] {
-  --bg: #f4f4f0;
-  --bg-card: #fbfbf8;
-  --bg-hover: #ecece7;
-  --text: #1f1f1d;
-  --text-muted: #5f625c;
-  --border: #dcdcd5;
-  --accent: #4f7a3a;
-  --accent-hover: #42682f;
+  --bg: #f2f5f8;
+  --bg-card: #ffffff;
+  --bg-hover: #eaeff4;
+  --text: #41464d;
+  --text-muted: #6b747f;
+  --border: #eeefef;
+  --accent: #2a64b0;
+  --accent-hover: #2a64b0;
   --on-accent: #ffffff;
-  --green: #4f8a4a;
-  --red: #b5523f;
-  --yellow: #9a7a2e;
+  --green: #11813c;
+  --red: #c44840;
+  --yellow: #7e5600;
   --shadow: 0 2px 8px rgba(30, 30, 25, 0.06);
-  --bar-track: #e7e7e1;
-  --grid-line: #e4e4de;
-  --axis-text: #6b6e67;
-  --tooltip-bg: #fbfbf8;
-  --tooltip-border: #dcdcd5;
+  --bar-track: #eaeff4;
+  --grid-line: #f3f4f4;
+  --axis-text: #6d7682;
+  --tooltip-bg: #ffffff;
+  --tooltip-border: #eeefef;
 }
 
 /* No color washes behind the login card */
@@ -1150,3 +1153,8 @@ body:not(.blur-amounts) .mappings-income-table .money:hover { filter: none; }
   .mappings-page .transactions-table tbody td.mapping-cell-meta,
   .mappings-page .transactions-table tbody td.mapping-cell-meta2 { width: auto; }
 }
+
+/* Settings tables: money lines up on the right like the transactions table, so a bill's status
+   badge sits before its amount rather than pushing it out of line */
+.amount-cell .income-total { justify-content: flex-end; }
+.amount-cell .expense-amount .status-badge { order: -1; }

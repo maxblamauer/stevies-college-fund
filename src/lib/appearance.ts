@@ -301,6 +301,7 @@ export function schemeVars(t: SchemeTokens): Record<string, string> {
     '--on-primary': t.onPrimary,
     '--green': t.green,
     '--red': t.red,
+    '--danger-fill': dangerFill(t.red),
     '--yellow': t.yellow,
     '--orange': t.orange,
     '--blue': t.blue,
@@ -343,6 +344,23 @@ export interface ResolvedAppearance {
 export function resolveAppearance(themeId: ThemeId, fontId: FontId, schemeId: SchemeId = DEFAULT_SCHEME): ResolvedAppearance {
   const chart = { dark: chartAccentFor(schemeId, 'dark'), light: chartAccentFor(schemeId, 'light') };
   return { theme: getTheme(themeId), scheme: getScheme(schemeId), chart, font: getFont(fontId) };
+}
+
+/** White text's contrast on a hex colour */
+function contrastWithWhite(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(toLinear);
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
+/**
+ * The fill of the solid red confirm button: the scheme's red, darkened only as far as white text
+ * needs for 4.5:1. Light reds pass as they are; dark mode's softer reds come out a step deeper.
+ */
+export function dangerFill(red: string): string {
+  let c = red;
+  for (let i = 0; i < 40 && contrastWithWhite(c) < 4.6; i++) c = shiftLightness(red, -0.01 * (i + 1));
+  return c;
 }
 
 /** Text color (white or near-black) with the higher contrast on a hex background. */

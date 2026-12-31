@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
+import { StatCard } from './ui/StatCard';
 import { isPayment } from '../lib/payments';
 import { matchesSearch } from '../lib/txnSearch';
 import { collection, getDocs, getDocsFromCache, doc, updateDoc, deleteDoc, deleteField, query, where, orderBy } from 'firebase/firestore';
@@ -638,40 +639,31 @@ export function TransactionList({
             const cells = 1 + Number(showPrev) + Number(showAvg) + Number(showRefunds);
             return (
               <div className={`monthly-summary-grid monthly-summary-grid--4 txn-summary txn-summary--${cells}`}>
-                <div className="monthly-summary-cell">
-                  <span className="monthly-summary-label">{primaryLabel}</span>
-                  <span className="monthly-summary-value">{fmtMoney(currentStatementSpending)}</span>
-                  {totalRefunds > 0 && <span className="monthly-summary-detail" style={{ color: 'var(--green)' }}>Net spend: <span className="money">{fmtMoney(currentStatementSpending - totalRefunds)}</span></span>}
-                  {!totalRefunds && <span className="monthly-summary-detail">{chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}{primarySubtitle ? ` · ${primarySubtitle}` : ''}</span>}
-                </div>
+                <StatCard
+                  label={primaryLabel}
+                  value={fmtMoney(currentStatementSpending)}
+                  detail={totalRefunds > 0
+                    ? <>Net spend: <span className="money">{fmtMoney(currentStatementSpending - totalRefunds)}</span></>
+                    : `${chargeCount === 1 ? '1 charge' : `${chargeCount} charges`}${primarySubtitle ? ` · ${primarySubtitle}` : ''}`}
+                  detailColor={totalRefunds > 0 ? 'var(--green)' : undefined}
+                />
                 {showPrev && (
-                  <div className="monthly-summary-cell">
-                    <span className="monthly-summary-label">{previousLabel}</span>
-                    <span className="monthly-summary-value">{fmtMoney(prevStatementSpending!)}</span>
-                    {trendPct !== undefined && (
-                      <span className="monthly-summary-detail" style={{ color: trendPct <= 0 ? 'var(--green)' : 'var(--red)' }}>
+                  <StatCard
+                    label={previousLabel}
+                    value={fmtMoney(prevStatementSpending!)}
+                    detailColor={trendPct !== undefined ? (trendPct <= 0 ? 'var(--green)' : 'var(--red)') : undefined}
+                    detail={trendPct !== undefined && (
+                      <>
                         {trendPct > 0 ? '+' : ''}{trendPct.toFixed(1)}% {liveOpen ? 'so far' : 'this statement'}
                         {liveOpen && prevFullSpending !== null && (
                           <span className="txn-summary-aside"> · <span className="money">{fmtMoney(prevFullSpending)}</span> by its end</span>
                         )}
-                      </span>
+                      </>
                     )}
-                  </div>
+                  />
                 )}
-                {showAvg && (
-                  <div className="monthly-summary-cell">
-                    <span className="monthly-summary-label">Average charge</span>
-                    <span className="monthly-summary-value">{fmtMoney(avgCharge)}</span>
-                    <span className="monthly-summary-detail">Across {chargeCount} charges</span>
-                  </div>
-                )}
-                {showRefunds && (
-                  <div className="monthly-summary-cell">
-                    <span className="monthly-summary-label">Refunds</span>
-                    <span className="monthly-summary-value" style={{ color: 'var(--green)' }}>{fmtMoney(totalRefunds)}</span>
-                    <span className="monthly-summary-detail">Cashback and reimbursements</span>
-                  </div>
-                )}
+                {showAvg && <StatCard label="Average charge" value={fmtMoney(avgCharge)} detail={`Across ${chargeCount} charges`} />}
+                {showRefunds && <StatCard label="Refunds" value={fmtMoney(totalRefunds)} valueColor="var(--green)" detail="Cashback and reimbursements" />}
               </div>
             );
           })()}

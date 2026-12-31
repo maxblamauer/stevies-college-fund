@@ -20,6 +20,7 @@ import type { BudgetGoal, FixedExpense, IncomeSource, TxnFocus } from '../types'
 import { buildStatementYearMap, monthAxisLabel, monthFullLabel, monthLabel, spendingMonth, spendingYear, transactionYear, type MonthBasis } from '../lib/spendingMonth';
 import { THEMES, categoryColor } from '../lib/appearance';
 import { useTheme } from '../ThemeContext';
+import { StatCard } from './ui/StatCard';
 import type { Period, ViewData, ViewTxn } from './views/data';
 import { daysBetween, todayIso } from '../lib/cycle';
 import { MONTHS, MONTHS_LONG, fixedForMonth, incomeInMonth } from './views/data';
@@ -899,10 +900,13 @@ export function Dashboard({
               <div className="monthly-summary-compact">
                 <div className="monthly-summary-grid monthly-summary-grid--4">
                   {displayCells.map((c, i) => (
-                    <div key={c.label} className="monthly-summary-cell">
-                      <span className="monthly-summary-label">{c.label}</span>
-                      <span className="monthly-summary-value" style={c.valueColor ? { color: c.valueColor } : undefined}>{c.value}</span>
-                      {(c.detail || c.detailHighlight) && <span className="monthly-summary-detail">{c.detail}{c.detailHighlight && <span className="money" style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</span>}
+                    <StatCard
+                      key={c.label}
+                      label={c.label}
+                      value={c.value}
+                      valueColor={c.valueColor}
+                      detail={(c.detail || c.detailHighlight) && <>{c.detail}{c.detailHighlight && <span className="money" style={c.detailHighlightColor ? { color: c.detailHighlightColor } : undefined}>{c.detailHighlight}</span>}</>}
+                    >
                       {i === 0 && !selectedStatement && (
                         <YearReviewLink
                           year={selectedYear}
@@ -914,7 +918,7 @@ export function Dashboard({
                           monthBasis={monthBasis}
                         />
                       )}
-                    </div>
+                    </StatCard>
                   ))}
                 </div>
               </div>
