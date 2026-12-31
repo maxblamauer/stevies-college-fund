@@ -1,0 +1,2 @@
+# Firebase web config apiKey: public by design (it ships in the site's JavaScript); access is guarded by Firestore rules
+a437c3fc5b9321dd3dd55769f630d1e8eecff930:src/firebase.ts:gcp-api-key:6

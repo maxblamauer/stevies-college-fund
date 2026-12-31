@@ -1660,16 +1660,19 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .txn-bulk-bar {
   position: sticky; bottom: 16px; z-index: 20;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  width: fit-content; max-width: 100%; margin: 12px auto 0; padding: 8px 8px 8px 16px;
-  background: var(--bg-card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  font-size: 13px;
+  width: fit-content; max-width: 100%; margin: 12px auto 0; padding: 6px 6px 6px 16px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-group, 10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.10);
+  font-size: 13px; color: var(--text-muted);
 }
 .txn-bulk-count { margin-right: 4px; }
-.txn-bulk-category {
-  height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--bg-card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
-}
+.txn-bulk-count strong { color: var(--text); font-weight: 600; }
+/* The app's own dropdown, sized like the small buttons beside it */
+.txn-bulk-bar .filter-pill.txn-bulk-category { padding: 5px 28px 5px 10px; font-size: 13px; line-height: 18px; background-position: right 9px center; max-width: 220px; }
+.txn-bulk-bar .btn-sm { padding: 5px 12px; line-height: 18px; }
+/* Clear is the way out, so it stays quiet: text only */
+.txn-bulk-bar .txn-bulk-clear { background: transparent; border-color: transparent; color: var(--text-muted); }
+.txn-bulk-bar .txn-bulk-clear:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 
 /* Transactions: confirm a row in one click */
 .txn-status-cell { white-space: nowrap; }

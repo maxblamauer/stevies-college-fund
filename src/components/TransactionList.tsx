@@ -1022,7 +1022,7 @@ export function TransactionList({
         <div className="txn-bulk-bar" role="region" aria-label="Selected transactions">
           <span className="txn-bulk-count"><strong>{selectedRows.length}</strong> selected</span>
           <select
-            className="txn-bulk-category"
+            className="filter-pill txn-bulk-category is-placeholder"
             value=""
             disabled={bulkBusy}
             aria-label="Set category for selected"
@@ -1033,10 +1033,10 @@ export function TransactionList({
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <button type="button" className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkUpdate({ confirmed: true })}>
+          <button type="button" className="btn btn-sm btn-save" disabled={bulkBusy} onClick={() => bulkUpdate({ confirmed: true })}>
             {bulkBusy ? 'Saving…' : 'Confirm'}
           </button>
-          <button type="button" className="btn btn-sm" disabled={bulkBusy} onClick={() => setSelected(new Set())}>Clear</button>
+          <button type="button" className="btn btn-sm txn-bulk-clear" disabled={bulkBusy} onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}
       {!loading && transactions.length === 0 && (
