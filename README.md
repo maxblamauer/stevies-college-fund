@@ -36,9 +36,12 @@ on reload, and the Claude features don't work.
 npm test           # unit tests (Vitest): statement parsing, categories, fixed expenses, dates
 npm run lint
 npm run build      # type-checks, then builds to dist/
+npm run unused     # files, exports and packages nothing uses (knip, set up in knip.json)
 ```
 
-Tests live next to the code they cover (`src/lib/*.test.ts`). The parser tests use made-up statement
+Tests live next to the code they cover: `parser.ts` is tested by `parser.test.ts`. A test of one part of
+a big file adds the part (`data.recurring.test.ts`); a test that keeps a copy in `functions/` in step with
+the app ends in `.sync.test.ts`. The parser tests use made-up statement
 text; never commit real statements (`*.pdf` is git-ignored).
 
 ## Deploy
@@ -131,13 +134,45 @@ Each person's `users/{uid}` points at their household. Only members can read or 
 data, and joining needs the household's invite code (see `firestore.rules`). Only approved emails can
 create a household, and only approved households can use the Claude functions (see Who has access).
 
+## How the code is organized
+
+```
+src/
+  App.tsx, main.tsx     the app shell: sign-in, tabs, the header
+  features/            one folder per part of the app; a screen and everything only it uses
+    dashboard/         Overview, Year in review, and views/ (Trends, Cash flow, Calendar, the charts)
+    transactions/      the Transactions list and its sheets (review, add, edit, notes and tags)
+    statements/        the Statements page and checking a statement again
+    settings/          SettingsPage and one file per group (HouseholdSettings, CardsSettings…)
+    onboarding/        sign-in, making or joining a household, the first card
+  components/          pieces used by more than one feature
+    ui/                the building blocks the style guide describes (Modal, SectionHead, StatCard…)
+  hooks/               React hooks and contexts (useTheme, useBlurAmounts, useMediaQuery, useToReview)
+  lib/                 plain logic with no React: parsing, categories, dates, money; most of the tests
+  styles/              app-wide CSS, in four files loaded in order (see styles/index.css)
+  types/               the shapes of the data in Firestore
+functions/src/         Cloud Functions: Claude reading, emails, purchase alerts
+demo/                  `npm run demo`: the app on made-up data with Firebase faked
+```
+
+Names:
+
+- **Files are named after what they export.** A component file is `PascalCase.tsx` (`StatCard.tsx`); a
+  hook is `useThing.ts`; logic is `camelCase.ts` (`statementPeriod.ts`).
+- **A screen ends in `Page`** (`SettingsPage`, `StatementsPage`); a settings group ends in `Settings`.
+- **Code goes in the narrowest folder that holds every user.** Used by one feature: inside it. Used by
+  two: `components/`, `hooks/` or `lib/`. A feature never imports from another feature's folder.
+- **CSS classes say what a thing is, not where it was first used:** `.data-table`, `.text-input`,
+  `.primary-cell`, `.amount-cell`, `.money`. A feature's own styles sit beside it (`YearReview.css`).
+
 ## Where things are
 
 | Path | What it does |
 | --- | --- |
 | `src/lib/parser.ts` | Reads statement text: BMO, other banks, and cards with a saved layout (card profile) |
 | `src/lib/categorize.ts` | Picks a category: saved merchant rules first, then keywords |
-| `src/lib/fixedExpenses.ts`, `src/components/views/data.ts` | Fixed expenses and income, including past amounts |
+| `src/lib/fixedExpenses.ts` | Fixed expenses and income, including past amounts and what each cost in a month |
+| `src/lib/merchantNames.ts` | Short store names from raw statement lines ("COSTCO WHOLESALE #1234" → "Costco") |
 | `src/lib/statementPeriod.ts` | Billing periods, including ones that cross New Year |
 | `src/lib/batchWrites.ts` | Firestore writes in batches of 500 (Firestore's limit) |
 | `functions/src/payroll.ts` | Paycheques from paystubs: CPP, CPP2, EI, Ontario and federal tax, pay dates. Shared with the app |

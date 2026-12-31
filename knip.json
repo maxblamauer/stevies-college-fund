@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["demo/*.ts", "vitest.rules.config.ts", "rules-tests/**/*.test.ts", "scripts/*.mjs", "functions/src/index.ts", "functions/src/**/*.test.ts"],
+  "project": ["src/**/*.{ts,tsx}", "demo/**/*.ts", "functions/src/**/*.ts", "rules-tests/**/*.ts", "scripts/*.mjs"],
+  "ignoreDependencies": ["firebase-admin", "firebase-functions", "@anthropic-ai/sdk", "nodemailer", "zod"],
+  "include": ["files", "exports", "dependencies", "unlisted", "duplicates"]
+}

@@ -14,7 +14,7 @@ export function SectionHead({ title, hint, action, id }: {
   return (
     <div className="section-head">
       <div className="section-head-text">
-        <h2 id={id} className="mappings-page-section-title">{title}</h2>
+        <h2 id={id} className="section-title">{title}</h2>
         {hint && <p className="hint">{hint}</p>}
       </div>
       {action}

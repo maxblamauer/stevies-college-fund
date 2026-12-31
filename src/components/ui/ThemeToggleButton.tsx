@@ -1,4 +1,4 @@
-import { useTheme } from '../../ThemeContext';
+import { useTheme } from '../../hooks/useTheme';
 
 export function ThemeToggleButton() {
   const { theme, toggleTheme } = useTheme();

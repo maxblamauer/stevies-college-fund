@@ -15,11 +15,11 @@ export function MonthInput({ value, onChange, label }: { value: string; onChange
   const set = (yy: string, mm: string) => onChange(`${yy || now}-${mm || '01'}`);
   return (
     <span className="month-input" role="group" aria-label={label}>
-      <select className="household-input" aria-label={`${label}: month`} value={m} onChange={(e) => set(y, e.target.value)}>
+      <select className="text-input" aria-label={`${label}: month`} value={m} onChange={(e) => set(y, e.target.value)}>
         {!m && <option value="" disabled>Month</option>}
         {MONTHS.map((name, i) => <option key={name} value={String(i + 1).padStart(2, '0')}>{name}</option>)}
       </select>
-      <select className="household-input" aria-label={`${label}: year`} value={y} onChange={(e) => set(e.target.value, m)}>
+      <select className="text-input" aria-label={`${label}: year`} value={y} onChange={(e) => set(e.target.value, m)}>
         {!y && <option value="" disabled>Year</option>}
         {years.sort((a, b) => b - a).map((yr) => <option key={yr} value={String(yr)}>{yr}</option>)}
       </select>

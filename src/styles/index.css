@@ -1,0 +1,18 @@
+/*
+ * Stevies College Fund: every app-wide style, in four files. Later files win where they overlap, so keep
+ * the order: base styles, the design pass, the dashboard views, then layout.
+ *
+ * Direction
+ *   Product    A household's shared card-spending tracker, named after the dog.
+ *   Character  calm, exact, a little warm.
+ *   World      Stevie's lake, cool and quiet. Colour comes from the chosen scheme (src/lib/appearance.ts):
+ *              each scheme has one colour for its buttons and links, and chrome stays neutral.
+ *   Moments    The spending trend and the category split carry the color; chrome stays grey.
+ *   Signature  Stevie's mood note in the header (already in the app).
+ */
+
+
+@import './1-base.css';
+@import './2-design.css';
+@import './3-views.css';
+@import './4-layout.css';

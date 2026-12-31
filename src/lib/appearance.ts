@@ -99,7 +99,7 @@ function customGroupColor(group: string, mode: Mode): string | null {
   return i < 3 ? base : shiftLightness(base, mode === 'dark' ? 0.12 : -0.1);
 }
 
-/** The scheme and mode charts are drawn in. ThemeContext sets it before each render that changes it. */
+/** The scheme and mode charts are drawn in. useTheme (src/hooks/useTheme.tsx) sets it before each render that changes it. */
 let active: { scheme: SchemeId; mode: Mode } = { scheme: 'classic', mode: 'dark' };
 const colorCache = new Map<string, string>();
 

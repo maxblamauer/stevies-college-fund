@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, LogOut, Moon, Settings, Sun } from 'lucide-react';
-import { useTheme } from '../ThemeContext';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   name: string;

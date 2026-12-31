@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { lazyScreen } from './lib/lazyScreen';
-import { BlurContext } from './lib/blurContext';
+import { BlurContext } from './hooks/useBlurAmounts';
 import { useDialogs } from './components/ui/dialogContext';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
@@ -11,25 +11,25 @@ import type { CustomCategory, TxnFocus } from './types';
 import { setCustomCategories } from './lib/categoryGroups';
 import { LayoutDashboard, ReceiptText, Upload as UploadIcon } from 'lucide-react';
 import { StevieLoader } from './components/ui/StevieLoader';
-import { useTheme } from './ThemeContext';
+import { useTheme } from './hooks/useTheme';
 import { AccountMenu } from './components/AccountMenu';
-import { TransactionList } from './components/TransactionList';
-import { Dashboard } from './components/Dashboard';
-import { ReviewSheet } from './components/ReviewSheet';
-import { AddPurchase } from './components/AddPurchase';
-import { useToReview } from './lib/useToReview';
-import { Login } from './components/Login';
-import { HouseholdSetup } from './components/HouseholdSetup';
+import { TransactionList } from './features/transactions/TransactionList';
+import { Dashboard } from './features/dashboard/Dashboard';
+import { ReviewSheet } from './features/transactions/ReviewSheet';
+import { AddPurchase } from './features/transactions/AddPurchase';
+import { useToReview } from './hooks/useToReview';
+import { Login } from './features/onboarding/Login';
+import { HouseholdSetup } from './features/onboarding/HouseholdSetup';
 import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
-import './App.css';
+import './styles/index.css';
 
 const APP_BRAND_NAME = 'Stevies College Fund';
 
 // Loaded the first time they're opened, so the dashboard (and phones) start faster: these bring the PDF reader
-const Upload = lazyScreen(() => import('./components/Upload').then((m) => m.Upload));
-const MappingsManager = lazyScreen(() => import('./components/MappingsManager').then((m) => m.MappingsManager));
-const OnboardingMappingSetup = lazyScreen(() => import('./components/OnboardingMappingSetup').then((m) => m.OnboardingMappingSetup));
+const StatementsPage = lazyScreen(() => import('./features/statements/StatementsPage').then((m) => m.StatementsPage));
+const SettingsPage = lazyScreen(() => import('./features/settings/SettingsPage').then((m) => m.SettingsPage));
+const OnboardingMappingSetup = lazyScreen(() => import('./features/onboarding/OnboardingMappingSetup').then((m) => m.OnboardingMappingSetup));
 const screenLoading = <div className="auth-loading"><StevieLoader /></div>;
 
 type Tab = 'dashboard' | 'transactions' | 'upload' | 'settings';
@@ -74,7 +74,7 @@ function App() {
   const [selectedCard, setSelectedCard] = useState('');
   const [blurAmounts, setBlurAmounts] = useState(() => localStorage.getItem('blurAmounts') === 'true');
   const [excludeReimbursed, setExcludeReimbursed] = useState(() => localStorage.getItem('excludeReimbursed') === 'true');
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
   // Purchases to confirm: a count on the Transactions tab, and the one-at-a-time review window
   const toReview = useToReview(householdId, closedYears, monthBasis, refreshKey);
   const [reviewing, setReviewing] = useState<{ statementId?: string } | null>(null);
@@ -539,7 +539,7 @@ function App() {
         )}
         <Suspense fallback={screenLoading}>
         {activeTab === 'upload' && (
-          <Upload
+          <StatementsPage
             onUploaded={async (newStatementId) => {
               refresh();
               if (newStatementId) {
@@ -561,7 +561,7 @@ function App() {
           />
         )}
         {activeTab === 'settings' && (
-          <MappingsManager
+          <SettingsPage
             key={refreshKey}
             householdId={householdId}
             excludeReimbursed={excludeReimbursed}
@@ -575,8 +575,6 @@ function App() {
             customCategories={customCats}
             onCustomCategoriesChange={setCustomCats}
             inviteCode={inviteCode}
-            theme={theme}
-            onThemeChange={setTheme}
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}

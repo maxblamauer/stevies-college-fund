@@ -1,4 +1,5 @@
-import type { FixedExpense } from '../types';
+import type { FixedExpense, IncomeSource } from '../types';
+import { incomeInMonth as payrollIncomeInMonth } from '../../functions/src/payroll';
 
 /* ── Editing an expense ── */
 
@@ -70,4 +71,30 @@ export function expenseStatus(e: FixedExpense): 'ended' | 'ending' | 'planned' |
   // Paid off or cancelled, with the last payment this month or later
   if (e.endDate) return 'ending';
   return 'current';
+}
+
+/* ── Amounts in a month ── */
+
+/**
+ * A person's take-home income in a month ('YYYY-MM'): from their first paystub on, that month's
+ * paycheques; before that (or with no paystubs) the earlier amount that covers it, otherwise today's.
+ */
+export function incomeInMonth(source: IncomeSource, key: string): number {
+  return payrollIncomeInMonth(source, key);
+}
+
+/** What a fixed expense cost in a month ('YYYY-MM'): the earlier amount that covers it, otherwise today's. */
+export function fixedAmountInMonth(expense: FixedExpense, key: string): number {
+  const covering = (expense.earlier ?? []).filter((e) => e.until >= key).sort((a, b) => a.until.localeCompare(b.until));
+  return covering.length ? covering[0].amount : expense.amount;
+}
+
+/** Fixed expenses that apply in a YYYY-MM month, each with the amount it cost that month. */
+export function fixedForMonth(expenses: FixedExpense[], key: string): FixedExpense[] {
+  const start = `${key}-01`;
+  const end = `${key}-31`;
+  return expenses
+    .filter((e) => e.startDate <= end && (!e.endDate || e.endDate >= start))
+    .map((e) => (e.earlier?.length ? { ...e, amount: fixedAmountInMonth(e, key) } : e))
+    .filter((e) => e.amount !== 0); // a month at $0 has nothing to show
 }

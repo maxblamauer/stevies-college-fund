@@ -1,0 +1,532 @@
+/* ==================================================================
+   4. Layout: filter bar, header, phones
+   ================================================================== */
+
+/* ===== Header: brand · tabs · actions ===== */
+.header-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (min-width: 641px) {
+  .app-header { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .header-actions { margin-left: 16px; }
+}
+@media (max-width: 640px) {
+  .app-header { display: flex; }
+  .header-actions { margin-left: auto; }
+}
+
+/* ===== Filter bar: year · statement · card · person ===== */
+.scope-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
+}
+.scope-bar .filter-pill { min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.scope-bar .scope-statement { max-width: 340px; text-overflow: ellipsis; }
+
+.dashboard-top-bar.dashboard-top-bar--views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.txn-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.txn-topbar .txn-focus { margin: 0; }
+
+/* Phones: the pickers wrap onto two rows (no sideways scrolling); see the Phones block for their widths */
+@media (max-width: 640px) {
+  .scope-bar { width: 100%; margin-left: 0; justify-content: flex-start; flex-wrap: wrap; }
+  .scope-bar .filter-pill { flex: 1 1 0; min-width: 0; }
+  .scope-bar .scope-year { flex: 0 0 auto; }
+  .scope-bar .scope-statement { max-width: none; }
+  .scope-bar .scope-note { display: none; }
+}
+
+/* ===== Transactions: search · category · export ===== */
+.txn-search-row { display: flex; align-items: center; gap: 8px; }
+.txn-search-row .txn-search { flex: 1 1 auto; min-width: 0; }
+.txn-category-pick { flex: 0 1 220px; min-width: 0; height: 40px; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .txn-search-row { flex-wrap: wrap; }
+  .txn-search-row .txn-search { flex-basis: 100%; }
+  .txn-category-pick { flex: 1 1 auto; }
+}
+
+/* A picker whose options are grouped: text shows "December 2026 · BMO · Nov 21–Dec 20", the real select sits on top */
+.filter-select-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.filter-select-text { overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.filter-select-native {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer; font-size: 16px; /* 16px: iOS doesn't zoom in */
+}
+.filter-select-shell:focus-within { border-color: var(--accent); outline: 2px solid var(--primary, var(--accent)); outline-offset: 1px; }
+
+/* ===== To review: a count on the Transactions tab ===== */
+.tab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px;
+  border-radius: 999px;
+  /* the theme's own button colour, so the count suits every theme and mode */
+  background: var(--primary); color: var(--on-primary);
+  font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+}
+.tabbar-icon { position: relative; display: inline-flex; }
+.tabbar-icon .tab-badge { position: absolute; top: -6px; left: 14px; margin: 0; }
+
+/* ===== Review window: one purchase at a time ===== */
+.review-sheet { width: min(440px, calc(100vw - 32px)); }
+.review-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 4px 0 0; }
+.review-progress { width: 100%; height: 3px; border-radius: 2px; background: var(--bg-hover); overflow: hidden; margin-bottom: 16px; }
+.review-progress span { display: block; height: 100%; background: var(--green, #6fbf73); transition: width 0.2s; }
+.review-amount { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; margin: 0; font-variant-numeric: tabular-nums; }
+.review-merchant { font-size: 18px; font-weight: 500; margin: 0; }
+.review-raw { font-size: 12px; color: var(--text-muted); margin: 0; letter-spacing: 0.01em; }
+.review-meta { font-size: 13px; color: var(--text-muted); margin: 4px 0 12px; }
+.review-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; text-align: left; font-size: 13px; color: var(--text-muted); }
+.review-category { width: 100%; height: 44px; font-size: 15px; }
+.review-hint { font-size: 13px; color: var(--text-muted); margin: 6px 0 0; }
+.review-error { font-size: 13px; color: var(--red); margin: 6px 0 0; }
+.review-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; width: 100%; margin-top: 16px; }
+.review-actions .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.review-keys { font-size: 12px; color: var(--text-muted); margin: 10px 0 0; }
+@media (hover: none) { .review-keys { display: none; } }
+.review-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 8px 0; }
+.review-done-img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; }
+.review-done-title { font-size: 18px; font-weight: 600; margin: 0; }
+.review-done-sub { font-size: 14px; color: var(--text-muted); margin: 0 0 12px; }
+.txn-review-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 12px; padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--yellow) 28%, var(--border));
+  border-radius: var(--radius, 10px);
+  background: color-mix(in srgb, var(--yellow) 8%, var(--bg-card));
+  font-size: 14px;
+}
+
+/* Transactions: the chips row sits under search */
+/* the same gap under the chips as above them */
+.txn-search-row + .txn-focus { margin: 0 0 12px; }
+.txn-focus-clear {
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 6px;
+}
+.txn-focus-clear:hover { color: var(--text); }
+.txn-search-row { margin-bottom: 12px; }
+.app-header .tabs .tab { display: inline-flex; align-items: center; }
+
+/* ===== Add purchases ===== */
+.txn-add, .txn-export { display: inline-flex; align-items: center; gap: 6px; height: 40px; }
+.add-purchase { width: min(520px, calc(100vw - 32px)); }
+.add-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: var(--radius-ctl, 10px); background: var(--bg-hover); }
+.add-mode button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+  border: 0; border-radius: calc(var(--radius-ctl, 10px) - 2px); background: transparent; color: var(--text-muted); font: inherit; font-size: 14px; cursor: pointer;
+}
+.add-mode button.is-on { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.add-grid:empty { display: none; }
+.add-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-muted); min-width: 0; }
+.add-field--wide { grid-column: 1 / -1; }
+.add-field .filter-pill, .add-input { width: 100%; height: 42px; font-size: 15px; }
+.add-input {
+  padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-ctl, 8px);
+  background: var(--bg-card); color: var(--text); font-family: inherit;
+}
+.add-input:focus { outline: none; border-color: var(--accent); }
+.add-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.add-drop {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 28px 16px; margin-bottom: 12px; border: 1px dashed var(--border); border-radius: var(--radius, 10px);
+  color: var(--text-muted); font-size: 13px; cursor: pointer;
+}
+.add-drop strong { color: var(--text); font-size: 15px; font-weight: 500; }
+.add-drop:hover { border-color: var(--text-muted); }
+.add-drop.is-busy { cursor: progress; opacity: 0.8; }
+.add-drop input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.add-read-list { list-style: none; margin: 0 0 8px; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius, 10px); }
+.add-read-list li + li { border-top: 1px solid var(--border); }
+.add-read-list label { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; cursor: pointer; }
+.add-read-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-read-desc em { color: var(--text-muted); font-style: normal; }
+.add-read-date { color: var(--text-muted); font-size: 13px; }
+.add-read-amt { font-variant-numeric: tabular-nums; }
+.add-error { color: var(--red); font-size: 13px; margin: 0 0 12px; }
+.add-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.add-actions .btn { min-height: 42px; }
+@media (max-width: 640px) {
+  .add-actions .btn { flex: 1; }
+  .txn-add span, .txn-export span { display: none; }
+}
+
+/* Reimbursed left out: a reminder in the filter bar, select to count them again */
+.scope-note {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  height: 34px; padding: 0 10px 0 12px;
+  border: 1px dashed var(--border); border-radius: 999px;
+  background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+.scope-note span { font-size: 16px; line-height: 1; }
+.scope-note:hover { color: var(--text); border-color: var(--text-muted); }
+
+/* Links inside the dashboard views (Cash flow → Settings › Income) */
+.vz-link {
+  padding: 0; border: 0; background: none; color: var(--text); font: inherit;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border); cursor: pointer;
+}
+.vz-link:hover { text-decoration-color: currentColor; }
+.vz-edit-plan { font-size: 13px; color: var(--text-muted); white-space: nowrap; align-self: flex-start; }
+
+/* ===== Transactions: every status is a badge, the same size and weight ===== */
+.txn-table .status-badge,
+.status-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+}
+.status-badge.confirmed-badge {
+  /* the theme's green, pulled a little toward the text colour so it reads on its own tint in light themes */
+  color: color-mix(in srgb, var(--green) 70%, var(--text));
+  /* see-through tints, so badges hold up on a hovered or selected row */
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.status-badge.unconfirmed-badge { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); }
+.status-badge.partial-badge { color: var(--orange); background: color-mix(in srgb, var(--orange) 14%, transparent); font-weight: 500; }
+.status-badge.reimbursed-badge { color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent); font-weight: 500; }
+[data-theme='dark'] .status-badge.confirmed-badge { background: color-mix(in srgb, var(--green) 18%, transparent); }
+[data-theme='dark'] .status-badge.unconfirmed-badge { background: color-mix(in srgb, var(--yellow) 18%, transparent); }
+[data-theme='dark'] .status-badge.partial-badge { background: color-mix(in srgb, var(--orange) 18%, transparent); }
+[data-theme='dark'] .status-badge.reimbursed-badge { background: color-mix(in srgb, var(--blue) 18%, transparent); }
+/* Phones showed nothing for confirmed; a badge now, like everywhere else */
+.txn-table .status-badge.confirmed-badge { display: inline-flex; }
+
+/* Unconfirmed: one pill, with a ✓ segment on its right that confirms */
+.status-group { display: inline-flex; align-items: center; vertical-align: middle; }
+.status-group--split {
+  border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--yellow) 14%, transparent);
+}
+[data-theme='dark'] .status-group--split { background: color-mix(in srgb, var(--yellow) 18%, transparent); }
+[data-theme] .status-group--split .status-badge { background: transparent; padding-right: 8px; }
+.status-confirm {
+  display: inline-grid; place-items: center;
+  width: 28px; height: 24px; padding: 0;
+  border: 0; border-left: 1px solid color-mix(in srgb, var(--yellow) 30%, transparent);
+  background: transparent; color: var(--yellow); cursor: pointer;
+}
+.status-confirm:hover { background: color-mix(in srgb, var(--green) 20%, transparent); color: color-mix(in srgb, var(--green) 70%, var(--text)); }
+.status-confirm:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: none) { .status-confirm { width: 34px; } }
+
+/* Row selection: a quiet box that suits the dark and light themes, not the browser's bright default */
+.txn-select-col input[type='checkbox'],
+.txn-select-cell input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none;
+  display: inline-grid; place-items: center;
+  width: 16px; height: 16px; margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 70%, transparent); border-radius: 4px;
+  background: transparent; cursor: pointer; vertical-align: middle;
+  transition: border-color 0.12s, background 0.12s;
+}
+.txn-select-col input[type='checkbox']:hover,
+.txn-select-cell input[type='checkbox']:hover { border-color: var(--text); }
+.txn-select-col input[type='checkbox']:checked,
+.txn-select-cell input[type='checkbox']:checked { background: var(--text); border-color: var(--text); }
+.txn-select-col input[type='checkbox']:checked::after,
+.txn-select-cell input[type='checkbox']:checked::after {
+  content: ''; width: 4px; height: 8px; margin-top: -2px;
+  border: solid var(--bg-card); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.txn-select-col input[type='checkbox']:focus-visible,
+.txn-select-cell input[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Phones ===== */
+
+/* Row menus: inline buttons on wide screens, one "⋯" on phones */
+.row-actions-inline { display: contents; }
+.row-actions-more { display: none; }
+.action-sheet-list { display: flex; flex-direction: column; gap: 2px; margin: 4px -4px 0; }
+.action-sheet-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 52px; padding: 10px 12px; justify-content: center;
+  border: 0; border-radius: var(--radius); background: transparent;
+  color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+}
+.action-sheet-item small { font-size: 13px; color: var(--text-muted); }
+.action-sheet-item:hover, .action-sheet-item:active { background: var(--bg-hover); }
+.action-sheet-item.is-destructive { color: var(--red); }
+
+/* Purchase sheet: opened by tapping a purchase */
+.txn-open { display: none; }
+.txn-mobile-meta { display: none; }
+.purchase-sheet-head { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; margin-bottom: 16px; }
+.purchase-sheet-head p { margin: 0; }
+.purchase-sheet-amount { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.purchase-sheet-name { font-size: 17px; font-weight: 500; }
+.purchase-sheet-raw { font-size: 12px; color: var(--text-muted); letter-spacing: 0.01em; }
+.purchase-sheet-meta { font-size: 13px; color: var(--text-muted); margin-top: 4px !important; }
+.purchase-sheet-locked { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: var(--text-muted); }
+.purchase-sheet-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; padding: 0; border: 0; font-size: 13px; color: var(--text-muted); }
+.purchase-sheet-field legend { padding: 0; margin-bottom: 6px; }
+.purchase-sheet-select {
+  height: 48px; padding: 0 40px 0 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background-color: var(--bg-card); color: var(--text); font: inherit; font-size: 16px;
+  appearance: none; -webkit-appearance: none;
+  /* the same chevron as every other dropdown */
+  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%237a8a9e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 16px center; background-repeat: no-repeat;
+}
+.purchase-sheet-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.purchase-sheet-choices { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.purchase-sheet-choice {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 8px 14px; border: 0; background: transparent;
+  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.purchase-sheet-choice + .purchase-sheet-choice { border-top: 1px solid var(--border); }
+.purchase-sheet-choice-text { display: flex; flex-direction: column; gap: 1px; }
+.purchase-sheet-choice small { font-size: 12.5px; color: var(--text-muted); }
+.purchase-sheet-choice.is-on { background: color-mix(in srgb, var(--text) 6%, transparent); font-weight: 500; }
+.purchase-sheet-choice:active { background: var(--bg-hover); }
+.purchase-sheet-choice:disabled { cursor: default; opacity: 0.6; }
+.purchase-sheet-actions { display: flex; flex-direction: column; gap: 8px; }
+.purchase-sheet-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 15px; }
+
+@media (max-width: 640px) {
+  /* Row menus */
+  .row-actions-inline { display: none; }
+  .row-actions-more {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: var(--radius); background: transparent; color: var(--text-muted); cursor: pointer;
+  }
+  .row-actions-more:active { background: var(--bg-hover); color: var(--text); }
+  .settings-page .data-table tbody tr:has(.row-actions-more) { position: relative; padding-right: 48px; }
+  .settings-page .data-table tbody td.actions-cell:has(.row-actions-more) {
+    position: absolute; top: 50%; right: 2px; transform: translateY(-50%); margin: 0;
+  }
+  .statements-table tbody tr { grid-template-columns: 1fr auto 44px; align-items: center; padding-right: 4px; }
+  .statements-table .actions-cell { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
+
+  /* Purchases: a plain two-line list, tap a row for everything else */
+  .txn-table tbody tr { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 14px; }
+  /* The row number's cell is laid over the whole row and holds the open button */
+  .txn-table .txn-index-cell { display: block; position: absolute; inset: 0; width: auto; padding: 0; font-size: 0; border-radius: inherit; }
+  .txn-open {
+    display: block; position: absolute; inset: 0; z-index: 0;
+    padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer;
+  }
+  .txn-open:active { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .txn-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .txn-table td.date-cell,
+  .txn-table td.txn-cat-cell,
+  .txn-table td.txn-notes-cell,
+  .txn-table .desc-raw,
+  .txn-table .desc-note,
+  .txn-table .status-overlay-select { display: none; }
+  .txn-table td.txn-mobile-meta {
+    display: block; grid-column: 1; grid-row: 2; min-width: 0;
+    font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .txn-table td.txn-status-cell { grid-row: 2; position: relative; z-index: 1; }
+  /* Most purchases are confirmed: only the ones that need something get a badge */
+  .txn-table td.txn-status-cell--confirmed { display: none; }
+  .txn-table .status-badge { height: 26px; font-size: 12px; }
+  .txn-table .status-confirm { width: 40px; height: 32px; }
+  .txn-table .status-group--split { border-radius: 16px; }
+  .txn-table .status-group--split .status-badge { height: 32px; }
+
+  /* Transactions: the totals in one compact strip, so purchases start higher up */
+  .txn-summary .monthly-summary-cell { padding: 10px 14px; }
+  .txn-summary .monthly-summary-value { font-size: 19px; }
+  .txn-summary .monthly-summary-detail { display: none; }
+
+  /* Buttons a thumb can hit */
+  .btn-sm, .section-head-action { min-height: 40px; }
+}
+@media (max-width: 640px) {
+  /* Statements: the card's name gets the room; the count is in each year's row */
+  .card-group-header .card-group-count { display: none; }
+}
+@media (max-width: 640px) {
+  /* Settings sections: the action sits beside the title, not floating above it */
+  .section-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 12px; }
+  .section-head-action { margin: 0; align-self: start; }
+  /* the gap above a section belongs to the whole header, so the button lines up with the title */
+  .section-head .section-title { margin-top: 0; }
+  .section-head:not(:first-child) { margin-top: 32px; }
+}
+/* Current statement card: "Review 5" stays on one line when the card's name is long */
+.so-far-actions .btn { white-space: nowrap; }
+
+/* Account menu: the header's one control on the right (Dark mode, Hide amounts, Settings, Sign out).
+   The bottom bar on phones keeps the three working sections. */
+.account-menu { position: relative; }
+.account-menu-button {
+  position: relative; display: inline-grid; place-items: center;
+  padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+.account-menu-button:hover .avatar { filter: brightness(1.08); }
+/* The badge matches Stevie on the left of the header (48px with its border) */
+.account-menu-button .avatar--md { width: 48px; height: 48px; font-size: 16px; }
+/* Open, or you're in Settings: a ring around the badge */
+.account-menu-button[aria-expanded='true'] .avatar,
+.account-menu-button.is-on .avatar { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--text-muted); }
+.account-menu-button:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 3px; }
+.account-menu-dot {
+  position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--text-muted); border: 2px solid var(--bg-card);
+}
+.account-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 300;
+  min-width: 240px; padding: 6px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+.account-menu-who { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.account-menu-who-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.account-menu-who strong { font-size: 14px; font-weight: 600; }
+.account-menu-who-text span { font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.account-menu-item svg { color: var(--text-muted); flex: none; }
+.account-menu-item > span:not(.account-menu-switch) { flex: 1; }
+.account-menu-item:hover, .account-menu-item:focus-visible { background: var(--bg-hover); outline: none; }
+.account-menu-sep { height: 1px; margin: 4px 0; background: var(--border); }
+/* A small on/off switch, drawn in the theme's own colours */
+.account-menu-switch {
+  position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px;
+  background: color-mix(in srgb, var(--text) 18%, transparent); transition: background 0.15s;
+}
+.account-menu-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s;
+}
+.account-menu-switch.is-on { background: var(--primary, var(--text)); }
+.account-menu-switch.is-on::after { transform: translateX(12px); }
+@media (prefers-reduced-motion: reduce) { .account-menu-switch, .account-menu-switch::after { transition: none; } }
+@media (max-width: 640px) {
+  /* Same size as Stevie on phones (32px), inside a 44px tap target */
+  .account-menu-button { min-width: 44px; min-height: 44px; }
+  .account-menu-button .avatar--md { width: 32px; height: 32px; }
+  .account-menu-item { min-height: 48px; font-size: 15px; }
+  .account-menu-panel { min-width: 260px; }
+}
+@media (max-width: 640px) {
+  .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Avatar: your Google photo, or your initials */
+.avatar {
+  display: inline-grid; place-items: center; flex: none; overflow: hidden;
+  border-radius: 50%; border: 1px solid var(--border);
+  background: var(--bg-hover); color: var(--text);
+  font-weight: 600; letter-spacing: 0.02em; line-height: 1; user-select: none;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--md { width: 36px; height: 36px; font-size: 13px; }
+.avatar--lg { width: 40px; height: 40px; font-size: 14px; }
+
+/* Header: Stevie and the household's name lead back to the Dashboard */
+.app-home { color: inherit; text-decoration: none; border-radius: var(--radius); cursor: pointer; }
+.app-home:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 4px; }
+.app-home:hover h1 { opacity: 0.8; }
+
+/* ===== Transactions: day headings and "Show more" ===== */
+.txn-day-row { display: none; } /* desktop has the Date column */
+.txn-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 16px 0 8px; font-size: 13px; color: var(--text-muted); }
+.txn-more-count { flex-basis: 100%; text-align: center; }
+
+/* ===== Calendar on phones: one month at a time ===== */
+.vz-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.vz-month-nav-label { font-size: 15px; font-weight: 600; color: var(--text); }
+.vz-month-nav .btn { min-width: 44px; font-size: 18px; line-height: 1; }
+
+/* ===== Phones: fields that don't zoom, targets a thumb can hit (see the style guide's Phones page) ===== */
+@media (max-width: 640px) {
+  /* iOS zooms into any field with text under 16px; this beats every smaller field size above */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea,
+  .filter-select-shell { font-size: 16px !important; } /* the shell's label matches its native select */
+
+  /* 44px tall for everything you tap */
+  .btn-sm, .section-head-action,
+  .filter-pill, .txn-category-pick, .txn-search,
+  .txn-add, .txn-export,
+  .theme-seg.view-switch button { min-height: 44px; }
+  .theme-seg.view-switch button { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* The confirm ✓ keeps its look; its tap area grows to 44 by 44 */
+  .txn-table .status-confirm { position: relative; width: 44px; }
+  .txn-table .status-confirm::after { content: ''; position: absolute; inset: -6px 0; }
+
+  /* Text links: the same size on screen, a 44px tap area around them */
+  .yr-link, .vz-edit-plan { position: relative; }
+  .yr-link::after, .vz-edit-plan::after { content: ''; position: absolute; inset: -12px -8px; }
+
+  /* The person filter stays: card and person share the second row */
+  .scope-bar .scope-statement { flex: 1 1 50%; }
+  .scope-bar .scope-card,
+  .scope-bar .scope-person { flex: 1 1 40%; }
+
+  /* Every sheet is the standard sheet: full width, buttons stacked with the primary on top */
+  .modal-panel.review-sheet,
+  .modal-panel.add-purchase { width: 100%; }
+  .review-actions,
+  .add-actions { display: flex; flex-direction: column-reverse; }
+  .review-actions .btn,
+  .add-actions .btn { width: 100%; min-height: 44px; flex: none; }
+
+  /* The refund tick: the whole line is the target */
+  .add-check { min-height: 44px; }
+  .add-check input[type='checkbox'] { width: 20px; height: 20px; margin: 0; }
+
+  /* Transactions: a sticky heading over each day */
+  .table-wrapper:has(.txn-table) { overflow: visible; } /* a scrolling wrapper would stop the headings sticking */
+  .txn-table tbody { overflow: clip; }
+  .txn-table tbody tr.txn-day-row {
+    /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
+    display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
+    padding: 0; background: color-mix(in srgb, var(--text) 6%, var(--bg-card));
+  }
+  .txn-table tbody tr.txn-day-row th {
+    display: block; padding: 6px 16px; border: 0;
+    font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left;
+  }
+  .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
+}
+
+/* ===== Settings rows on phones: name and amount across the first line, the details together on the second ===== */
+@media (max-width: 640px) {
+  .settings-page .data-table tbody tr { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; text-align: left; }
+  /* A zero-height line break between the first line and the details */
+  .settings-page .data-table tbody tr::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+  .settings-page .data-table tbody td { order: 5; margin-top: 4px; }
+  .settings-page .data-table tbody td { text-align: left; }
+  .settings-page .data-table tbody td:empty,
+  .settings-page .data-table tbody td:has(> .income-job-none:only-child) { display: none; } /* nothing to show: no gap, no "·" */
+  .settings-page .data-table tbody td.primary-cell { order: 1; flex: 1 1 auto; min-width: 0; margin-top: 0; }
+  .settings-page .data-table tbody td.amount-cell { order: 2; margin-top: 0; font-size: 14px; color: var(--text); text-align: right; }
+  .settings-page .data-table tbody td.actions-cell { order: 3; margin-top: 0; }
+  .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; }
+  /* Plain-text details read as one line: "BMO · Alex Morgan, Sam Lee" */
+  .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
+  .settings-page .data-table tbody td.meta3-cell:not(:empty):not(:has(.category-badge))::before { content: '·'; margin-right: 8px; }
+}

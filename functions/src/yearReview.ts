@@ -4,7 +4,7 @@
  * December email and the dashboard recap always show the same numbers.
  */
 
-/* ── Store names (the same rules as the app's Trends view, src/components/views/data.ts) ── */
+/* ── Store names (the same rules as the app's, src/lib/merchantNames.ts) ── */
 
 const BRANDS: [RegExp, string][] = [
   [/\bAMZN\b|AMAZON/, 'Amazon'],

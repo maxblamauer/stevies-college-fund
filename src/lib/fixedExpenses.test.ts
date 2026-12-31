@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExpenseHistory, expenseAmounts, nextMonth, prevMonth } from './fixedExpenses';
-import { fixedAmountInMonth, fixedForMonth, incomeInMonth } from '../components/views/data';
+import { buildExpenseHistory, expenseAmounts, fixedAmountInMonth, fixedForMonth, incomeInMonth, nextMonth, prevMonth } from './fixedExpenses';
 import type { FixedExpense } from '../types';
 
 const rent: FixedExpense = {

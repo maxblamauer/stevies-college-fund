@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-spending-tracker 'vitest run --config vitest.rules.config.ts'",
-    "demo": "vite --config demo/vite.demo.config.ts"
+    "demo": "vite --config demo/vite.demo.config.ts",
+    "unused": "npx -y knip@5"
   },
   "dependencies": {
     "@nivo/bar": "^0.99.0",
