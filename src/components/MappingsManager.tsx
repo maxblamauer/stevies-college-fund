@@ -30,6 +30,9 @@ interface Props extends SettingsProps {
   /** Unused: mode now lives in Settings › Theme (ThemeSettings reads it from ThemeContext). */
   theme?: 'light' | 'dark';
   onThemeChange?: (theme: 'light' | 'dark') => void;
+  /** Phones: the Back button above the groups, to the page Settings was opened from */
+  backLabel?: string;
+  onBack?: () => void;
 }
 
 /** Settings: a nav of six groups, each in its own file under ./settings */
@@ -48,6 +51,12 @@ export function MappingsManager(props: Props) {
 
   return (
     <div className="mappings-page settings-page">
+      {props.onBack && (
+        <button type="button" className="txn-back settings-back" onClick={props.onBack} aria-label={`Back to ${props.backLabel ?? 'Dashboard'}`}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+          {props.backLabel ?? 'Dashboard'}
+        </button>
+      )}
       <nav className="settings-nav" aria-label="Settings">
         {SETTINGS_GROUPS.map((g) => (
           <button

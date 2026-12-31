@@ -448,9 +448,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               </thead>
               <tbody>
                 {cardProfiles.map((p) => (
-                  <tr key={p.id} className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) startEditCard(p); }}>
+                  <tr key={p.id} className="income-row">
                     <td className="mapping-cell-primary">
-                      <button type="button" className="income-person" onClick={() => startEditCard(p)}>{p.cardLabel}</button>
+                      <strong className="income-person">{p.cardLabel}</strong>
                     </td>
                     <td className="mapping-cell-meta">{p.bankName}</td>
                     <td className="mapping-cell-meta2">{p.cardholders.join(', ') || '—'}</td>
@@ -482,7 +482,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 </tr>
               </thead>
               <tbody>
-                <tr className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) { if (alertStatus?.connectedAt) openManageAlerts(); else openAlertSetup(); } }}>
+                <tr className="income-row">
                   <td className="mapping-cell-primary"><strong>BMO purchase alerts</strong></td>
                   <td className="mapping-cell-meta">
                     {!alertStatus?.connectedAt

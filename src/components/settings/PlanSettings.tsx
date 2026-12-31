@@ -437,9 +437,9 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
               </thead>
               <tbody>
                 {incomeSources.map((inc) => (
-                  <tr key={inc.id} className="income-row" onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) setPanelFor(inc.id); }}>
+                  <tr key={inc.id} className="income-row">
                     <td className="mapping-cell-primary">
-                      <button type="button" className="income-person" onClick={() => setPanelFor(inc.id)}>{inc.person}</button>
+                      <strong className="income-person">{inc.person}</strong>
                     </td>
                     <td className="mapping-cell-meta income-cell"><IncomeAmount inc={inc} /></td>
                     <td className="mapping-cell-meta2 income-job-cell"><IncomeJob inc={inc} part="employer" /></td>
@@ -490,9 +490,9 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
               <tbody>
                 {/* Bills still being paid first, then those that ended */}
                 {[...fixedExpenses].sort((a, b) => Number(expenseStatus(a) === 'ended') - Number(expenseStatus(b) === 'ended')).map((e) => (
-                  <tr key={e.id} className={`income-row${expenseStatus(e) === 'ended' ? ' is-ended' : ''}`} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) setExpensePanelFor(e.id); }}>
+                  <tr key={e.id} className={`income-row${expenseStatus(e) === 'ended' ? ' is-ended' : ''}`}>
                     <td className="mapping-cell-primary">
-                      <button type="button" className="income-person" onClick={() => setExpensePanelFor(e.id)}>{e.label}</button>
+                      <strong className="income-person">{e.label}</strong>
                     </td>
                     <td className="mapping-cell-meta fixed-expense-amount">
                       {/* A paid-off bill keeps its last amount, struck through, with when it ended */}
@@ -555,9 +555,9 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
                 {budgetGoals.map((bg) => {
                   const edit = () => { setEditingBudgetId(bg.id); setBudgetCategory(bg.category); setBudgetAmount(String(bg.monthlyAmount)); setBudgetError(''); };
                   return (
-                    <tr key={bg.id} className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) edit(); }}>
+                    <tr key={bg.id} className="income-row">
                       <td className="mapping-cell-primary">
-                        <button type="button" className="income-person" onClick={edit}>{bg.category}</button>
+                        <strong className="income-person">{bg.category}</strong>
                       </td>
                       <td className="mapping-cell-meta fixed-expense-amount">
                         <span className="income-total"><span className="money">{payMoney(bg.monthlyAmount)}</span></span>

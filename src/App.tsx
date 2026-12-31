@@ -61,6 +61,7 @@ function App() {
   // A link to #settings/<group> opens that part of Settings
   const dialogs = useDialogs();
   const [activeTab, setActiveTab] = useState<Tab>(() => (window.location.hash.startsWith('#settings') ? 'settings' : 'dashboard'));
+  const [settingsFrom, setSettingsFrom] = useState<Exclude<Tab, 'settings'>>('dashboard');
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedStatement, setSelectedStatement] = useState('');
@@ -253,6 +254,8 @@ function App() {
   };
 
   const goToTab = (tab: Tab) => {
+    // Settings' Back (phones) returns to the page it was opened from
+    if (tab === 'settings' && activeTab !== 'settings') setSettingsFrom(activeTab);
     setActiveTab(tab);
     setTxnFocus(null);
     setReturnTo(null);
@@ -580,6 +583,8 @@ function App() {
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}
+            backLabel={TABS.find((t) => t.id === settingsFrom)?.label ?? 'Dashboard'}
+            onBack={() => goToTab(settingsFrom)}
           />
         )}
         </Suspense>

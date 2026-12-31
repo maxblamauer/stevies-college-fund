@@ -103,11 +103,11 @@ export function CategoriesSettings({
           </thead>
           <tbody>
             {categories.map((c) => (
-              <tr key={c.name} className="income-row" onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button')) openEdit(c); }}>
+              <tr key={c.name} className="income-row">
                 <td className="mapping-cell-primary">
                   <span className="category-name-cell">
                     <span className="vz-dot" style={{ background: categoryColor(c.name) }} />
-                    <button type="button" className="income-person" onClick={() => openEdit(c)}>{c.name}</button>
+                    <strong className="income-person">{c.name}</strong>
                   </span>
                 </td>
                 <td className="mapping-cell-meta">{c.parent ?? 'Its own group'}</td>

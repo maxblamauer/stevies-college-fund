@@ -411,7 +411,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                     const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
                     const inProgress = s.status === 'in-progress';
                     return (
-                      <tr key={s.id} className={closed ? undefined : 'income-row'} onClick={closed ? undefined : (ev) => { if (!(ev.target as HTMLElement).closest('button')) setManaging(s); }}>
+                      <tr key={s.id} className={closed ? undefined : 'income-row'}>
                         <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
                         <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
                         <td className="stmt-cell-balance">{inProgress ? '–' : fmtMoney(s.totalBalance)}</td>
