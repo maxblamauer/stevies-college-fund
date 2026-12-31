@@ -507,10 +507,12 @@
     /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
     display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
     /* A band in the page's colour between days, so it reads as a divider, not part of the first purchase */
-    padding: 0; background: color-mix(in srgb, var(--text) 9%, var(--bg-card)); border-block: 1px solid var(--border);
+    --day-band: color-mix(in srgb, var(--text) 9%, var(--bg-card));
+    padding: 0; background: var(--day-band); border-block: 1px solid var(--border);
   }
   .txn-table tbody tr.txn-day-row th {
     display: block; padding: 5px 16px; border: 0;
+    background: var(--day-band); /* Safari doesn't paint a row's own background here; the cell does */
     font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--text) 75%, var(--bg-card)); text-align: left;
   }
   .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
