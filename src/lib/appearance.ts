@@ -48,35 +48,35 @@ export const THEMES: ThemeDef[] = [
 export const DEFAULT_THEME: ThemeId = 'classic';
 
 /** The one color of single-series charts. */
-export const CHART_ACCENT: PerMode<string> = { dark: '#8b7fd4', light: '#7b6fc4' };
+export const CHART_ACCENT: PerMode<string> = { dark: '#938bcd', light: '#8880c3' };
 
 /** The original hand-picked category colors. */
 export const CATEGORY_COLORS: Record<string, string> = {
-  'Groceries': '#4da36a',
-  'Restaurants & Dining': '#d48a3a',
-  'Shopping - Clothing': '#9b7ed8',
-  'Rides & Transit': '#d4b43a',
-  'Gas & Fuel': '#4a9ec4',
-  'Travel': '#d46a6a',
-  'Shopping - Online': '#3ab5a5',
-  'Utilities': '#b76ad4',
-  'Shopping - General': '#7a8ee0',
-  'Subscriptions': '#5aa0d4',
-  'Health': '#d4709a',
-  'Alcohol & Liquor': '#88b44a',
-  'Fees & Charges': '#8899aa',
-  'Payment': '#4abf8a',
-  'Cashback': '#5fb87a',
-  'Convenience Store': '#cc7a3a',
-  'Entertainment': '#aa80cc',
-  'Shopping - Home': '#c48a5a',
-  'Pets': '#6bc4a0',
-  'Auto & Maintenance': '#8a9ec2',
-  'Other': '#99a5b0',
-  'Shopping': '#7a8ee0',
-  'Transportation': '#4a9ec4',
-  'Food & Dining': '#d48a3a',
-  'Lifestyle': '#aa80cc',
+  'Groceries': '#67a67a',
+  'Restaurants & Dining': '#c88e56',
+  'Shopping - Clothing': '#9e89cf',
+  'Rides & Transit': '#bea651',
+  'Gas & Fuel': '#64a1be',
+  'Travel': '#ce7b79',
+  'Shopping - Online': '#5aaea2',
+  'Utilities': '#b37ec8',
+  'Shopping - General': '#8394d4',
+  'Subscriptions': '#6ca0c9',
+  'Health': '#cb7d9c',
+  'Alcohol & Liquor': '#8aac5e',
+  'Fees & Charges': '#8e9ba8',
+  'Payment': '#61b48b',
+  'Cashback': '#6eb080',
+  'Convenience Store': '#c68658',
+  'Entertainment': '#a989c4',
+  'Shopping - Home': '#bd8f6b',
+  'Pets': '#73b498',
+  'Auto & Maintenance': '#8d9db9',
+  'Other': '#97a0a9',
+  'Shopping': '#8394d4',
+  'Transportation': '#64a1be',
+  'Food & Dining': '#c88e56',
+  'Lifestyle': '#a989c4',
 };
 
 /** Which slot of a scheme's chart colours each category group wears. */
@@ -88,8 +88,8 @@ const groupOfCategory = (c: string) => CHILD_TO_PARENT[c] ?? c;
  * don't use, in a light and a dark step; past three they repeat with a lightness shift.
  */
 const EXTRA_COLORS: PerMode<string[]> = {
-  dark: ['#d9a62e', '#3fb3a8', '#e0789a'],
-  light: ['#a87a0c', '#16857c', '#b84a6f'],
+  dark: ['#c59e4c', '#5cada4', '#d28099'],
+  light: ['#ab8744', '#4e948d', '#bf6881'],
 };
 function customGroupColor(group: string, mode: Mode): string | null {
   const own = customCategories().filter((c) => !c.parent).map((c) => c.name);
@@ -199,9 +199,9 @@ export interface SchemeDef {
   dark: SchemeTokens;
   light: SchemeTokens;
   /**
-   * Nine category colours per mode, in slot order (see GROUP_SLOTS). Each set passes the dataviz
-   * palette checks on its own card colour: lightness band, chroma floor, colour-blind and normal-vision
-   * separation between neighbours. Classic has none and keeps the original category colours.
+   * Nine category colours per mode, in slot order (see GROUP_SLOTS). Soft mid-tones: every colour
+   * sits in one narrow lightness band with muted chroma, so no slice shouts; the hues keep them apart.
+   * Slate has none and keeps the original category colours (softened the same way).
    */
   chart?: PerMode<string[]>;
 }
@@ -211,63 +211,63 @@ export const SCHEMES: SchemeDef[] = [
   {
     id: 'classic',
     name: 'Classic',
-    description: "Graphite or warm paper, with plain buttons",
-    dark: { bg: '#1c1c1d', card: '#222223', hover: '#2a2a2b', border: '#333334', text: '#ededed', muted: '#a3a3a3', track: '#2a2a2b', grid: '#2e2e2f', axis: '#8a8a8a', tip: '#262627', accent: '#999999', primary: '#ededed', primaryHover: '#ffffff', onPrimary: '#1c1c1d', green: '#8fbf7a', red: '#d58a7c', yellow: '#d0ad5f', orange: '#e2a273', blue: '#91b3dc' },
-    light: { bg: '#f4f4f0', card: '#fbfbf8', hover: '#ecece7', border: '#dcdcd5', text: '#1f1f1d', muted: '#5f625c', track: '#e7e7e1', grid: '#e4e4de', axis: '#6b6e67', tip: '#fbfbf8', accent: '#5b7fa8', primary: '#1f1f1d', primaryHover: '#3a3a37', onPrimary: '#ffffff', green: '#4f8a4a', red: '#b5523f', yellow: '#735616', orange: '#904718', blue: '#365e8c' },
+    description: "Cool steel greys, with steel-blue buttons",
+    dark: { bg: '#0f141a', card: '#161c24', hover: '#1d242e', border: '#22282f', text: '#b7bdc3', muted: '#7f8b96', track: '#1d242e', grid: '#1f252d', axis: '#7a8693', tip: '#1a212a', accent: '#6fa3e3', primary: '#2f6fc4', primaryHover: '#3a7bd2', onPrimary: '#ffffff', green: '#69ba7c', red: '#e6867b', yellow: '#d29922', orange: '#e58d57', blue: '#6fa3e3' },
+    light: { bg: '#f2f5f8', card: '#ffffff', hover: '#eaeff4', border: '#eeefef', text: '#41464d', muted: '#6b747f', track: '#eaeff4', grid: '#f3f4f4', axis: '#6d7682', tip: '#ffffff', accent: '#2a64b0', primary: '#2a64b0', primaryHover: '#22579c', onPrimary: '#ffffff', green: '#11813c', red: '#c44840', yellow: '#7e5600', orange: '#9e400d', blue: '#2a64b0' },
+    chart: {
+      dark: ['#639fdb', '#c06a6c', '#a48ad3', '#5a985d', '#4aaea7', '#b97446', '#ca7ea9', '#7a7fc7', '#c58e48'],
+      light: ['#5f9bd7', '#b86465', '#a186d0', '#539156', '#46aba4', '#b26c45', '#c67aa6', '#7478c0', '#c18a45'],
+    },
   },
   {
     id: 'midnight',
     name: 'Midnight',
-    description: "Cool greys, with indigo buttons",
-    dark: { bg: '#101113', card: '#17181b', hover: '#1f2024', border: '#26282d', text: '#eeeff1', muted: '#9a9ca4', track: '#1f2024', grid: '#222428', axis: '#868892', tip: '#1b1c20', accent: '#8b93e6', primary: '#5e6ad2', primaryHover: '#5260c6', onPrimary: '#ffffff', green: '#60bb83', red: '#e68582', yellow: '#d7ad5b', orange: '#e2925a', blue: '#959ce8' },
-    light: { bg: '#f7f8f9', card: '#ffffff', hover: '#eff0f3', border: '#e1e3e8', text: '#1b1c20', muted: '#5e626e', track: '#eceef2', grid: '#e8eaee', axis: '#6a6e79', tip: '#ffffff', accent: '#5e6ad2', primary: '#5e6ad2', primaryHover: '#4f5bc4', onPrimary: '#ffffff', green: '#008246', red: '#c4474b', yellow: '#7a5600', orange: '#9c4410', blue: '#4853b8' },
+    description: "Violet-tinted night or lavender white, with violet buttons",
+    dark: { bg: '#121118', card: '#1a1922', hover: '#22212c', border: '#27262f', text: '#bbbac0', muted: '#888797', track: '#22212c', grid: '#23222b', axis: '#848293', tip: '#1e1d27', accent: '#a99df4', primary: '#6c5ce0', primaryHover: '#7a6bea', onPrimary: '#ffffff', green: '#60bb83', red: '#e68582', yellow: '#d7ad5b', orange: '#e2925a', blue: '#a3a5f0' },
+    light: { bg: '#f8f7fc', card: '#ffffff', hover: '#f1eff8', border: '#eeeeef', text: '#46444e', muted: '#747184', track: '#f1eff8', grid: '#f3f3f4', axis: '#767385', tip: '#ffffff', accent: '#6352d6', primary: '#6352d6', primaryHover: '#5544c6', onPrimary: '#ffffff', green: '#008246', red: '#c4474b', yellow: '#7a5600', orange: '#9c4410', blue: '#4853b8' },
     chart: {
-      dark: ['#4e66c5', '#00b481', '#5b7c00', '#cf71bd', '#a05d00', '#00aed1', '#b64340', '#e37742', '#9d4998'],
-      light: ['#435ab8', '#00b481', '#507000', '#cf71bd', '#935200', '#00aed1', '#a83634', '#e37742', '#903d8b'],
+      dark: ['#6c82ce', '#4bb088', '#779247', '#c67db7', '#b07a46', '#49aac5', '#c46963', '#d6825b', '#ae6ca9'],
+      light: ['#657bc6', '#47ad85', '#708b46', '#c27ab4', '#a87344', '#45a7c1', '#bc625c', '#d27e57', '#a765a1'],
     },
   },
   {
     id: 'slate',
     name: 'Slate',
-    description: "Blue-greys, with green buttons",
-    dark: { bg: '#0d1117', card: '#161b22', hover: '#1c2129', border: '#30363d', text: '#e6edf3', muted: '#9198a1', track: '#21262d', grid: '#21262d', axis: '#8b949e', tip: '#1c2129', accent: '#4493f8', primary: '#238636', primaryHover: '#1f7a31', onPrimary: '#ffffff', green: '#69ba7c', red: '#e6867b', yellow: '#d29922', orange: '#e58d57', blue: '#58a6ff' },
-    light: { bg: '#f6f8fa', card: '#ffffff', hover: '#eef1f4', border: '#d1d9e0', text: '#1f2328', muted: '#59636e', track: '#eaeef2', grid: '#e6eaef', axis: '#59636e', tip: '#ffffff', accent: '#0969da', primary: '#1f883d', primaryHover: '#1a7f37', onPrimary: '#ffffff', green: '#11813c', red: '#c44840', yellow: '#7e5600', orange: '#9e400d', blue: '#085abb' },
-    chart: {
-      dark: ['#4c9deb', '#b1464c', '#a682e1', '#2d8336', '#00b3ab', '#aa5300', '#d472ac', '#6062bd', '#ce871b'],
-      light: ['#4c9deb', '#a43a41', '#a682e1', '#1e7729', '#00b3ab', '#9d4700', '#d472ac', '#5656b0', '#ce871b'],
-    },
+    description: "Graphite or warm paper, with honey buttons",
+    dark: { bg: '#1c1c1d', card: '#222223', hover: '#2a2a2b', border: '#2d2d2e', text: '#c3c3c3', muted: '#8f8f8f', track: '#2a2a2b', grid: '#2a2a2b', axis: '#8a8a8a', tip: '#262627', accent: '#d6a64f', primary: '#d6a64f', primaryHover: '#e0b462', onPrimary: '#1c1c1d', green: '#8fbf7a', red: '#d58a7c', yellow: '#d0ad5f', orange: '#e2a273', blue: '#91b3dc' },
+    light: { bg: '#f4f4f0', card: '#fbfbf8', hover: '#ecece7', border: '#ebebe8', text: '#434341', muted: '#6f726c', track: '#ecece7', grid: '#f0f0ed', axis: '#71736e', tip: '#fbfbf8', accent: '#9a6614', primary: '#9a6614', primaryHover: '#865811', onPrimary: '#ffffff', green: '#4f8a4a', red: '#b5523f', yellow: '#735616', orange: '#904718', blue: '#365e8c' },
   },
   {
     id: 'paper',
     name: 'Paper',
-    description: "Warm white or soft charcoal, with blue buttons",
-    dark: { bg: '#191919', card: '#202020', hover: '#2a2a2a', border: '#2f2f2f', text: '#e6e6e4', muted: '#9b9b98', track: '#2a2a2a', grid: '#2b2b2b', axis: '#8f8f8c', tip: '#252525', accent: '#529cca', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#7bb76e', red: '#e68774', yellow: '#d5aa5f', orange: '#e2a076', blue: '#7fb6d8' },
-    light: { bg: '#f7f6f3', card: '#ffffff', hover: '#efeeea', border: '#e6e5e1', text: '#37352f', muted: '#6c6b66', track: '#efeeea', grid: '#ecebe7', axis: '#6c6b66', tip: '#ffffff', accent: '#1d76d1', primary: '#1d76d1', primaryHover: '#1767ba', onPrimary: '#ffffff', green: '#397e28', red: '#c04732', yellow: '#7c5400', orange: '#994413', blue: '#185ca3' },
+    description: "Warm white or soft charcoal, with clay buttons",
+    dark: { bg: '#191919', card: '#202020', hover: '#2a2a2a', border: '#2b2b2b', text: '#c1c1bf', muted: '#8e8e8b', track: '#2a2a2a', grid: '#282827', axis: '#898986', tip: '#252525', accent: '#e0875f', primary: '#d9774f', primaryHover: '#e48a63', onPrimary: '#1c1c1d', green: '#7bb76e', red: '#e68774', yellow: '#d5aa5f', orange: '#e2a076', blue: '#7fb6d8' },
+    light: { bg: '#f7f6f3', card: '#ffffff', hover: '#efeeea', border: '#efefee', text: '#474540', muted: '#747370', track: '#efeeea', grid: '#f4f4f3', axis: '#767572', tip: '#ffffff', accent: '#b9532f', primary: '#b9532f', primaryHover: '#a24625', onPrimary: '#ffffff', green: '#397e28', red: '#c04732', yellow: '#7c5400', orange: '#994413', blue: '#185ca3' },
     chart: {
-      dark: ['#559fda', '#a75245', '#a985d1', '#477f3b', '#09aeae', '#986106', '#d0799c', '#5c68b1', '#a9993b'],
-      light: ['#559fda', '#9a463a', '#a985d1', '#3c732f', '#09aeae', '#8c5500', '#d0799c', '#515ca4', '#a9993b'],
+      dark: ['#69a0ce', '#b77266', '#a78cc7', '#699560', '#4cabab', '#a97d47', '#c7829d', '#7783bd', '#a79b57'],
+      light: ['#669dca', '#af6b60', '#a488c3', '#638e59', '#48a8a7', '#a27645', '#c37f99', '#707cb6', '#a49854'],
     },
   },
   {
     id: 'harbour',
     name: 'Harbour',
-    description: "Cool white or deep navy, with violet buttons",
-    dark: { bg: '#0b1526', card: '#111f35', hover: '#172840', border: '#22344f', text: '#e7ecf3', muted: '#9aa8bc', track: '#172840', grid: '#1a2b44', axis: '#8c9bb0', tip: '#14243c', accent: '#9a95ff', primary: '#635bff', primaryHover: '#544cf0', onPrimary: '#ffffff', green: '#4dbc92', red: '#e68488', yellow: '#e1b458', orange: '#ec9564', blue: '#7cb0ff' },
-    light: { bg: '#f6f9fc', card: '#ffffff', hover: '#edf2f7', border: '#e0e6ed', text: '#1a1f36', muted: '#566079', track: '#e9eef4', grid: '#e6ebf1', axis: '#5f6b84', tip: '#ffffff', accent: '#635bff', primary: '#635bff', primaryHover: '#5249e6', onPrimary: '#ffffff', green: '#008154', red: '#c34652', yellow: '#825600', orange: '#9c4117', blue: '#2758b8' },
+    description: "Cool white or deep navy, with sea-teal buttons",
+    dark: { bg: '#0b1526', card: '#111f35', hover: '#172840', border: '#1d2b40', text: '#b9c0c9', muted: '#7f8da2', track: '#172840', grid: '#1a273d', axis: '#7a899e', tip: '#14243c', accent: '#4cc4b9', primary: '#2bb3a8', primaryHover: '#3fc3b7', onPrimary: '#0b1526', green: '#4dbc92', red: '#e68488', yellow: '#e1b458', orange: '#ec9564', blue: '#7cb0ff' },
+    light: { bg: '#f6f9fc', card: '#ffffff', hover: '#edf2f7', border: '#eeeef0', text: '#414458', muted: '#6b7389', track: '#edf2f7', grid: '#f3f3f5', axis: '#6b758d', tip: '#ffffff', accent: '#0e7c86', primary: '#0e7c86', primaryHover: '#0b6a73', onPrimary: '#ffffff', green: '#008154', red: '#c34652', yellow: '#825600', orange: '#9c4117', blue: '#2758b8' },
     chart: {
-      dark: ['#5f5fc8', '#00b789', '#647a00', '#d76cb7', '#9e5f00', '#00a5ec', '#b93c50', '#ee705e', '#0082a8'],
-      light: ['#5552bb', '#00b789', '#596e00', '#d76cb7', '#915300', '#00a5ec', '#ab2e45', '#ee705e', '#00769b'],
+      dark: ['#797ece', '#4ab18d', '#7e9147', '#cb7bb1', '#ae7c46', '#48a5db', '#c4666f', '#dc7d6e', '#4c95b3'],
+      light: ['#7377c6', '#46ae8a', '#778946', '#c778ae', '#a67445', '#44a1d8', '#bd5f69', '#d87a6b', '#498ca9'],
     },
   },
   {
     id: 'forest',
     name: 'Forest',
     description: "Green-grey like Stevie's lake, with green buttons",
-    dark: { bg: '#141a16', card: '#1a221d', hover: '#212b25', border: '#2b3630', text: '#e8ede9', muted: '#9fb0a4', track: '#212b25', grid: '#25302a', axis: '#8fa094', tip: '#1e2721', accent: '#8fbf7a', primary: '#8fbf7a', primaryHover: '#a3cc90', onPrimary: '#1c1c1d', green: '#7eb66b', red: '#e58870', yellow: '#cfaa5a', orange: '#e19f73', blue: '#87b5d2' },
-    light: { bg: '#f2f5f0', card: '#fbfcfa', hover: '#e9eee6', border: '#d9e1d5', text: '#1c241f', muted: '#57655b', track: '#e3e9df', grid: '#e0e7dc', axis: '#5f6d63', tip: '#fbfcfa', accent: '#3f7a3a', primary: '#3f7a3a', primaryHover: '#356a31', onPrimary: '#ffffff', green: '#3e7e23', red: '#c0482a', yellow: '#735717', orange: '#91451a', blue: '#2b6286' },
+    dark: { bg: '#141a16', card: '#1a221d', hover: '#212b25', border: '#252d28', text: '#bcc3be', muted: '#819186', track: '#212b25', grid: '#222a25', axis: '#7d8c81', tip: '#1e2721', accent: '#8fbf7a', primary: '#8fbf7a', primaryHover: '#a3cc90', onPrimary: '#1c1c1d', green: '#7eb66b', red: '#e58870', yellow: '#cfaa5a', orange: '#e19f73', blue: '#87b5d2' },
+    light: { bg: '#f2f5f0', card: '#fbfcfa', hover: '#e9eee6', border: '#ebecea', text: '#3f4541', muted: '#68746b', track: '#e9eee6', grid: '#f0f1ef', axis: '#6a766e', tip: '#fbfcfa', accent: '#3f7a3a', primary: '#3f7a3a', primaryHover: '#356a31', onPrimary: '#ffffff', green: '#3e7e23', red: '#c0482a', yellow: '#735717', orange: '#91451a', blue: '#2b6286' },
     chart: {
-      dark: ['#63ac66', '#007aa9', '#bb912b', '#a54c72', '#d97c5b', '#755eaf', '#00b1a2', '#6f7800', '#7a93e5'],
-      light: ['#63ac66', '#006e9c', '#bb912b', '#984067', '#d97c5b', '#6952a2', '#00b1a2', '#646d00', '#7a93e5'],
+      dark: ['#73aa74', '#4c91b6', '#b5954f', '#b56d8a', '#ce856c', '#8b7bbc', '#4aada1', '#868f47', '#8297d7'],
+      light: ['#6fa671', '#4988ad', '#b2924c', '#ae6783', '#ca8268', '#8474b4', '#47aa9e', '#7e8745', '#7f93d3'],
     },
   },
 ];

@@ -321,25 +321,28 @@ export function TransactionList({
 
   const [editingPartialPay, setEditingPartialPay] = useState<string | null>(null);
   const [partialPayInput, setPartialPayInput] = useState('');
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   /** Phones: the purchase whose sheet is open */
   const [sheetId, setSheetId] = useState<string | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
 
-  const confirmDeleteTransaction = async () => {
-    if (!deleteTargetId) return;
-    setDeleteBusy(true);
+  const removeTransaction = async (id: string) => {
+    const txn = allTransactions.find((t) => t.id === id);
+    const ok = await dialogs.confirm({
+      title: 'Remove transaction',
+      body: txn
+        ? <>“{txn.description}” (<span className="money">{formatTxnAmount(txn.amount, txn.isCredit)}</span>) will be permanently removed.</>
+        : 'This transaction will be permanently removed.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
-      await deleteDoc(doc(db, 'households', householdId, 'transactions', deleteTargetId));
-      setDeleteTargetId(null);
+      await deleteDoc(doc(db, 'households', householdId, 'transactions', id));
       fetchTransactions();
       onUpdate();
       dialogs.notify('Purchase removed');
     } catch (err) {
       console.error('Delete transaction error:', err);
       dialogs.notify('Couldn’t remove that. Try again.');
-    } finally {
-      setDeleteBusy(false);
     }
   };
 
@@ -995,7 +998,7 @@ export function TransactionList({
                     type="button"
                     className="btn-icon-delete"
                     title="Remove transaction"
-                    onClick={() => setDeleteTargetId(txn.id)}
+                    onClick={() => void removeTransaction(txn.id)}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6" />
@@ -1125,44 +1128,11 @@ export function TransactionList({
               if (st !== status || st === 'partial') void updateStatus(txn.id, txn.description, st);
             }}
             onNote={() => { setSheetId(null); setNoteTargetId(txn.id); }}
-            onRemove={() => { setSheetId(null); setDeleteTargetId(txn.id); }}
+            onRemove={() => { setSheetId(null); void removeTransaction(txn.id); }}
           />
         );
       })()}
       <TagTotalsWindow open={showTags} txns={allTransactions} onPick={(t) => setSearch(`#${t}`)} onClose={() => setShowTags(false)} />
-      {(() => {
-        const deleteTxn = deleteTargetId ? allTransactions.find((t) => t.id === deleteTargetId) : null;
-        return (
-          <Modal
-            open={deleteTargetId !== null}
-            onClose={() => !deleteBusy && setDeleteTargetId(null)}
-            title="Remove transaction"
-            closeOnBackdropClick={!deleteBusy}
-            showCloseButton={!deleteBusy}
-          >
-            <ModalBodyPanel>
-              <p className="modal-confirm-detail">
-                {deleteTxn
-                  ? <>“{deleteTxn.description}” (<span className="money">{formatTxnAmount(deleteTxn.amount, deleteTxn.isCredit)}</span>) will be permanently removed.</>
-                  : 'This transaction will be permanently removed.'}
-              </p>
-            </ModalBodyPanel>
-            <div className="edit-card-panel-actions">
-              <button type="button" className="btn" disabled={deleteBusy} onClick={() => setDeleteTargetId(null)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-destructive"
-                disabled={deleteBusy}
-                onClick={() => void confirmDeleteTransaction()}
-              >
-                {deleteBusy ? 'Removing…' : 'Remove'}
-              </button>
-            </div>
-          </Modal>
-        );
-      })()}
     </div>
   );
 }

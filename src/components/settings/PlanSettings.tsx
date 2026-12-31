@@ -22,6 +22,7 @@ import { hasHistory, segmentOn, typedRows } from '../../lib/payHistory';
 import { IncomeChangeModal } from './IncomeChangeModal';
 import { incomeInMonth } from '../views/data';
 import { todayIso } from '../../lib/cycle';
+import { SectionHead } from '../ui/SectionHead';
 
 /** The month before a 'YYYY-MM' month */
 function prevMonth(key: string): string {
@@ -406,23 +407,20 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
     <>
           {part === 'income' && (<>
           {/* Income Section */}
-          <div className="section-head">
-            <div className="section-head-text">
-              <h2 className="mappings-page-section-title">Income</h2>
-              <p className="hint">
-                Take-home income per person, for the surplus on the dashboard. Upload a paystub to work it out
-                cheque by cheque, with CPP and EI stopping once they're maxed out.
-              </p>
-            </div>
-            <div className="section-head-action income-head-actions">
-              <button type="button" className="btn btn-sm" onClick={() => setPaystubFor(null)}>
-                Upload paystub
-              </button>
-              <button type="button" className="btn btn-sm" onClick={openAddIncome}>
-                Add income
-              </button>
-            </div>
-          </div>
+          <SectionHead
+            title="Income"
+            hint="Take-home income per person, for the surplus on the dashboard. Upload a paystub to work it out cheque by cheque, with CPP and EI stopping once they're maxed out."
+            action={
+              <div className="section-head-action income-head-actions">
+                <button type="button" className="btn btn-sm" onClick={() => setPaystubFor(null)}>
+                  Upload paystub
+                </button>
+                <button type="button" className="btn btn-sm" onClick={openAddIncome}>
+                  Add income
+                </button>
+              </div>
+            }
+          />
 
           <div className="table-wrapper">
             <table className="transactions-table mappings-income-table">
@@ -465,17 +463,15 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
 
           {part === 'bills' && (<>
           {/* Fixed Expenses Section */}
-          <div className="section-head">
-            <div className="section-head-text">
-              <h2 className="mappings-page-section-title">Fixed expenses</h2>
-              <p className="hint">
-                Bills paid outside your cards, like rent and utilities. Counted in your spending.
-              </p>
-            </div>
-            <button type="button" className="btn btn-sm section-head-action" onClick={openAddExpense}>
-              Add expense
-            </button>
-          </div>
+          <SectionHead
+            title="Fixed expenses"
+            hint="Bills paid outside your cards, like rent and utilities. Counted in your spending."
+            action={
+              <button type="button" className="btn btn-sm section-head-action" onClick={openAddExpense}>
+                Add expense
+              </button>
+            }
+          />
 
           <div className="table-wrapper">
             <table className="transactions-table fixed-expenses-table bills-table">
@@ -525,22 +521,20 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
           </div>
 
           {/* Budget Section */}
-          <div className="section-head">
-            <div className="section-head-text">
-              <h2 className="mappings-page-section-title">Budget</h2>
-              <p className="hint">
-                Monthly limits per category, marked on the dashboard.
-              </p>
-            </div>
-            <button type="button" className="btn btn-sm section-head-action" onClick={() => {
-              setAddingBudget(true);
-              setBudgetCategory('');
-              setBudgetAmount('');
-              setBudgetError('');
-            }}>
-              Add budget
-            </button>
-          </div>
+          <SectionHead
+            title="Budget"
+            hint="Monthly limits per category, marked on the dashboard."
+            action={
+              <button type="button" className="btn btn-sm section-head-action" onClick={() => {
+                setAddingBudget(true);
+                setBudgetCategory('');
+                setBudgetAmount('');
+                setBudgetError('');
+              }}>
+                Add budget
+              </button>
+            }
+          />
 
           <div className="table-wrapper">
             <table className="transactions-table fixed-expenses-table budget-table">
@@ -727,7 +721,7 @@ export function PlanSettings({ householdId, part }: SettingsProps & { part: 'inc
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editingBudgetId && (
-            <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { const id = editingBudgetId; setEditingBudgetId(null); void removeBudget(id); }}>
+            <button type="button" className="btn btn-remove" onClick={() => { const id = editingBudgetId; setEditingBudgetId(null); void removeBudget(id); }}>
               Remove
             </button>
           )}

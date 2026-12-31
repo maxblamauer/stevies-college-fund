@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTheme } from '../ThemeContext';
 import { BUTTON_SHAPES, FONTS, SCHEMES, ensureFontLoaded, type FontId } from '../lib/appearance';
+import { SectionHead } from './ui/SectionHead';
 
 /** Classic's chart colours, for its preview */
 const CLASSIC_BARS = ['#7a8ee0', '#d48a3a', '#4da36a', '#d46a6a', '#b76ad4'];
@@ -16,8 +17,7 @@ export function ThemeSettings() {
 
   return (
     <section className="theme-settings" aria-labelledby="theme-settings-title">
-      <h2 id="theme-settings-title" className="mappings-page-section-title">Appearance</h2>
-      <p className="hint">Saved on this device.</p>
+      <SectionHead id="theme-settings-title" title="Appearance" hint="Saved on this device." />
 
       <div className="ap-panel">
         <div className="ap-row ap-row--wide">

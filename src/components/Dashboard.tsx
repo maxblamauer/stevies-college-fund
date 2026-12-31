@@ -551,23 +551,25 @@ export function Dashboard({
   /** The palette's chart color: the one accent in every single-series chart. */
   const chartAccent = appearance.chart[theme];
 
+  /** The overview charts wear the scheme's own surfaces and text, like the rest of the page */
+  const tk = appearance.scheme[theme];
   const nivoTheme = {
-    text: { fill: isDark ? '#ededed' : '#1f1f1d' },
+    text: { fill: tk.text },
     tooltip: {
       container: {
-        background: isDark ? '#262627' : '#fbfbf8',
-        border: `1px solid ${isDark ? '#333334' : '#dcdcd5'}`,
+        background: tk.tip,
+        border: `1px solid ${tk.border}`,
         borderRadius: '8px',
-        color: isDark ? '#ededed' : '#1f1f1d',
+        color: tk.text,
         fontSize: '13px',
         fontFamily: 'var(--font-ui)',
         boxShadow: isDark ? '0 4px 12px rgba(0,0,0,0.4)' : '0 4px 12px rgba(0,0,0,0.08)',
       },
     },
-    grid: { line: { stroke: isDark ? '#2e2e2f' : '#e4e4de' } },
+    grid: { line: { stroke: tk.grid } },
     axis: {
-      ticks: { text: { fill: isDark ? '#8a8a8a' : '#6b6e67', fontSize: 11, fontFamily: 'var(--font-figures)' } },
-      legend: { text: { fill: isDark ? '#8a8a8a' : '#6b6e67', fontSize: 11, fontFamily: 'var(--font-ui)' } },
+      ticks: { text: { fill: tk.axis, fontSize: 11, fontFamily: 'var(--font-figures)' } },
+      legend: { text: { fill: tk.axis, fontSize: 11, fontFamily: 'var(--font-ui)' } },
     },
     labels: { text: { fill: '#ffffff', fontSize: 11, fontWeight: 600, fontFamily: 'var(--font-ui)' } },
     crosshair: {
@@ -1490,9 +1492,10 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
         {ended && (
           <>
             {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
+            {/* One primary at a time: Review leads until nothing is left, then Close takes over */}
             <button
               type="button"
-              className="btn btn-sm btn-save"
+              className={`btn btn-sm${toReview > 0 ? '' : ' btn-save'}`}
               disabled={toReview > 0 || closing}
               title={toReview > 0 ? 'Confirm every purchase first' : undefined}
               onClick={close}

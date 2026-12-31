@@ -2965,35 +2965,6 @@ tr:hover {
   margin-left: 6px;
 }
 
-.table-wrapper .mapping-cell-actions .btn-xs.btn-destructive,
-.mappings-card-group > .statements-table .mapping-cell-actions .btn-xs.btn-destructive,
-.transactions-table.fixed-expenses-table .mapping-cell-actions .btn-xs.btn-destructive {
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.15s ease;
-}
-
-.table-wrapper .mapping-cell-actions .btn-xs.btn-destructive:hover:not(:disabled),
-.mappings-card-group > .statements-table .mapping-cell-actions .btn-xs.btn-destructive:hover:not(:disabled) {
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.22);
-  transform: translateY(-1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .table-wrapper .mapping-cell-actions .btn-xs.btn-destructive,
-  .mappings-card-group > .statements-table .mapping-cell-actions .btn-xs.btn-destructive {
-    transition-duration: 0.01ms;
-  }
-
-  .table-wrapper .mapping-cell-actions .btn-xs.btn-destructive:hover:not(:disabled),
-  .mappings-card-group > .statements-table .mapping-cell-actions .btn-xs.btn-destructive:hover:not(:disabled) {
-    transform: none;
-  }
-}
-
 .edit-card-panel-fields {
   display: flex;
   flex-direction: column;

@@ -96,7 +96,7 @@ export function PurchaseSheet(p: PurchaseSheetProps) {
             <StickyNote size={16} aria-hidden />
             <span>{p.note || p.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}</span>
           </button>
-          <button type="button" className="btn btn-destructive purchase-sheet-action" onClick={p.onRemove}>
+          <button type="button" className="btn btn-remove purchase-sheet-action" onClick={p.onRemove}>
             <Trash2 size={16} aria-hidden />
             <span>Remove purchase</span>
           </button>

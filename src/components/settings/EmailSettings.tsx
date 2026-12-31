@@ -6,6 +6,7 @@ import { summaryErrorText } from './shared';
 import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db, functions } from '../../firebase';
 import { DEFAULT_LARGE_PURCHASE, wantsEmail, type EmailKind } from '../../lib/emailPrefs';
+import { SectionHead } from '../ui/SectionHead';
 
 interface Member { id: string; name: string; emails?: Record<string, boolean> }
 
@@ -170,8 +171,7 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
 
   return (
     <>
-      <h2 className="mappings-page-section-title">Emails</h2>
-      <p className="hint">Each person picks their own. Your switch is on the right.{error && <span className="email-settings-error"> {error}</span>}</p>
+      <SectionHead title="Emails" hint={<>Each person picks their own. Your switch is on the right.{error && <span className="email-settings-error"> {error}</span>}</>} />
       {SECTIONS.map((sec) => (
         <section key={sec.title} className="email-section">
           <h3 className="email-section-title">{sec.title}</h3>

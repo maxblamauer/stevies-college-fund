@@ -1,36 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useDialogs } from '../ui/dialogContext';
 import { asMonthBasis } from '../../lib/spendingMonth';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { FilterSelect } from '../ui/FilterSelect';
-import { Modal, ModalBodyPanel } from '../ui/Modal';
 import { ThemeSettings } from '../ThemeSettings';
 
 import { type SettingsProps } from './shared';
+import { SectionHead } from '../ui/SectionHead';
 
 
 
 export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
   const dialogs = useDialogs();
   const [yearBusy, setYearBusy] = useState<string | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [memberCount, setMemberCount] = useState(0);
-
-  // Fetch member count when delete modal opens
-  useEffect(() => {
-    if (!showDeleteConfirm || !householdId) return;
-    getDocs(collection(db, 'households', householdId, 'members')).then((snap) => {
-      setMemberCount(snap.size);
+  /** Delete account: count the household first, so the confirm can warn when others share it */
+  const askDeleteAccount = async () => {
+    let members = 0;
+    try { members = householdId ? (await getDocs(collection(db, 'households', householdId, 'members'))).size : 0; } catch { /* the warning is extra; go on without it */ }
+    const ok = await dialogs.confirm({
+      title: 'Delete account',
+      body: (
+        <>
+          This permanently removes all your household data, statements, transactions and settings. It can’t be undone.
+          {members > 1 && <><br /><br /><strong>Your household has {members} members.</strong> Deleting removes the shared data for everyone in it.</>}
+        </>
+      ),
+      confirmLabel: 'Delete account',
+      destructive: true,
     });
-  }, [showDeleteConfirm, householdId]);
+    if (ok) onDeleteAccount();
+  };
 
   return (
     <>
           <ThemeSettings />
 
           {/* Preferences */}
-          <h2 className="mappings-page-section-title">Preferences</h2>
+          <SectionHead title="Preferences" />
           <div className="table-wrapper">
             <table className="transactions-table fixed-expenses-table">
               <thead>
@@ -77,10 +84,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
           {/* Year-end Section */}
           {availableYears.length > 0 && (
             <>
-              <h2 className="mappings-page-section-title">Year-end</h2>
-              <p className="hint">
-                Closed years are read-only. You can reopen one any time.
-              </p>
+              <SectionHead title="Year-end" hint="Closed years are read-only. You can reopen one any time." />
               <div className="table-wrapper">
                 <table className="transactions-table fixed-expenses-table">
                   <thead>
@@ -128,8 +132,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
           )}
 
           {/* Account Section */}
-          <h2 className="mappings-page-section-title">Account</h2>
-          <p className="hint">Signed in as {userName}.</p>
+          <SectionHead title="Account" hint={<>Signed in as {userName}.</>} />
 
           <div className="table-wrapper">
             <table className="transactions-table fixed-expenses-table">
@@ -184,44 +187,12 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
               Permanently delete your account and its data. This can't be undone.
             </p>
             <div className="danger-card-actions">
-              <button type="button" className="btn btn-xs btn-destructive" onClick={() => setShowDeleteConfirm(true)}>
+              <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteAccount()}>
                 Delete account
               </button>
             </div>
           </div>
 
-      <Modal
-        open={showDeleteConfirm}
-        onClose={() => setShowDeleteConfirm(false)}
-        title="Delete account"
-        description="This action cannot be undone. All your data will be permanently deleted."
-      >
-        <ModalBodyPanel>
-          <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--text-muted)' }}>
-            Are you sure you want to delete your account? This will permanently remove all your household data, statements, transactions, and settings.
-          </p>
-          {memberCount > 1 && (
-            <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--red)', fontWeight: 600 }}>
-              Warning: Your household has {memberCount} members. Deleting will remove all shared data for everyone in the household.
-            </p>
-          )}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-xs" onClick={() => setShowDeleteConfirm(false)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs btn-destructive"
-              onClick={() => {
-                setShowDeleteConfirm(false);
-                onDeleteAccount();
-              }}
-            >
-              Delete account
-            </button>
-          </div>
-        </ModalBodyPanel>
-      </Modal>
 
     </>
   );

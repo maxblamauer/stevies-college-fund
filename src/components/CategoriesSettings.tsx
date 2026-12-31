@@ -7,6 +7,7 @@ import type { CustomCategory } from '../types';
 import { useDialogs } from './ui/dialogContext';
 import { Modal, ModalBodyPanel } from './ui/Modal';
 import { RowActions } from './ui/RowActions';
+import { SectionHead } from './ui/SectionHead';
 
 const OWN_GROUP = '';
 
@@ -26,7 +27,6 @@ export function CategoriesSettings({
   const dialogs = useDialogs();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState<CustomCategory | null>(null);
 
   const save = async (next: CustomCategory[]) => {
     setSaving(true);
@@ -73,24 +73,29 @@ export function CategoriesSettings({
     if (await save(next)) { setEditing(null); dialogs.notify(isNew ? `${entry.name} added` : `${entry.name} saved`); }
   };
 
-  const confirmRemove = async () => {
-    if (!removing) return;
-    if (await save(categories.filter((c) => c.name !== removing.name))) { setRemoving(null); dialogs.notify(`${removing.name} removed`); }
+  const remove = async (c: CustomCategory) => {
+    const ok = await dialogs.confirm({
+      title: 'Remove category',
+      body: `${c.name} won't be offered for new transactions. Transactions already in it keep the label until you change them.`,
+      confirmLabel: 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
+    if (await save(categories.filter((x) => x.name !== c.name))) dialogs.notify(`${c.name} removed`);
+    else dialogs.notify('Couldn’t remove that. Try again.');
   };
 
   return (
     <>
-      <div className="section-head">
-        <div className="section-head-text">
-          <h2 className="mappings-page-section-title">Categories</h2>
-          <p className="hint">
-            Your own categories, alongside the built-in ones.
-          </p>
-        </div>
-        <button type="button" className="btn btn-sm section-head-action" onClick={openAdd}>
-          Add category
-        </button>
-      </div>
+      <SectionHead
+        title="Categories"
+        hint="Your own categories, alongside the built-in ones."
+        action={
+          <button type="button" className="btn btn-sm section-head-action" onClick={openAdd}>
+            Add category
+          </button>
+        }
+      />
 
       <div className="table-wrapper">
         <table className="transactions-table mappings-categories-table">
@@ -163,7 +168,7 @@ export function CategoriesSettings({
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editing !== null && editing !== 'new' && (
-            <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { const c = editing; setEditing(null); setRemoving(c); }}>
+            <button type="button" className="btn btn-remove" onClick={() => { const c = editing; setEditing(null); void remove(c); }}>
               Remove
             </button>
           )}
@@ -171,19 +176,6 @@ export function CategoriesSettings({
           <button type="button" className="btn btn-save" disabled={saving} onClick={() => void submit()}>
             {editing === 'new' ? 'Add category' : 'Save changes'}
           </button>
-        </div>
-        {error && <p className="login-error household-inline-error edit-card-panel-error">{error}</p>}
-      </Modal>
-
-      <Modal
-        open={removing !== null}
-        onClose={() => setRemoving(null)}
-        title="Remove category"
-        description={removing ? `${removing.name} won't be offered for new transactions. Transactions already in it keep the label until you change them.` : ''}
-      >
-        <div className="edit-card-panel-actions">
-          <button type="button" className="btn" onClick={() => setRemoving(null)}>Cancel</button>
-          <button type="button" className="btn btn-destructive" disabled={saving} onClick={() => void confirmRemove()}>Remove</button>
         </div>
         {error && <p className="login-error household-inline-error edit-card-panel-error">{error}</p>}
       </Modal>

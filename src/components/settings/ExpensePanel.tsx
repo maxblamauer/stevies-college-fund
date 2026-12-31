@@ -82,7 +82,7 @@ export function ExpensePanel({ e, onClose, onEdit, onRemove }: Props) {
       </div>
 
       <div className="pay-panel-foot">
-        <button type="button" className="btn btn-xs pay-remove" onClick={onRemove}>Remove {e.label}</button>
+        <button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {e.label}</button>
       </div>
     </Modal>
   );

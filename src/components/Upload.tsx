@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { isPayment } from '../lib/payments';
 import type { ReactNode } from 'react';
 import { useDropzone } from 'react-dropzone';
@@ -73,13 +73,11 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   const [selectedProfileId, setSelectedProfileId] = useState('');
   // Re-check: read an uploaded statement's PDF again with today's parser
   const [recheckTarget, setRecheckTarget] = useState<StatementInfo | null>(null);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   /** The statement whose Manage dialog is open: Re-check and Remove live there */
   const [managing, setManaging] = useState<StatementInfo | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [expandedUploadGroups, setExpandedUploadGroups] = useState<Set<string>>(new Set());
+  /** Card groups the person has folded away; every group starts open, new ones included */
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [uploadModalCardId, setUploadModalCardId] = useState<string | null>(null);
-  const uploadAccordionInitForHouseholdRef = useRef<string | null>(null);
   /** Manual expand/collapse of year groups, keyed `${groupKey}:${year}` */
   const [yearToggles, setYearToggles] = useState<Map<string, boolean>>(new Map());
 
@@ -98,36 +96,11 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
   }, [householdId]);
 
   useEffect(() => {
+    // Loading from Firestore: the state is set once the reads come back, not during the effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchStatements();
     fetchCardProfiles();
   }, [fetchStatements, fetchCardProfiles]);
-
-  useEffect(() => {
-    uploadAccordionInitForHouseholdRef.current = null;
-    setExpandedUploadGroups(new Set());
-  }, [householdId]);
-
-  useEffect(() => {
-    if (cardProfiles.length === 0) return;
-    if (uploadAccordionInitForHouseholdRef.current !== householdId) {
-      uploadAccordionInitForHouseholdRef.current = householdId;
-      const next = new Set<string>(cardProfiles.map((p) => p.id!).filter(Boolean));
-      if (statements.some((s) => !s.cardProfileId)) next.add('__general__');
-      setExpandedUploadGroups(next);
-      return;
-    }
-    setExpandedUploadGroups((prev) => {
-      let changed = false;
-      const next = new Set(prev);
-      for (const p of cardProfiles) {
-        if (p.id && !next.has(p.id)) { next.add(p.id); changed = true; }
-      }
-      if (statements.some((s) => !s.cardProfileId) && !next.has('__general__')) {
-        next.add('__general__'); changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [householdId, cardProfiles, statements]);
 
   const onDrop = useCallback(
     async (files: File[]) => {
@@ -291,35 +264,31 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
     [onUploaded, householdId, fetchStatements, selectedProfileId, cardProfiles, dialogs]
   );
 
-  const deletingLive = statements.find((x) => x.id === deleteTargetId)?.status === 'in-progress';
-  const deleteDetailLine = useMemo(() => {
-    if (!deleteTargetId) return '';
-    const s = statements.find((x) => x.id === deleteTargetId);
-    if (!s) return 'This statement and all of its transactions will be permanently removed.';
-    if (s.status === 'in-progress') {
-      return 'Every purchase added from alerts this cycle is deleted and won\'t come back. Only do this if they\'re wrong.';
-    }
-    const r = reconcileBillingPeriod(s.periodStart, s.periodEnd);
-    return `"${s.filename}" (${formatPeriod(r.periodStart, r.periodEnd)}) and all of its transactions will be permanently removed.`;
-  }, [deleteTargetId, statements]);
-
-  const confirmDeleteStatement = async () => {
-    if (!deleteTargetId) return;
-    setDeleteBusy(true);
+  const removeStatement = async (id: string) => {
+    const st = statements.find((x) => x.id === id);
+    const live = st?.status === 'in-progress';
+    const detail = !st
+      ? 'This statement and all of its transactions will be permanently removed.'
+      : live
+        ? 'Every purchase added from alerts this cycle is deleted and won\'t come back. Only do this if they\'re wrong.'
+        : (() => { const r = reconcileBillingPeriod(st.periodStart, st.periodEnd); return `"${st.filename}" (${formatPeriod(r.periodStart, r.periodEnd)}) and all of its transactions will be permanently removed.`; })();
+    const ok = await dialogs.confirm({
+      title: live ? 'Remove the in-progress statement?' : 'Remove statement',
+      body: `${detail} This can’t be undone.`,
+      confirmLabel: live ? 'Delete purchases' : 'Remove',
+      destructive: true,
+    });
+    if (!ok) return;
     try {
-      const id = deleteTargetId;
       const txns = await transactionsOfStatements(db, householdId, [id]);
       await deleteAll(db, txns.map((d) => d.ref));
       await deleteDoc(doc(db, 'households', householdId, 'statements', id));
-      setDeleteTargetId(null);
       await fetchStatements();
       onUploaded();
       dialogs.notify('Statement removed');
     } catch (err) {
       console.error('Delete statement error:', err);
       dialogs.notify('Couldn’t remove that statement. Try again.');
-    } finally {
-      setDeleteBusy(false);
     }
   };
 
@@ -448,7 +417,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
           };
 
           const toggleGroup = (key: string) => {
-            setExpandedUploadGroups((prev) => {
+            setCollapsedGroups((prev) => {
               const next = new Set(prev);
               if (next.has(key)) next.delete(key); else next.add(key);
               return next;
@@ -459,7 +428,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
             <>
               {cardProfiles.map((profile) => {
                 const stmts = byCard.get(profile.id!) || [];
-                const isExpanded = expandedUploadGroups.has(profile.id!);
+                const isExpanded = !collapsedGroups.has(profile.id!);
                 return (
                   <div key={profile.id} className="mappings-card-group">
                     <div className="mappings-card-group-head">
@@ -504,9 +473,9 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                     type="button"
                     className="mappings-card-group-header"
                     onClick={() => toggleGroup('__general__')}
-                    aria-expanded={expandedUploadGroups.has('__general__')}
+                    aria-expanded={!collapsedGroups.has('__general__')}
                   >
-                    <span className="mappings-card-group-chevron" data-expanded={expandedUploadGroups.has('__general__')}>
+                    <span className="mappings-card-group-chevron" data-expanded={!collapsedGroups.has('__general__')}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="9 6 15 12 9 18" />
                       </svg>
@@ -514,7 +483,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
                     <span className="mappings-card-group-label">Other Statements</span>
                     <span className="mappings-card-group-count">{ungrouped.length} statement{ungrouped.length !== 1 ? 's' : ''}</span>
                   </button>
-                  {expandedUploadGroups.has('__general__') && (
+                  {!collapsedGroups.has('__general__') && (
                     <table className="statements-table">
                       <thead>
                         <tr><th>Date</th><th>Period</th><th>Balance</th><th>File</th><th></th></tr>
@@ -555,7 +524,7 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
             )}
             <div className="edit-card-panel-actions">
               {m && (
-                <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { setManaging(null); setDeleteTargetId(m.id); }}>
+                <button type="button" className="btn btn-remove" onClick={() => { setManaging(null); void removeStatement(m.id); }}>
                   Remove
                 </button>
               )}
@@ -630,32 +599,6 @@ export function Upload({ onUploaded, householdId, closedYears, selectedYear, mon
             <button type="button" className="btn" onClick={closeUploadModal}>Cancel</button>
           </div>
         )}
-      </Modal>
-
-      <Modal
-        open={deleteTargetId !== null}
-        onClose={() => !deleteBusy && setDeleteTargetId(null)}
-        title={deletingLive ? 'Remove the in-progress statement?' : 'Remove statement'}
-        description="This can't be undone."
-        closeOnBackdropClick={!deleteBusy}
-        showCloseButton={!deleteBusy}
-      >
-        <ModalBodyPanel>
-          <p className="modal-confirm-detail">{deleteDetailLine}</p>
-        </ModalBodyPanel>
-        <div className="edit-card-panel-actions">
-          <button type="button" className="btn" disabled={deleteBusy} onClick={() => setDeleteTargetId(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-destructive"
-            disabled={deleteBusy}
-            onClick={() => void confirmDeleteStatement()}
-          >
-            {deleteBusy ? 'Deleting…' : deletingLive ? 'Delete purchases' : 'Remove'}
-          </button>
-        </div>
       </Modal>
     </div>
   );

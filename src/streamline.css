@@ -307,9 +307,6 @@
 .purchase-sheet-choice:active { background: var(--bg-hover); }
 .purchase-sheet-choice:disabled { cursor: default; opacity: 0.6; }
 .purchase-sheet-actions { display: flex; flex-direction: column; gap: 8px; }
-.purchase-sheet-action.btn-destructive { background: transparent; border-color: var(--border); color: var(--red); }
-.purchase-sheet-action.btn-destructive:hover:not(:disabled),
-.purchase-sheet-action.btn-destructive:active { background: color-mix(in srgb, var(--red) 12%, transparent); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
 .purchase-sheet-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 15px; }
 
 @media (max-width: 640px) {

@@ -13,6 +13,7 @@ import alertScriptTemplate from '../../../scripts/gmail-alerts.gs?raw';
 
 import { summaryErrorText, type SettingsProps } from './shared';
 import { RowActions } from '../ui/RowActions';
+import { SectionHead } from '../ui/SectionHead';
 
 /** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
 const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
@@ -419,22 +420,20 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
   return (
     <>
           {/* Card Profiles Section */}
-          <div className="section-head">
-            <div className="section-head-text">
-              <h2 className="mappings-page-section-title">Credit cards</h2>
-              <p className="hint">
-                How each card's statements are read.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm section-head-action"
-              onClick={startAddCard}
-              disabled={addCardStep !== 'idle'}
-            >
-              Add card
-            </button>
-          </div>
+          <SectionHead
+            title="Credit cards"
+            hint="How each card's statements are read."
+            action={
+              <button
+                type="button"
+                className="btn btn-sm section-head-action"
+                onClick={startAddCard}
+                disabled={addCardStep !== 'idle'}
+              >
+                Add card
+              </button>
+            }
+          />
 
           <div className="table-wrapper">
             <table className="transactions-table mappings-cards-table">
@@ -468,10 +467,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           </div>
 
           {/* Automatic purchases Section */}
-          <h2 className="mappings-page-section-title">Automatic purchases</h2>
-          <p className="hint">
-                Purchases from BMO alert emails show up as they happen. Your statement upload still checks them.
-              </p>
+          <SectionHead title="Automatic purchases" hint="Purchases from BMO alert emails show up as they happen. Your statement upload still checks them." />
           <div className="table-wrapper">
             <table className="transactions-table fixed-expenses-table">
               <thead>
@@ -563,7 +559,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           <p className="modal-note">To use another Gmail or start over, disconnect, then set it up again. The old script stops working right away.</p>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
-          <button type="button" className="btn pay-remove edit-card-panel-remove" disabled={alertBusy} onClick={async () => { setManagingAlerts(false); await disconnectAlerts(); }}>
+          <button type="button" className="btn btn-remove" disabled={alertBusy} onClick={async () => { setManagingAlerts(false); await disconnectAlerts(); }}>
             Disconnect
           </button>
           <button type="button" className="btn" onClick={() => setManagingAlerts(false)}>Cancel</button>
@@ -781,7 +777,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editingCardId && (
-            <button type="button" className="btn pay-remove edit-card-panel-remove" onClick={() => { const id = editingCardId; cancelEditCard(); void removeCard(id); }}>
+            <button type="button" className="btn btn-remove" onClick={() => { const id = editingCardId; cancelEditCard(); void removeCard(id); }}>
               Remove
             </button>
           )}

@@ -301,11 +301,7 @@ body {
   margin-bottom: 32px;
 }
 
-.theme-settings h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
+.theme-settings h2 { margin-bottom: 4px; }
 
 .theme-settings-lead {
   margin: 4px 0 16px;
@@ -578,6 +574,9 @@ body {
   gap: 16px;
 }
 .section-head-text { min-width: 0; }
+/* One size for every Settings section title (SectionHead), the hint a short step under it */
+.section-head .mappings-page-section-title { font-size: 20px; margin-bottom: 4px; }
+.section-head:not(:has(.hint)) .mappings-page-section-title { margin-bottom: 16px; }
 .section-head .hint { margin-bottom: 20px; }
 .section-head-action { flex: none; margin-bottom: 20px; }
 @media (max-width: 480px) {
@@ -592,15 +591,15 @@ body {
 
 .theme-settings { margin-bottom: 0; }
 
-/* Row actions: Remove is quiet until you mean it; the confirm in the modal is the solid red one */
-td .btn-destructive,
-.mapping-cell-actions .btn-destructive {
+/* Remove: the one quiet red button, used wherever something can be removed. The solid red
+   .btn-destructive is kept for the final confirm (Dialogs.tsx) only. */
+.btn.btn-remove {
   background: transparent;
   border-color: var(--border);
   color: var(--red);
 }
-td .btn-destructive:hover:not(:disabled),
-.mapping-cell-actions .btn-destructive:hover:not(:disabled) {
+.btn.btn-remove:hover:not(:disabled),
+.btn.btn-remove:active:not(:disabled) {
   background: color-mix(in srgb, var(--red) 12%, transparent);
   border-color: color-mix(in srgb, var(--red) 40%, transparent);
   color: var(--red);
@@ -1046,7 +1045,6 @@ td .btn-destructive:hover:not(:disabled),
 .pay-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .pay-entry-tag { color: var(--text-muted); font-size: 12px; }
 .pay-panel-foot { margin-top: auto; padding-top: 28px; }
-.pay-remove { color: var(--red); }
 
 @media (max-width: 640px) {
   .modal-panel.pay-panel { max-width: none; border-width: 0; }
@@ -1069,7 +1067,7 @@ select.household-input.is-placeholder { color: var(--text-muted); }
 select.household-input.is-placeholder option { color: var(--text); }
 
 /* A dialog's Remove sits on its own at the left, away from Save */
-.edit-card-panel-actions .edit-card-panel-remove { margin-right: auto; }
+.edit-card-panel-actions .btn-remove { margin-right: auto; }
 .expense-panel-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 /* Budget lines its limit up under the fixed expenses' amount */
 .transactions-table.fixed-expenses-table.budget-table .mapping-cell-meta { width: 60%; }

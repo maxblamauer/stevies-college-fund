@@ -93,7 +93,7 @@ export function PayPanel({ inc, onClose, onUploadPaystub, onEditStub, onChange, 
       </div>
 
       <div className="pay-panel-foot">
-        <button type="button" className="btn btn-xs pay-remove" onClick={onRemove}>Remove {inc.person}’s income</button>
+        <button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {inc.person}’s income</button>
       </div>
     </Modal>
   );
