@@ -9,7 +9,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const DAY_MS = 86_400_000;
 
 /** Too long after the cycle ended, a reminder is more noise than help */
-export const REMIND_WITHIN_DAYS = 7;
+const REMIND_WITHIN_DAYS = 7;
 
 export interface LiveCycle {
   periodStart: string;

@@ -93,7 +93,7 @@ export function longDate(iso: string): string {
 }
 
 /** Sum of values by key. */
-export function sumBy<T>(items: T[], key: (t: T) => string, value: (t: T) => number): Map<string, number> {
+function sumBy<T>(items: T[], key: (t: T) => string, value: (t: T) => number): Map<string, number> {
   const m = new Map<string, number>();
   for (const it of items) {
     const k = key(it);
@@ -422,7 +422,7 @@ export function runningTotal(txns: ViewTxn[], period: Period): number[] {
 
 /* ── Purchase sizes ── */
 
-export const SIZE_BUCKETS: { label: string; max: number }[] = [
+const SIZE_BUCKETS: { label: string; max: number }[] = [
   { label: 'Under $20', max: 20 },
   { label: '$20 to $50', max: 50 },
   { label: '$50 to $100', max: 100 },

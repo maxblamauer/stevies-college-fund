@@ -1,6 +1,4 @@
 /* Notes and tags in Transactions */
-
-.txn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .txn-tag {
   display: inline-flex;
   align-items: center;

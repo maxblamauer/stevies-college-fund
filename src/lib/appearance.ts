@@ -48,7 +48,7 @@ export const THEMES: ThemeDef[] = [
 export const DEFAULT_THEME: ThemeId = 'classic';
 
 /** The one color of single-series charts. */
-export const CHART_ACCENT: PerMode<string> = { dark: '#938bcd', light: '#8880c3' };
+const CHART_ACCENT: PerMode<string> = { dark: '#938bcd', light: '#8880c3' };
 
 /** The original hand-picked category colors. */
 export const CATEGORY_COLORS: Record<string, string> = {
@@ -138,7 +138,7 @@ export function categoryColor(category: string): string {
 }
 
 /** The one colour of single-series charts in the active scheme. */
-export function chartAccentFor(scheme: SchemeId, mode: Mode): string {
+function chartAccentFor(scheme: SchemeId, mode: Mode): string {
   return getScheme(scheme).chart?.[mode][0] ?? CHART_ACCENT[mode];
 }
 
@@ -274,7 +274,7 @@ export const SCHEMES: SchemeDef[] = [
 
 export const DEFAULT_SCHEME: SchemeId = 'classic';
 
-export function getScheme(id: SchemeId): SchemeDef {
+function getScheme(id: SchemeId): SchemeDef {
   return SCHEMES.find((s) => s.id === id) ?? SCHEMES[0];
 }
 
@@ -326,11 +326,11 @@ export const FONTS: FontOption[] = [
   { id: 'nunito', name: 'Nunito', stack: "'Nunito', -apple-system, BlinkMacSystemFont, system-ui, sans-serif", google: 'Nunito:wght@400;500;600;700', features: 'normal' },
 ];
 
-export function getTheme(id: ThemeId): ThemeDef {
+function getTheme(id: ThemeId): ThemeDef {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 
-export function getFont(id: FontId): FontOption {
+function getFont(id: FontId): FontOption {
   return FONTS.find((f) => f.id === id) ?? FONTS[0];
 }
 
@@ -364,7 +364,7 @@ export function dangerFill(red: string): string {
 }
 
 /** Text color (white or near-black) with the higher contrast on a hex background. */
-export function onAccent(hex: string): string {
+function onAccent(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
     const c = v / 255;

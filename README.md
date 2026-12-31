@@ -6,9 +6,15 @@ budgets, fixed expenses and income.
 
 - **App:** React + TypeScript + Vite, deployed to GitHub Pages
 - **Data and sign-in:** Firebase (Firestore and Google sign-in), shared per household
-- **Claude:** two Cloud Functions in `functions/` use Claude Haiku to learn a new card's statement
-  layout and categorize its merchants (`generateMappings`), and to read transactions from a
-  screenshot (`extractScreenshot`), and to read paystubs (`readPaystub`)
+- **Claude:** Cloud Functions in `functions/` use Claude Haiku to learn a new card's statement
+  layout and categorize its merchants (`generateMappings`), to read a statement when the app's own
+  reading doesn't add up (`readStatement`), to read transactions from a screenshot
+  (`extractScreenshot`), and to read paystubs (`readPaystub`)
+- **Email:** card alerts forwarded from Gmail (`ingestAlert`) and a daily job that sends the
+  household's emails (`monthlySummaries`)
+
+The look (colours, type, buttons, charts) follows the style guide at
+https://github.com/maxblamauer/stevie-style.
 
 ## Run it locally
 
@@ -82,13 +88,13 @@ on every push too):
 npm run test:rules
 ```
 
-## Monthly summary email
+## Emails
 
-Settings › Monthly summary email turns it on for a household. Every morning at 9:00 (Toronto) the
-`monthlySummaries` function checks each household in `config/access.claudeHouseholds` with it on: once
-the newest month's statements have been uploaded for two days, it emails that month's summary to every
-member's verified Google address, once (`summaryLastSent` on the household records the month).
-"Send me a test" sends the newest month to you only.
+Settings › Emails is where each person picks the emails they get. Every morning at 9:00 (Toronto) the
+`monthlySummaries` function sends whatever is due: the monthly summary (once the newest month's
+statements have settled for two days; `summaryLastSent` on the household records the month), reminders
+before a statement closes, the year in review, and the other notices. Each email has a preview and a
+"Send me a test" in Settings.
 
 It sends from a Gmail account with an app password. Set both once before deploying the functions:
 
@@ -132,7 +138,7 @@ create a household, and only approved households can use the Claude functions (s
 | `src/lib/parser.ts` | Reads statement text: BMO, other banks, and cards with a saved layout (card profile) |
 | `src/lib/categorize.ts` | Picks a category: saved merchant rules first, then keywords |
 | `src/lib/fixedExpenses.ts`, `src/components/views/data.ts` | Fixed expenses and income, including past amounts |
-| `src/lib/statementYear.ts`, `statementPeriod.ts` | Which year a statement counts in, and billing periods that cross New Year |
+| `src/lib/statementPeriod.ts` | Billing periods, including ones that cross New Year |
 | `src/lib/batchWrites.ts` | Firestore writes in batches of 500 (Firestore's limit) |
 | `functions/src/payroll.ts` | Paycheques from paystubs: CPP, CPP2, EI, Ontario and federal tax, pay dates. Shared with the app |
 | `src/lib/paystub.ts` | Turns what Claude read off a paystub into amounts, and checks they add up |

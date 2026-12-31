@@ -34,8 +34,8 @@ export function wantsEmail(kind: EmailKind, memberEmails: unknown, household: { 
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-export const shortDay = (day: string) => `${MONTHS[+day.slice(5, 7) - 1]} ${+day.slice(8, 10)}`;
+const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shortDay = (day: string) => `${MONTHS[+day.slice(5, 7) - 1]} ${+day.slice(8, 10)}`;
 const DAY_MS = 86_400_000;
 
 export interface Mail { subject: string; text: string; html: string }
@@ -66,7 +66,7 @@ function compose(appUrl: string, title: string, lead: string, rows: [string, str
 
 /* ── Large purchase ── */
 
-export const DEFAULT_LARGE_PURCHASE = 250;
+const DEFAULT_LARGE_PURCHASE = 250;
 export const largePurchaseThreshold = (v: unknown) => (typeof v === 'number' && v > 0 ? v : DEFAULT_LARGE_PURCHASE);
 
 export function renderLargePurchase(p: { store: string; amount: number; date: string; cardholder?: string; category: string }, appUrl: string): Mail {
@@ -97,7 +97,7 @@ export function budgetLevels(goals: { category: string; monthlyAmount: number }[
 /* ── Month-end forecast (same rules as the app's src/lib/forecast.ts) ── */
 
 /** Before a week in, one big purchase swings the guess too far to be useful */
-export const FORECAST_AFTER_DAYS = 7;
+const FORECAST_AFTER_DAYS = 7;
 
 /** Where spending ends if the rest of the period goes like the days so far; null while it's too early to say */
 export function projectTotal(spent: number, daysIn: number, days: number): number | null {
@@ -237,7 +237,7 @@ export function renderSubscriptions(changes: Change[], appUrl: string): Mail {
 
 /* ── Money expected back ── */
 
-export const OWED_AFTER_DAYS = 14;
+const OWED_AFTER_DAYS = 14;
 
 /** Purchases marked "Expecting money back" for two weeks or more, oldest first */
 export function overdueReimbursements<T extends { pendingSince?: string; transDate: string }>(txns: T[], today: string): T[] {
@@ -255,7 +255,7 @@ export function renderReimbursements(items: { description: string; amount: numbe
 
 /* ── Alerts stopped arriving ── */
 
-export const ALERTS_QUIET_DAYS = 5;
+const ALERTS_QUIET_DAYS = 5;
 
 /**
  * Alerts are switched on but none has arrived for 5 days: the Gmail script may have stopped (Google

@@ -15,11 +15,8 @@
   },
   "dependencies": {
     "@nivo/bar": "^0.99.0",
-    "@nivo/core": "^0.99.0",
     "@nivo/line": "^0.99.0",
     "@nivo/pie": "^0.99.0",
-    "@nivo/tooltip": "^0.99.0",
-    "date-fns": "^4.1.0",
     "firebase": "^12.11.0",
     "lucide-react": "^1.7.0",
     "pdfjs-dist": "^4.10.38",

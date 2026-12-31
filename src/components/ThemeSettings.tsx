@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { useTheme } from '../ThemeContext';
-import { BUTTON_SHAPES, FONTS, SCHEMES, ensureFontLoaded, type FontId } from '../lib/appearance';
+import { BUTTON_SHAPES, CATEGORY_COLORS, FONTS, SCHEMES, ensureFontLoaded, type FontId } from '../lib/appearance';
 import { SectionHead } from './ui/SectionHead';
 
-/** Classic's chart colours, for its preview */
-const CLASSIC_BARS = ['#7a8ee0', '#d48a3a', '#4da36a', '#d46a6a', '#b76ad4'];
+/** A scheme without its own chart colours (Slate) draws the original category colours: preview those */
+const ORIGINAL_BARS = ['Shopping', 'Food & Dining', 'Groceries', 'Travel', 'Utilities'].map((c) => CATEGORY_COLORS[c]);
 
 /** Settings › Appearance: colour scheme, light or dark, button shape and the font. The dashboard view is picked on the dashboard itself. */
 export function ThemeSettings() {
@@ -45,7 +45,7 @@ export function ThemeSettings() {
                       <span className="scheme-preview-line" style={{ background: t.text }} />
                       <span className="scheme-preview-btn" style={{ background: t.primary }} />
                       <span className="scheme-preview-bars">
-                        {(sc.chart?.[theme] ?? CLASSIC_BARS).slice(0, 5).map((c, i) => (
+                        {(sc.chart?.[theme] ?? ORIGINAL_BARS).slice(0, 5).map((c, i) => (
                           <span key={c} style={{ background: c, height: `${[70, 100, 55, 85, 40][i]}%` }} />
                         ))}
                       </span>

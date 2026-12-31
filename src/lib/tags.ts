@@ -4,7 +4,7 @@
  */
 
 export const MAX_TAGS = 5;
-export const MAX_TAG_LENGTH = 30;
+const MAX_TAG_LENGTH = 30;
 export const MAX_NOTE_LENGTH = 200;
 
 /** Typed tags → a clean list: split on commas, trimmed, no duplicates (ignoring case), the first spelling kept. */

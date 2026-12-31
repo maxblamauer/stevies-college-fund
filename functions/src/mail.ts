@@ -15,7 +15,7 @@ import {
 import { buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, yearToReview } from './yearReview';
 import { incomeInMonth, readChanges, readPaystubs } from './payroll';
 
-export const APP_URL = 'https://maxblamauer.github.io/stevies-college-fund/';
+const APP_URL = 'https://maxblamauer.github.io/stevies-college-fund/';
 
 export interface MailLogin {
   user: string;

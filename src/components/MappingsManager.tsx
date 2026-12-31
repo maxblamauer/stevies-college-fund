@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SettingsProps } from './settings/shared';
 import { CardsSettings } from './settings/CardsSettings';
-import { PlanSettings } from './settings/PlanSettings';
+import { BillsSettings } from './settings/BillsSettings';
+import { IncomeSettings } from './settings/IncomeSettings';
 import { RulesSettings } from './settings/RulesSettings';
 import { HouseholdSettings } from './settings/HouseholdSettings';
 import { CreditCard, House, Mail, Receipt, Tags, Wallet } from 'lucide-react';
@@ -75,8 +76,8 @@ export function MappingsManager(props: Props) {
 
       <div className="settings-panel">
         {group === 'cards' && <CardsSettings {...props} />}
-        {group === 'income' && <PlanSettings {...props} part="income" />}
-        {group === 'plan' && <PlanSettings {...props} part="bills" />}
+        {group === 'income' && <IncomeSettings {...props} />}
+        {group === 'plan' && <BillsSettings {...props} />}
         {group === 'categories' && <RulesSettings {...props} />}
         {group === 'emails' && <EmailSettings householdId={props.householdId} onOpenCards={() => openGroup('cards')} />}
         {group === 'household' && <HouseholdSettings {...props} />}

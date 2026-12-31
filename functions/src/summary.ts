@@ -44,7 +44,7 @@ function reconcile(start: string, end: string): [string, string] {
   return [s, end];
 }
 
-export function nextMonth(month: string): string {
+function nextMonth(month: string): string {
   const y = +month.slice(0, 4);
   const m = +month.slice(5, 7);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -221,8 +221,6 @@ export function buildSummary(opts: {
 
 /* ── How it reads ── */
 
-export { APP_NAME };
-
 /** Category colours, the same as CATEGORY_COLORS in src/lib/appearance.ts (the app's tests check). */
 export const CATEGORY_COLORS: Record<string, string> = {
   'Groceries': '#67a67a',
@@ -253,9 +251,8 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 const OWN_GROUP_COLORS = ['#a87a0c', '#16857c', '#b84a6f'];
 
-
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const monthName = (month: string) => `${MONTHS[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
+const monthName = (month: string) => `${MONTHS[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`;
 const monthOnly = (month: string) => MONTHS[+month.slice(5, 7) - 1];
 const money = (n: number) => `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const money0 = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`;

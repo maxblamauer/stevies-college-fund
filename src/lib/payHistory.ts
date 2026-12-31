@@ -1,18 +1,8 @@
 import {
-  ENDED_REASONS, FREQUENCY_LABELS, PAY_PERIODS, historyStartMonth, payChanges, paySegments, paychequesInYear, sortChanges, sortStubs,
+  ENDED_REASONS, FREQUENCY_LABELS, PAY_PERIODS, historyStartMonth, payChanges, paySegments, paychequesInYear,
   type IncomeChange, type PayFrequency, type PayHistory, type PaySegment, type Paystub, type TypedJob,
 } from '../../functions/src/payroll';
 import { payDay, payMoney } from './paystub';
-
-/** One entry in a person's pay history, in words, newest first in lists */
-export interface HistoryEntry {
-  id: string;
-  date: string;
-  kind: 'stub' | IncomeChange['kind'];
-  text: string;
-  /** Dated after today: a plan, not yet history */
-  planned: boolean;
-}
 
 const yearly = (n: number) => `${payMoney(Math.round(n)).replace(/\.00$/, '')} a year`;
 
@@ -37,18 +27,6 @@ export function changeText(c: IncomeChange): string {
   return parts.join(' · ');
 }
 
-export function stubText(s: Paystub): string {
-  return `Paystub ${payDay(s.payDate)}${s.employer ? `, ${s.employer}` : ''}: ${payMoney(s.net)} take-home, ${FREQUENCY_LABELS[s.frequency].toLowerCase()}`;
-}
-
-/** Paystubs and changes together, newest first */
-export function historyEntries(h: PayHistory, today: string): HistoryEntry[] {
-  return [
-    ...sortStubs(h.paystubs ?? []).map((s) => ({ id: s.id, date: s.payDate, kind: 'stub' as const, text: stubText(s), planned: s.payDate > today })),
-    ...sortChanges(h.changes ?? []).map((c) => ({ id: c.id, date: c.date, kind: c.kind, text: changeText(c), planned: c.date > today })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
-}
-
 export function hasHistory(h: PayHistory): boolean {
   return Boolean(h.paystubs?.length || h.changes?.length);
 }
@@ -61,18 +39,6 @@ export function segmentOn(h: PayHistory, day: string): PaySegment | undefined {
 /** Yearly pay before deductions in a stretch of work */
 export function segmentSalary(s: PaySegment): number {
   return s.regularGross * PAY_PERIODS[s.frequency];
-}
-
-/** Where they are on a day, in words: who pays them and how often, or since when they haven't worked */
-export function statusText(h: PayHistory, day: string): string | null {
-  const seg = segmentOn(h, day);
-  if (!seg) return null;
-  if (seg.kind === 'ended') return `Not working since ${payDay(seg.change!.date)}`;
-  if (seg.kind === 'leave') {
-    const back = seg.change!.returnDate;
-    return `On leave since ${payDay(seg.change!.date)}${back ? `, back ${payDay(back)}` : ''}`;
-  }
-  return `${FREQUENCY_LABELS[seg.frequency]}${seg.employerName ? `, ${seg.employerName}` : ''} · ${yearly(segmentSalary(seg))} before deductions`;
 }
 
 /* ── A person's pay as a timeline: one group per job, newest first, each with its entries ── */

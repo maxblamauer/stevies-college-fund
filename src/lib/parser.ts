@@ -122,7 +122,7 @@ function shiftYear(iso: string, by: number): string {
  * This is the real date of the purchase. Which month the statement counts as is worked out later from
  * its billing period (see spendingMonth), so it isn't involved here.
  */
-export function fitDatesToPeriod(
+function fitDatesToPeriod(
   transactions: ParsedTransaction[],
   periodStart: string,
   periodEnd: string,
@@ -246,7 +246,7 @@ function scanTransactions(
 }
 
 /** The statement's own totals, where it prints them. `labels` are this card's own wording, learned by Claude. */
-export function extractTotals(text: string, labels?: CardProfile['totalsLabels']): StatementTotals | undefined {
+function extractTotals(text: string, labels?: CardProfile['totalsLabels']): StatementTotals | undefined {
   const flat = text.replace(/\s+/g, ' ');
   const num = (re: RegExp) => {
     const m = flat.match(re);

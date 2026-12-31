@@ -23,9 +23,6 @@ import { HouseholdSetup } from './components/HouseholdSetup';
 import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
 import stevieMoodGood from './assets/stevie-mood-happy.png';
 import './App.css';
-import './unslop.css';
-import './themes.css';
-import './streamline.css';
 
 const APP_BRAND_NAME = 'Stevies College Fund';
 

@@ -410,30 +410,6 @@ export function CategoryGrid({
 
 /* ── Segmented bar: one whole split into parts, with its legend ── */
 
-export function SegmentBar({ parts, total, fmt }: { parts: { name: string; value: number; color: string }[]; total: number; fmt: (n: number) => string }) {
-  const blurOn = useBlurAmounts();
-  if (total <= 0) return null;
-  return (
-    <div>
-      <div className="vz-seg" role="img" aria-label={parts.map((p) => `${p.name} ${fmt(p.value)}`).join(', ')}>
-        {parts.filter((p) => p.value > 0).map((p) => {
-          const pct = (p.value / total) * 100;
-          return (
-            <span key={p.name} style={{ flexGrow: p.value, background: p.color }} title={blurOn ? p.name : `${p.name}: ${fmt(p.value)}`}>
-              {pct >= 12 && <span className="vz-seg-label">{pct.toFixed(0)}%</span>}
-            </span>
-          );
-        })}
-      </div>
-      <ul className="vz-rows">
-        {parts.map((p) => (
-          <li key={p.name}><span><span className="vz-dot" style={{ background: p.color }} />{p.name}</span><span className="vz-num">{fmt(p.value)}</span></li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /* ── Flow list: the phone version of the Sankey. One split bar, then each part with its pieces indented under it ── */
 
 export interface FlowGroup {
@@ -902,44 +878,3 @@ export function BudgetBars({ rows, fmt, onSelect }: { rows: BudgetRow[]; fmt: (n
 
 /* ── Two people side by side per category: bars grow out from the middle ── */
 
-export interface MirrorRow {
-  name: string;
-  color: string;
-  a: number;
-  b: number;
-}
-
-export function MirrorBars({ aName, bName, rows, onSelect }: { aName: string; bName: string; rows: MirrorRow[]; onSelect?: (name: string) => void }) {
-  const top = Math.max(...rows.flatMap((r) => [r.a, r.b]), 1);
-  return (
-    <div className="vz-mirror">
-      <div className="vz-mirror-head" aria-hidden="true">
-        <span>{aName}</span>
-        <span />
-        <span>{bName}</span>
-      </div>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.name}>
-            <button
-              type="button"
-              className="vz-mirror-row"
-              onClick={() => onSelect?.(r.name)}
-              aria-label={`${r.name}: ${aName} ${money0(r.a)}, ${bName} ${money0(r.b)}`}
-            >
-              <span className="vz-mirror-side vz-mirror-side--a">
-                <span className="vz-mirror-val">{r.a > 0 ? money0(r.a) : ''}</span>
-                <span className="vz-mirror-bar vz-mirror-bar--a" style={{ width: `${(r.a / top) * 100}%` }} />
-              </span>
-              <span className="vz-mirror-name"><span className="vz-dot" style={{ background: r.color }} />{r.name}</span>
-              <span className="vz-mirror-side">
-                <span className="vz-mirror-bar vz-mirror-bar--b" style={{ width: `${(r.b / top) * 100}%` }} />
-                <span className="vz-mirror-val">{r.b > 0 ? money0(r.b) : ''}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}

@@ -68,7 +68,7 @@ export interface PayrollYear {
   ontario: { brackets: number[]; rates: number[]; bpa: number; surtax: [number, number]; reduction: number };
 }
 
-export const PAYROLL_YEARS: Record<number, PayrollYear> = {
+const PAYROLL_YEARS: Record<number, PayrollYear> = {
   2026: {
     cpp: { rate: 0.0595, baseRate: 0.0495, ympe: 74_600, yampe: 85_000, exemption: 3_500, cpp2Rate: 0.04 },
     ei: { rate: 0.0163, mie: 68_900 },
@@ -134,7 +134,7 @@ function progressive(income: number, brackets: number[], rates: number[]): numbe
 }
 
 /** Ontario Health Premium on annual taxable income */
-export function ontarioHealthPremium(a: number): number {
+function ontarioHealthPremium(a: number): number {
   if (a <= 20_000) return 0;
   if (a <= 36_000) return Math.min(300, 0.06 * (a - 20_000));
   if (a <= 48_000) return Math.min(450, 300 + 0.06 * (a - 36_000));
@@ -337,7 +337,7 @@ export interface Paycheque {
 }
 
 /** What the formula withholds on the stub's own cheque, less what the stub actually withheld (TD1 claims, extra tax...) */
-export function taxAdjustment(stub: Paystub): number {
+function taxAdjustment(stub: Paystub): number {
   const y = payrollYear(+stub.payDate.slice(0, 4));
   const maxed = { cpp: stub.ytd.cpp >= maxCpp(y) - 0.01, ei: stub.ytd.ei >= maxEi(y) - 0.01 };
   return cents(stub.tax - incomeTax(y, PAY_PERIODS[stub.frequency], { ...stub, maxed }));
@@ -363,7 +363,7 @@ const ORDER: Record<PaySegment['kind'], number> = { ended: 0, leave: 0, raise: 1
 const NOT_PAID: PaySegment['kind'][] = ['ended', 'leave'];
 
 /** Where a paystub's stretch starts: when its job started, if that's given and earlier, else its pay date */
-export function stubStart(stub: Paystub): string {
+function stubStart(stub: Paystub): string {
   return stub.jobStart && stub.jobStart < stub.payDate ? stub.jobStart : stub.payDate;
 }
 
@@ -371,7 +371,7 @@ export function stubStart(stub: Paystub): string {
  * A job's start date belongs to the job, not to the paystub it was typed on: it goes on that employer's first
  * paystub after it, and comes off the others. So pay from the start date counts at the earliest paystub's pay.
  */
-export function placeJobStarts(paystubs: Paystub[]): Paystub[] {
+function placeJobStarts(paystubs: Paystub[]): Paystub[] {
   const who = (s: Paystub) => (s.employer ?? '').trim().toLowerCase();
   const sorted = [...paystubs].sort((a, b) => a.payDate.localeCompare(b.payDate));
   const placed = new Map<string, string>();

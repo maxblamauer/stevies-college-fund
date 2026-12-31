@@ -8,7 +8,8 @@ import stevieMark from '../../assets/stevie-logo-mark-sm.png';
 import { CardRows, FlowList, Sankey, SignedColumns, type FlowLink, type FlowNode } from './charts';
 import { findRecurring, fixedForMonth, incomeInMonth, groupOf, groupTotals, money0, shortDate, type ViewData, merchantFocus, merchantNamer } from './data';
 
-const FIXED_COLOR = '#8f9aa6';
+/** Fixed bills stay neutral: the scheme's own muted grey */
+const FIXED_COLOR = 'var(--text-muted)';
 const CARD_COLOR = 'var(--chart-accent)';
 const LEFT_COLOR = 'var(--green)';
 const SHORT_COLOR = 'var(--red)';
