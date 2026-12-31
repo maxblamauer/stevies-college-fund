@@ -85,8 +85,6 @@
   font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
   vertical-align: 1px;
 }
-.tabbar-icon { position: relative; display: inline-flex; }
-.tabbar-icon .tab-badge { position: absolute; top: -6px; left: 14px; margin: 0; }
 
 /* ===== Review window: one purchase at a time ===== */
 .review-sheet { width: min(440px, calc(100vw - 32px)); }
@@ -405,7 +403,7 @@
   background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
 .account-menu-item svg { color: var(--text-muted); flex: none; }
-.account-menu-item > span:not(.account-menu-switch) { flex: 1; }
+.account-menu-item > span:not(.account-menu-switch):not(.tab-badge) { flex: 1; }
 .account-menu-item:hover, .account-menu-item:focus-visible { background: var(--bg-hover); outline: none; }
 .account-menu-sep { height: 1px; margin: 4px 0; background: var(--border); }
 /* A small on/off switch, drawn in the theme's own colours */
@@ -427,8 +425,13 @@
   .account-menu-item { min-height: 48px; font-size: 15px; }
   .account-menu-panel { min-width: 260px; }
 }
+/* The pages in the account menu, and the count to review on its button: phones only */
+.account-menu-sections, .account-menu-count { display: none; }
+.account-menu-item.is-current { font-weight: 600; color: var(--text); }
+.account-menu-item .tab-badge { flex: none; margin-left: auto; }
 @media (max-width: 640px) {
-  .tabbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .account-menu-sections { display: block; }
+  .account-menu-count { display: inline-flex; position: absolute; top: -4px; right: -6px; margin: 0; }
 }
 
 /* Avatar: your Google photo, or your initials */
@@ -504,7 +507,7 @@
     /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
     display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
     /* A band in the page's colour between days, so it reads as a divider, not part of the first purchase */
-    padding: 0; background: var(--bg); border-block: 1px solid var(--border);
+    padding: 0; background: color-mix(in srgb, var(--text) 5%, var(--bg-card)); border-block: 1px solid var(--border);
   }
   .txn-table tbody tr.txn-day-row th {
     display: block; padding: 5px 16px; border: 0;
@@ -550,6 +553,16 @@
   .settings-page .data-table tbody td.actions-cell .row-actions-more svg { display: none; }
   .settings-page .data-table tbody td.actions-cell .row-actions-more:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
   .settings-page .data-table tbody td.actions-cell .row-actions-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* A row that opens something keeps its amount on the right, centred on both lines, above the row's
+     button so a blurred amount can be tapped to show it. Room is kept for it so text never runs under it */
+  .settings-page .data-table tbody tr:has(.row-actions-more):has(> td.amount-cell:not(:empty)) { padding-right: 120px; }
+  .settings-page .data-table tbody tr:has(.row-actions-more) > td.amount-cell {
+    position: absolute; top: 50%; right: 16px; transform: translateY(-50%); z-index: 1;
+    max-width: 100px; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  }
+  .settings-page .data-table tbody tr:has(.row-actions-more) > td.amount-cell [role='button'] {
+    pointer-events: auto; display: inline-block; padding: 10px 0 10px 12px; margin: -10px 0;
+  }
   .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; position: static; transform: none; }
   /* Details read as one line: "BMO · Alex Morgan, Sam Lee", "Northwind · Controller" */
   .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
@@ -585,18 +598,22 @@
 .expense-status-note { display: none; }
 @media (max-width: 640px) { .settings-page .expense-status-note { display: inline; } }
 
-/* ===== Font picker: four choices across on wide screens; on phones "Font" with a small dropdown beside it ===== */
-.ap-font-select { display: none; }
+/* ===== Appearance on phones: each row is its label with a small dropdown (or a switch) on the right;
+   the wide pickers (scheme previews, segmented choices) are for wide screens ===== */
+.ap-phone { display: none; }
 @media (max-width: 640px) {
-  .ap-row--font { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .ap-row--font .theme-seg { display: none; }
-  .ap-font-select { display: block; }
-  .ap-font-select .filter-select-shell {
+  .ap-wide { display: none !important; }
+  .ap-row--pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ap-row--pick .ap-row-head { margin: 0; min-width: 0; }
+  .ap-phone { display: block; flex: none; }
+  .ap-phone-select .filter-select-shell {
     position: relative; height: 32px; min-height: 32px; min-width: 120px;
     padding: 0 28px 0 12px; background-position: right 10px center;
     font-size: 13px; font-weight: 500;
   }
-  .ap-font-select .filter-select-native { inset: -6px 0; height: auto; }
+  .ap-phone-select .filter-select-native { inset: -6px 0; height: auto; }
+  .ap-mode-switch .fixed-expense-toggle { width: auto; margin: 0; }
+  .ap-mode-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
 }
 
 /* ===== Settings on phones: a list of the groups, one panel with dividers like the settings rows ===== */

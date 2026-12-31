@@ -533,10 +533,23 @@ export function IncomeSettings({ householdId }: SettingsProps) {
 function IncomeAmount({ inc }: { inc: IncomeSource }) {
   const month = thisMonth();
   const start = historyStartMonth(inc);
+  const [shown, setShown] = useState(false);
   if (start && month < start) return <span className="income-total-month">Starts {monthName(start)}</span>;
+  // Pay is blurred until hovered, or tapped on a touch screen (a tap shows it, another hides it)
+  const toggle = (e: React.SyntheticEvent) => { e.stopPropagation(); setShown((v) => !v); };
   return (
     <span className="income-total">
-      <span className="money">{payMoney(start ? incomeInMonth(inc, month) : typedAmountInMonth(inc, month))}</span>
+      <span
+        className={shown ? 'money is-shown' : 'money'}
+        role="button"
+        tabIndex={0}
+        aria-pressed={shown}
+        aria-label={shown ? 'Hide amount' : 'Show amount'}
+        onClick={toggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } }}
+      >
+        {payMoney(start ? incomeInMonth(inc, month) : typedAmountInMonth(inc, month))}
+      </span>
     </span>
   );
 }

@@ -1570,7 +1570,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   .txn-table .txn-select-cell { display: none; }
   .txn-table tr.is-selected td { background: none; }
   .txn-table tr.is-selected { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  .txn-bulk-bar { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .txn-bulk-bar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Settings › Emails: each person's own switch, and who else gets it */

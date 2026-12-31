@@ -454,29 +454,17 @@ function App() {
             onSettings={() => goToTab('settings')}
             onSignOut={handleLogout}
             photoURL={user.photoURL}
+            /* Phones have no tabs: the pages are in this menu, and the count to review sits on its button */
+            sections={TABS.map(({ id, label, Icon }) => ({
+              id, label, Icon,
+              current: activeTab === id,
+              badge: id === 'transactions' ? toReview.items.length : undefined,
+              onSelect: () => goToTab(id),
+            }))}
+            reviewCount={toReview.items.length}
           />
         </div>
       </header>
-      {/* Phones: the same sections as a tab bar along the bottom, within thumb reach */}
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`tabbar-item${activeTab === id ? ' is-on' : ''}`}
-            aria-current={activeTab === id ? 'page' : undefined}
-            onClick={() => goToTab(id)}
-          >
-            <span className="tabbar-icon">
-              <Icon size={22} strokeWidth={activeTab === id ? 2 : 1.5} aria-hidden />
-              {id === 'transactions' && toReview.items.length > 0 && (
-                <span className="tab-badge" aria-label={`${toReview.items.length} to review`}>{toReview.items.length}</span>
-              )}
-            </span>
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
       <BlurContext.Provider value={blurAmounts}>
       <main className="app-main">
         {activeTab === 'dashboard' && (
