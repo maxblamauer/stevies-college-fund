@@ -531,7 +531,7 @@
     padding-right: calc(16px + var(--row-control) + 12px);
     text-align: left;
   }
-  .settings-page .data-table tbody tr:has(> td.actions-cell > .btn) { --row-control: 76px; }
+  .settings-page .data-table tbody tr:has(> td.actions-cell > .btn, > td.actions-cell > div > .btn) { --row-control: 76px; } /* a button, or one in a wrapper */
   .settings-page .data-table tbody tr:has(> td.actions-cell .filter-select-shell) { --row-control: 150px; }
   /* A row that opens something: the whole row is the button, so it needs no room on the right */
   .settings-page .data-table tbody tr:has(.row-actions-more) { padding-right: 16px; }

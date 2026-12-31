@@ -1031,6 +1031,9 @@ body:not(.blur-amounts) .income-table .money.is-shown { filter: none; }
 .alerts-manage-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 0 14px; margin-bottom: 14px; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); cursor: pointer; }
 .alerts-manage-switch-text strong { font-size: 14px; font-weight: 600; }
 .alerts-manage-switch-text { display: flex; flex-direction: column; gap: 3px; }
+/* The switch keeps its own size beside the text (phones otherwise stretch a switch across the line) */
+.alerts-manage-switch .fixed-expense-toggle { width: auto; flex: none; margin: 0; }
+.alerts-manage-switch-text { min-width: 0; }
 
 /* Dialogs: a few facts as quiet label/value rows in one soft box, and a short note under them */
 .modal-facts { margin: 0 0 14px; padding: 2px 14px; border-radius: var(--radius-card, 12px); background: var(--bg-hover); font-size: 14px; }
