@@ -1358,9 +1358,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .so-far-main:hover .so-far-total { text-decoration: underline; text-underline-offset: 3px; }
 .so-far-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .so-far-label { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.so-far-when, .so-far-ending { white-space: nowrap; }
-.so-far-ending { margin-left: 6px; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.so-far-ending span { margin-right: 1px; letter-spacing: -0.05em; }
+.so-far-when { white-space: nowrap; }
 .so-far-amount { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .so-far-total { font-size: 26px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
 .so-far-sub { font-size: 13px; color: var(--text-muted); }

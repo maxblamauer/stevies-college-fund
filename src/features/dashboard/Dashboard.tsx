@@ -737,7 +737,7 @@ export function Dashboard({
           budgets={budgetGoals}
           periodStart={s.periodStart}
           periodEnd={s.periodEnd}
-          cardLabel={showCardFilter ? cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel : undefined}
+          cardLabel={cardProfiles.find((p) => p.id === s.cardProfileId)?.cardLabel}
           onOpen={() => onOpenTransactions({ statement: s.id })}
           onReview={() => (onReview ? onReview(s.id) : onOpenTransactions({ statement: s.id, unconfirmed: true }))}
           onUpload={onUploadStatement}
@@ -1409,17 +1409,6 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
   const showPace = typical > 0 && !partial && !ended;
   const daysLeftText = left === 0 ? 'ends today' : `${left} day${left !== 1 ? 's' : ''} left`;
   const tone = ended ? 'ended' : ahead ? 'ahead' : 'on';
-  // The cards these purchases came from, by their last four digits (from the alerts), most used first
-  const endings = (() => {
-    const by = new Map<string, { count: number; holder: string }>();
-    for (const t of txns) {
-      if (!t.cardEnding) continue;
-      const e = by.get(t.cardEnding) ?? { count: 0, holder: t.cardholder };
-      e.count += 1;
-      by.set(t.cardEnding, e);
-    }
-    return [...by].sort((a, b) => b[1].count - a[1].count);
-  })();
 
   return (
     <section className={`so-far-card so-far-card--${tone}`} aria-label="Current statement">
@@ -1432,13 +1421,8 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
         title={`See this statement's ${txns.length} purchase${txns.length !== 1 ? 's' : ''}. Added from purchase alerts as you spend, and not in your totals until it's closed.`}
       >
         <span className="so-far-label">
-          {/* With several cards each row is named by its card; the live dot already says it's the current one */}
+          {/* Named by its card (World Elite), not the card numbers; the live dot already says it's the current one */}
           {ended ? `${cardLabel ? `${cardLabel} · ` : ''}${monthName} statement` : cardLabel || 'Current statement'}
-          {endings.map(([ending, { holder }]) => (
-            <span key={ending} className="so-far-ending" title={holder ? `Card ending ${ending} · ${holder}` : `Card ending ${ending}`}>
-              <span aria-hidden="true">••</span>{ending}
-            </span>
-          ))}
           {!showPace && <>{' · '}<span className="so-far-when">{ended ? `ended ${shortDay(periodEnd)}` : daysLeftText}</span></>}
         </span>
         <span className="so-far-amount">

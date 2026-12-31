@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { Eye, EyeOff, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 
 interface Props {
@@ -85,8 +85,8 @@ export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSetting
         onClick={() => setOpen((v) => !v)}
       >
         <Avatar name={name} photoURL={photoURL} />
-        {/* Amounts hidden: a small mark on the button, so it's clear why numbers are blurred */}
-        {blurAmounts && <span className="account-menu-dot" aria-hidden />}
+        {/* Amounts hidden: a closed eye on the button, so it's clear why numbers are blurred */}
+        {blurAmounts && <span className="account-menu-hidden" aria-hidden><EyeOff size={10} strokeWidth={2.5} /></span>}
       </button>
       {open && (
         <div className="account-menu-panel" role="menu" aria-label="Account" ref={menuRef} onKeyDown={onMenuKey}>
@@ -116,7 +116,8 @@ export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSetting
             className="account-menu-item"
             onClick={() => onBlurAmounts(!blurAmounts)}
           >
-            <Eye size={16} aria-hidden />
+            {/* Like the mode icon, it shows the state you're in: a closed eye while amounts are hidden */}
+            {blurAmounts ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
             <span>Hide amounts</span>
             <span className={`account-menu-switch${blurAmounts ? ' is-on' : ''}`} aria-hidden />
           </button>

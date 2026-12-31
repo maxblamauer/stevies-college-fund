@@ -384,9 +384,10 @@
 .account-menu-button[aria-expanded='true'] .avatar,
 .account-menu-button.is-on .avatar { box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--text-muted); }
 .account-menu-button:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 3px; }
-.account-menu-dot {
-  position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--text-muted); border: 2px solid var(--bg-card);
+.account-menu-hidden {
+  position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--text); color: var(--bg-card); border: 2px solid var(--bg-card);
 }
 .account-menu-panel {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 300;
