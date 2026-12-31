@@ -3720,8 +3720,8 @@ h1, h2, h3, h4,
 
 .chart-card h3,
 .category-breakdown h3 {
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -4468,7 +4468,7 @@ body {
 .income-timeline { display: flex; flex-direction: column; gap: 12px; }
 .income-timeline .income-earlier-add { align-self: flex-start; }
 /* Each amount is its own card: when it started, the take-home, then where it was earned */
-.income-amount-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-group, 10px); }
+.income-amount-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-card, 12px); }
 .income-amount-card-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--text); }
 .income-amount-remove { color: var(--text-muted); font-weight: 400; }
 .income-amount-remove:hover { color: var(--red); }
@@ -4666,7 +4666,7 @@ body:not(.blur-amounts) .mappings-income-table .money:hover { filter: none; }
 /* Settings tables: money lines up on the right like the transactions table, so a bill's status
    badge sits before its amount rather than pushing it out of line */
 .amount-cell .income-total { justify-content: flex-end; }
-.amount-cell .expense-amount .status-badge { order: -1; }
+.expense-badges { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* ==================================================================
    3. Dashboard views (Trends, Cash flow, Calendar)
@@ -6222,7 +6222,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   position: sticky; bottom: 16px; z-index: 20;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   width: fit-content; max-width: 100%; margin: 12px auto 0; padding: 6px 6px 6px 16px;
-  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-group, 10px);
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: min(var(--radius-group, 10px), 22px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.10);
   font-size: 13px; color: var(--text-muted);
 }

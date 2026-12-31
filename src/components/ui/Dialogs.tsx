@@ -32,7 +32,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           <button type="button" className="btn" onClick={() => close(false)}>Cancel</button>
-          <button type="button" className={`btn ${ask?.destructive ? 'btn-destructive' : 'btn-save'}`} onClick={() => close(true)} autoFocus>
+          <button type="button" className={`btn ${ask?.destructive ? 'btn-destructive' : 'btn-save'}`} onClick={() => close(true)}>
             {ask?.confirmLabel}
           </button>
         </div>

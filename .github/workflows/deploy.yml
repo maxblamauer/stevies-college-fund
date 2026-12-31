@@ -35,7 +35,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       # Security rules: run them in the Firestore emulator (needs Java and the Firebase CLI)
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
