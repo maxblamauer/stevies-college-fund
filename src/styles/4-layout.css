@@ -314,10 +314,8 @@
     border: 0; border-radius: var(--radius); background: transparent; color: var(--text-muted); cursor: pointer;
   }
   .row-actions-more:active { background: var(--bg-hover); color: var(--text); }
-  .settings-page .data-table tbody tr:has(.row-actions-more) { position: relative; padding-right: 48px; }
-  .settings-page .data-table tbody td.actions-cell:has(.row-actions-more) {
-    position: absolute; top: 50%; right: 2px; transform: translateY(-50%); margin: 0;
-  }
+  /* The "›" sits near the edge: its 44px button carries its own space */
+  .settings-page .data-table tbody tr:has(.row-actions-more) { padding-right: 4px; }
   .statements-table tbody tr { grid-template-columns: 1fr auto 44px; align-items: center; padding-right: 4px; }
   .statements-table .actions-cell { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
 
@@ -513,20 +511,71 @@
   .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
 }
 
-/* ===== Settings rows on phones: name and amount across the first line, the details together on the second ===== */
+/* ===== Settings rows on phones: every table the same two lines =====
+   Line 1: the name, then the amount. Line 2: the details, joined by " · ". On the right, centred on the
+   whole row: its one control ("›", a button, a dropdown or a switch). A row without a part leaves it out.
+   The row keeps room on the right for its control, so text never runs under it. */
 @media (max-width: 640px) {
-  .settings-page .data-table tbody tr { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; text-align: left; }
-  /* A zero-height line break between the first line and the details */
-  .settings-page .data-table tbody tr::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
-  .settings-page .data-table tbody td { order: 5; margin-top: 4px; }
-  .settings-page .data-table tbody td { text-align: left; }
+  .settings-page .data-table tbody tr {
+    --row-control: 44px;
+    position: relative;
+    display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline;
+    column-gap: 8px; row-gap: 4px;
+    padding-right: calc(16px + var(--row-control) + 12px);
+    text-align: left;
+  }
+  .settings-page .data-table tbody tr:has(> td.actions-cell > .btn) { --row-control: 88px; }
+  .settings-page .data-table tbody tr:has(> td.actions-cell select) { --row-control: 168px; }
+  .settings-page .data-table tbody tr:has(.row-actions-more) { padding-right: calc(4px + 44px + 8px); }
+  /* A zero-height break between the first line and the details */
+  .settings-page .data-table tbody tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  .settings-page .data-table tbody td { order: 4; width: auto; margin: 0; min-width: 0; padding: 0; text-align: left; }
+  .settings-page .data-table tbody td.meta-cell,
+  .settings-page .data-table tbody td.meta2-cell { margin: 0; }
   .settings-page .data-table tbody td:empty,
   .settings-page .data-table tbody td:has(> .income-job-none:only-child) { display: none; } /* nothing to show: no gap, no "·" */
-  .settings-page .data-table tbody td.primary-cell { order: 1; flex: 1 1 auto; min-width: 0; margin-top: 0; }
-  .settings-page .data-table tbody td.amount-cell { order: 2; margin-top: 0; font-size: 14px; color: var(--text); text-align: right; }
-  .settings-page .data-table tbody td.actions-cell { order: 3; margin-top: 0; }
-  .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; }
-  /* Plain-text details read as one line: "BMO · Alex Morgan, Sam Lee" */
+  .settings-page .data-table tbody td.primary-cell { order: 1; flex: 1 1 auto; }
+  .settings-page .data-table tbody td.amount-cell { order: 2; font-size: 14px; color: var(--text); text-align: right; white-space: nowrap; }
+  .settings-page .data-table tbody td.actions-cell {
+    position: absolute; top: 50%; right: 16px; transform: translateY(-50%);
+    display: flex; align-items: center; justify-content: flex-end; margin: 0;
+  }
+  .settings-page .data-table tbody tr:has(.row-actions-more) td.actions-cell { right: 4px; }
+  .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; position: static; transform: none; }
+  /* Details read as one line: "BMO · Alex Morgan, Sam Lee", "Northwind · Controller" */
   .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
-  .settings-page .data-table tbody td.meta3-cell:not(:empty):not(:has(.category-badge))::before { content: '·'; margin-right: 8px; }
+  .settings-page .data-table tbody td.meta2-cell:not(:empty):not(:has(> .income-job-none:only-child)) ~ td.meta3-cell:not(:empty)::before { content: '·'; display: inline; margin-right: 8px; color: var(--text-muted); }
+
+  .settings-page .data-table td.meta3-cell .income-role { display: inline; font-size: 13px; }
+
+  /* A bill's start or end: plain text after its category, not a badge beside the amount */
+  .settings-page .expense-amount .status-badge { display: none; }
+  .expense-status-note { margin-left: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+  .expense-status-note::before { content: '·'; margin-right: 8px; }
+
+  /* One size for every control in a row and the Upload in a card's header: 40px tall, 14px text,
+     at least 88px wide so a column of them lines up. Buttons keep a 44px tap area around them. */
+  .settings-page .data-table td.actions-cell .btn,
+  .card-group-action {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 40px; min-height: 40px; min-width: 88px;
+    padding: 0 14px;
+    font-size: 14px; font-weight: 500;
+  }
+  .settings-page .data-table td.actions-cell .btn::after,
+  .card-group-action::after { content: ''; position: absolute; inset: -2px 0; }
+  .settings-page .data-table td.actions-cell .filter-pill {
+    width: 168px; height: 40px; min-height: 40px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 0 30px 0 14px; background-position: right 12px center;
+    font-weight: 500;
+  }
+}
+.expense-status-note { display: none; }
+@media (max-width: 640px) { .settings-page .expense-status-note { display: inline; } }
+
+/* ===== Font picker on phones: two by two, so it doesn't wrap into an oval in the Pill shape ===== */
+@media (max-width: 640px) {
+  .theme-seg.theme-seg--wrap { display: grid; grid-template-columns: 1fr 1fr; border-radius: min(var(--radius-group, 10px), 24px); }
 }

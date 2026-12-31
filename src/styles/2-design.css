@@ -631,11 +631,8 @@ body {
     overflow: hidden;
   }
   .settings-page .data-table tbody { gap: 0; }
+  /* How the cells sit in the row: see "Settings rows on phones" in 4-layout.css */
   .settings-page .data-table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 12px;
-    align-items: center;
     margin: 0;
     padding: 12px 16px;
     border: 0;
@@ -643,15 +640,6 @@ body {
     background: transparent;
   }
   .settings-page .data-table tbody tr + tr { border-top: 1px solid var(--border); }
-  .settings-page .data-table tbody td { grid-column: 1; }
-  .settings-page .data-table tbody td.actions-cell {
-    grid-column: 2;
-    grid-row: 1 / span 6;
-    align-self: center;
-    margin-top: 0;
-  }
-  .settings-page .data-table tbody td.actions-cell .btn { min-height: 36px; padding: 6px 12px; }
-  .settings-page .data-table tbody td.empty-state { grid-column: 1 / -1; }
 }
 /* Expense form: short questions, with their details only when they apply */
 .expense-choice { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 14px; color: var(--text); cursor: pointer; }
@@ -869,12 +857,15 @@ body {
 .income-job { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .income-job .category-badge { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .income-job-none { color: var(--text-muted); }
-.data-table.income-table { table-layout: fixed; }
-.data-table.income-table .primary-cell { width: 18%; }
-.data-table.income-table .meta-cell { width: 20%; }
-.data-table.income-table .meta2-cell { width: 24%; }
-.data-table.income-table .meta3-cell { width: 26%; }
-.data-table.income-table .actions-cell { width: 12%; }
+/* Column widths are for wide screens; phones lay rows out on their own (4-layout.css) */
+@media (min-width: 641px) {
+  .data-table.income-table { table-layout: fixed; }
+  .data-table.income-table .primary-cell { width: 18%; }
+  .data-table.income-table .meta-cell { width: 20%; }
+  .data-table.income-table .meta2-cell { width: 24%; }
+  .data-table.income-table .meta3-cell { width: 26%; }
+  .data-table.income-table .actions-cell { width: 12%; }
+}
 /* One line each: a long employer or role is cut short with "…" (the whole of it shows on hover) */
 .income-job { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
 .income-job .category-badge { min-width: 0; }
@@ -978,19 +969,23 @@ select.text-input,
 .edit-card-panel-actions .btn-remove { margin-right: auto; }
 .expense-panel-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 /* Budget lines its limit up under the fixed expenses' amount */
-.data-table.fixed-expenses-table.budget-table .meta-cell { width: 60%; }
-.data-table.fixed-expenses-table.budget-table .actions-cell { width: 16%; }
+@media (min-width: 641px) {
+  .data-table.fixed-expenses-table.budget-table .meta-cell { width: 60%; }
+  .data-table.fixed-expenses-table.budget-table .actions-cell { width: 16%; }
+}
 /* A bill that's paid off or cancelled steps back: its name and amount go quiet */
 .income-row.is-ended .income-person,
 .income-row.is-ended .income-total > .money { color: var(--text-muted); font-weight: 500; }
 /* A bill's amount, with a badge beside it when it's ending, ended or yet to start */
 .income-total.expense-amount { align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; }
 /* Bills: a wider amount column, so a badge fits on the same line as the amount; Budget lines up with it */
-.data-table.fixed-expenses-table.bills-table .primary-cell,
-.data-table.fixed-expenses-table.budget-table .primary-cell { width: 24%; }
-.data-table.fixed-expenses-table.bills-table .meta-cell { width: 34%; }
-.data-table.fixed-expenses-table.bills-table .meta2-cell { width: 26%; }
-.data-table.fixed-expenses-table.bills-table .actions-cell { width: 16%; }
+@media (min-width: 641px) {
+  .data-table.fixed-expenses-table.bills-table .primary-cell,
+  .data-table.fixed-expenses-table.budget-table .primary-cell { width: 24%; }
+  .data-table.fixed-expenses-table.bills-table .meta-cell { width: 34%; }
+  .data-table.fixed-expenses-table.bills-table .meta2-cell { width: 26%; }
+  .data-table.fixed-expenses-table.bills-table .actions-cell { width: 16%; }
+}
 /* Paid off: the last amount crossed out with one quick marker stroke, a little tilted and tapered at the ends */
 .expense-struck { position: relative; display: inline-block; }
 .expense-struck::after {
@@ -1010,8 +1005,8 @@ select.text-input,
 body:not(.blur-amounts) .income-table .money { filter: blur(6px); transition: filter 0.15s ease; cursor: default; }
 body:not(.blur-amounts) .income-table .money:hover { filter: none; }
 @media (max-width: 640px) {
-  /* On a card, the role sits under the employer at the same size as the other details */
-  .data-table.income-table tbody td.meta3-cell { display: block; width: auto; font-size: 13px; margin-top: 4px; }
+  /* The role reads after the employer, at the size of the other details */
+  .data-table.income-table tbody td.meta3-cell { font-size: 13px; }
 }
 
 /* Settings › Emails: Preview sits with who else gets it, the switch stays alone on the right */
@@ -1042,22 +1037,8 @@ body:not(.blur-amounts) .income-table .money:hover { filter: none; }
   max-width: 100%;
 }
 .actions-cell .filter-select-shell select { font-size: 12px; }
-@media (max-width: 640px) {
-  /* Phones: row buttons grow to 36px for fingers, so their dropdowns do too */
-  .settings-page .data-table tbody td.actions-cell .filter-pill,
-  .settings-page .data-table tbody td.actions-cell .filter-select-shell { min-height: 36px; padding: 6px 28px 6px 12px; }
-}
 .email-section-off a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); }
 .email-section-off a:hover { text-decoration-color: currentColor; }
-@media (max-width: 640px) {
-  /* Phones: rows are stacked cards, so the desktop column widths would squeeze names onto many lines */
-  .settings-page .data-table.fixed-expenses-table tbody td.primary-cell,
-  .settings-page .data-table.fixed-expenses-table tbody td.meta-cell,
-  .settings-page .data-table.fixed-expenses-table tbody td.meta2-cell,
-  .settings-page .data-table tbody td.primary-cell,
-  .settings-page .data-table tbody td.meta-cell,
-  .settings-page .data-table tbody td.meta2-cell { width: auto; }
-}
 
 /* Settings tables: money lines up on the right like the transactions table */
 .amount-cell .income-total { justify-content: flex-end; }

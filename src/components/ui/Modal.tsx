@@ -47,8 +47,11 @@ export function Modal({
     previouslyFocused.current = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     if (panel) {
-      // Start in the first field; a confirm with no fields starts on the panel, so Enter can't trigger an action by accident
-      const field = panel.querySelector<HTMLElement>('.modal-body input:not([disabled]):not([type=hidden]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])');
+      // Start in the first text field; a confirm with no fields starts on the panel, so Enter can't trigger an
+      // action by accident. Never a dropdown (phones open its list on focus), and on touch screens nothing,
+      // so the keyboard doesn't cover the sheet before you've read it.
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      const field = touch ? null : panel.querySelector<HTMLElement>('.modal-body input:not([disabled]):not([type=hidden]):not([type=checkbox]):not([type=radio]), .modal-body textarea:not([disabled])');
       (field ?? panel).focus();
     }
     const onKey = (e: KeyboardEvent) => {

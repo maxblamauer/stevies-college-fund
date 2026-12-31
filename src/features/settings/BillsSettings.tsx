@@ -19,6 +19,13 @@ function monthName(key: string): string {
   return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'short', year: 'numeric' });
 }
 
+/** When a bill that isn't simply current starts or stops: "Ends Dec 2026" */
+function expenseStatusText(e: FixedExpense): string {
+  const status = expenseStatus(e);
+  if (status === 'planned') return `Starts ${monthName(e.startDate.slice(0, 7))}`;
+  return `${status === 'ended' ? 'Ended' : 'Ends'} ${monthName(e.endDate!.slice(0, 7))}`;
+}
+
 /** Settings › Bills & budget: fixed expenses paid outside the cards, and monthly limits per category. */
 export function BillsSettings({ householdId }: SettingsProps) {
   const dialogs = useDialogs();
@@ -213,13 +220,15 @@ export function BillsSettings({ householdId }: SettingsProps) {
                       {/* $amount, then when the bill starts or ends. A paid-off bill keeps its last amount, struck through */}
                       <span className="income-total expense-amount">
                         <span className={`money${expenseStatus(e) === 'ended' ? ' expense-struck' : ''}`}>{payMoney(e.amount)}</span>
-                        {expenseStatus(e) === 'ended' && <span className="status-badge category-badge">Ended {monthName(e.endDate!.slice(0, 7))}</span>}
-                        {expenseStatus(e) === 'ending' && <span className="status-badge unconfirmed-badge">Ends {monthName(e.endDate!.slice(0, 7))}</span>}
-                        {expenseStatus(e) === 'planned' && <span className="status-badge reimbursed-badge">Starts {monthName(e.startDate.slice(0, 7))}</span>}
+                        {expenseStatus(e) === 'ended' && <span className="status-badge category-badge">{expenseStatusText(e)}</span>}
+                        {expenseStatus(e) === 'ending' && <span className="status-badge unconfirmed-badge">{expenseStatusText(e)}</span>}
+                        {expenseStatus(e) === 'planned' && <span className="status-badge reimbursed-badge">{expenseStatusText(e)}</span>}
                       </span>
                     </td>
                     <td className="meta2-cell">
                       <span className={`category-badge cat-${e.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>{e.category}</span>
+                      {/* Phones: the start or end reads after the category instead of as a badge by the amount */}
+                      {expenseStatus(e) !== 'current' && <span className="expense-status-note">{expenseStatusText(e)}</span>}
                     </td>
                     <td className="actions-cell">
                       <RowActions title={e.label} actions={[{ label: 'Open', onSelect: () => setExpensePanelFor(e.id) }]}>
