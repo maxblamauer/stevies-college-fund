@@ -419,7 +419,7 @@
 .account-menu-switch.is-on::after { transform: translateX(12px); }
 @media (prefers-reduced-motion: reduce) { .account-menu-switch, .account-menu-switch::after { transition: none; } }
 @media (max-width: 640px) {
-  /* Same size as Stevie on phones (32px), inside a 44px tap target */
+  /* Inside a 44px tap target; the header makes it Stevie's size (2-design) */
   .account-menu-button { min-width: 44px; min-height: 44px; }
   .account-menu-button .avatar--md { width: 32px; height: 32px; }
   .account-menu-item { min-height: 48px; font-size: 15px; }
@@ -507,11 +507,11 @@
     /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
     display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
     /* A band in the page's colour between days, so it reads as a divider, not part of the first purchase */
-    padding: 0; background: color-mix(in srgb, var(--text) 5%, var(--bg-card)); border-block: 1px solid var(--border);
+    padding: 0; background: color-mix(in srgb, var(--text) 9%, var(--bg-card)); border-block: 1px solid var(--border);
   }
   .txn-table tbody tr.txn-day-row th {
     display: block; padding: 5px 16px; border: 0;
-    font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left;
+    font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--text) 75%, var(--bg-card)); text-align: left;
   }
   .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
 }
@@ -598,8 +598,8 @@
 .expense-status-note { display: none; }
 @media (max-width: 640px) { .settings-page .expense-status-note { display: inline; } }
 
-/* ===== Appearance on phones: each row is its label with a small dropdown (or a switch) on the right;
-   the wide pickers (scheme previews, segmented choices) are for wide screens ===== */
+/* ===== Appearance on phones: Buttons and Font are their label with a small dropdown on the right;
+   the segmented choices are for wide screens. The scheme previews show on every screen ===== */
 .ap-phone { display: none; }
 @media (max-width: 640px) {
   .ap-wide { display: none !important; }
@@ -612,8 +612,6 @@
     font-size: 13px; font-weight: 500;
   }
   .ap-phone-select .filter-select-native { inset: -6px 0; height: auto; }
-  .ap-mode-switch .fixed-expense-toggle { width: auto; margin: 0; }
-  .ap-mode-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
 }
 
 /* ===== Settings on phones: a list of the groups, one panel with dividers like the settings rows ===== */

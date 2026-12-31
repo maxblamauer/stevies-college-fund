@@ -8,9 +8,9 @@ import { FilterSelect } from '../../components/ui/FilterSelect';
 /** A scheme without its own chart colours (Slate) draws the original category colours: preview those */
 const ORIGINAL_BARS = ['Shopping', 'Food & Dining', 'Groceries', 'Travel', 'Utilities'].map((c) => CATEGORY_COLORS[c]);
 
-/** Settings › Appearance: colour scheme, light or dark, button shape and the font. The dashboard view is picked on the dashboard itself. */
+/** Settings › Appearance: colour scheme, button shape and the font. Light or dark is in the account menu; the dashboard view is picked on the dashboard itself. */
 export function AppearanceSettings() {
-  const { theme, setTheme, fontId, setFontId, schemeId, setSchemeId, buttonShape, setButtonShape } = useTheme();
+  const { theme, fontId, setFontId, schemeId, setSchemeId, buttonShape, setButtonShape } = useTheme();
 
   // Load the fonts so the font picker can show each one in its own face
   useEffect(() => {
@@ -22,13 +22,12 @@ export function AppearanceSettings() {
       <SectionHead id="appearance-settings-title" title="Appearance" hint="Saved on this device." />
 
       <div className="ap-panel">
-        <div className="ap-row ap-row--wide ap-row--pick">
+        <div className="ap-row ap-row--wide">
           <div className="ap-row-head">
             <span className="ap-row-label" id="scheme-label">Colour scheme</span>
             <span className="ap-row-hint">Backgrounds, text, buttons and chart colours</span>
           </div>
-          <PhonePick ariaLabel="Colour scheme" value={schemeId} onChange={(v) => setSchemeId(v as typeof schemeId)} options={SCHEMES.map((sc) => ({ value: sc.id, label: sc.name }))} />
-          <div className="scheme-grid ap-wide" role="radiogroup" aria-labelledby="scheme-label">
+          <div className="scheme-grid" role="radiogroup" aria-labelledby="scheme-label">
             {SCHEMES.map((sc) => {
               const t = sc[theme];
               const on = sc.id === schemeId;
@@ -58,27 +57,6 @@ export function AppearanceSettings() {
                 </button>
               );
             })}
-          </div>
-        </div>
-
-        <div className="ap-row ap-row--pick">
-          <div className="ap-row-head">
-            <span className="ap-row-label" id="mode-label">Mode</span>
-          </div>
-          {/* Phones: two choices are one switch */}
-          <label className="ap-phone ap-mode-switch">
-            <span>Dark</span>
-            <span className="fixed-expense-toggle">
-              <input type="checkbox" aria-label="Dark mode" checked={theme === 'dark'} onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')} />
-              <span className="fixed-expense-toggle-track" />
-            </span>
-          </label>
-          <div className="theme-seg ap-wide" role="radiogroup" aria-labelledby="mode-label">
-            {(['light', 'dark'] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={theme === m} className={theme === m ? 'is-on' : undefined} onClick={() => setTheme(m)}>
-                {m === 'light' ? 'Light' : 'Dark'}
-              </button>
-            ))}
           </div>
         </div>
 

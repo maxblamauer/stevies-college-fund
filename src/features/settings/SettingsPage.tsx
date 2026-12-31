@@ -1,3 +1,4 @@
+import { BackButton } from '../../components/ui/BackButton';
 import { useEffect, useState } from 'react';
 import type { SettingsProps } from './shared';
 import { CardsSettings } from './CardsSettings';
@@ -29,8 +30,7 @@ function groupFromHash(): SettingsGroup | null {
 }
 
 interface Props extends SettingsProps {
-  /** Phones: the Back button above the groups, to the page Settings was opened from */
-  backLabel?: string;
+  /** Phones: the Back button above the groups, to the dashboard */
   onBack?: () => void;
 }
 
@@ -54,16 +54,11 @@ export function SettingsPage(props: Props) {
   }, [group]);
   const back = phone && group
     ? { label: 'Settings', onClick: () => openGroup(null) }
-    : props.onBack ? { label: props.backLabel ?? 'Dashboard', onClick: props.onBack } : null;
+    : props.onBack ? { label: 'Dashboard', onClick: props.onBack } : null;
 
   return (
     <div className="settings-page">
-      {back && (
-        <button type="button" className="txn-back settings-back" onClick={back.onClick} aria-label={`Back to ${back.label}`}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-          {back.label}
-        </button>
-      )}
+      {back && <BackButton label={back.label} onClick={back.onClick} className="settings-back" />}
       {phone && !group && (
         <nav className="settings-index" aria-label="Settings">
           <h1 className="settings-index-title">Settings</h1>

@@ -11,6 +11,7 @@ import { extractMerchantPattern } from '../../lib/categorize';
 import { applyMappingToUnconfirmed as applyMappingFor, saveMerchantMapping as saveMappingFor } from '../../lib/merchantRules';
 import { PARENT_CATEGORY_NAMES, allCategories, transactionMatchesCategoryFilter } from '../../lib/categoryGroups';
 import { FilterSelect } from '../../components/ui/FilterSelect';
+import { BackButton } from '../../components/ui/BackButton';
 import { ScopeBar } from '../../components/ui/ScopeBar';
 import { statementOptions } from '../../lib/statementOptions';
 import { peopleOptions } from '../../lib/peopleOptions';
@@ -72,6 +73,8 @@ interface Props {
   initialUnconfirmed?: boolean;
   /** Set when a dashboard click brought you here */
   onBack?: () => void;
+  /** Back shows on phones only (it was not opened from the dashboard; wide screens have the tabs) */
+  phoneOnlyBack?: boolean;
   /** '' = all years */
   selectedYear: string;
   closedYears: string[];
@@ -143,6 +146,7 @@ export function TransactionList({
   initialDate,
   initialUnconfirmed,
   onBack,
+  phoneOnlyBack,
   selectedYear,
   closedYears,
   availableYears,
@@ -600,12 +604,7 @@ export function TransactionList({
   return (
     <div className="transactions-page">
       <div className="txn-topbar">
-        {onBack && (
-          <button type="button" className="txn-back" onClick={onBack} aria-label="Back to dashboard">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-            Dashboard
-          </button>
-        )}
+        {onBack && <BackButton label="Dashboard" onClick={onBack} className={phoneOnlyBack ? 'phone-only' : ''} />}
         <ScopeBar
           excludeReimbursed={excludeReimbursed}
           onIncludeReimbursed={onIncludeReimbursed}

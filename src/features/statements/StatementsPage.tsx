@@ -17,6 +17,7 @@ import { Lock } from 'lucide-react';
 import { RowActions } from '../../components/ui/RowActions';
 import { RecheckStatement } from './RecheckStatement';
 import { useDialogs } from '../../components/ui/dialogContext';
+import { BackButton } from '../../components/ui/BackButton';
 
 interface Props {
   /** Whether statements count in the month money was spent or the month the bill is paid */
@@ -26,6 +27,8 @@ interface Props {
   closedYears: string[];
   /** '' = all years; decides which year group starts expanded */
   selectedYear: string;
+  /** Phones: back to the dashboard */
+  onBack?: () => void;
 }
 
 interface StatementInfo {
@@ -61,7 +64,7 @@ function fmtMoney(n: number): string {
 /** Purchases in an open statement that the uploaded statement replaces, keeping what was done to them */
 const LIVE_SOURCES = new Set(['alert', 'manual', 'screenshot']);
 
-export function StatementsPage({ onUploaded, householdId, closedYears, selectedYear, monthBasis }: Props) {
+export function StatementsPage({ onUploaded, householdId, closedYears, selectedYear, monthBasis, onBack }: Props) {
   const dialogs = useDialogs();
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -320,6 +323,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
 
   return (
     <div className="upload-page">
+      {onBack && <BackButton label="Dashboard" onClick={onBack} className="phone-only page-back" />}
       <RecheckStatement
         householdId={householdId}
         statement={recheckTarget}

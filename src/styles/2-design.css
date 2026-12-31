@@ -629,10 +629,11 @@ body {
   .modal-body select { min-height: 44px; font-size: 16px; } /* 16px stops iOS zooming into the field */
   /* iOS gives date fields a width of their own that can push past the card; keep them to their box */
   .modal-panel input[type='date'] {
-    display: block; width: 100%; min-width: 0; max-width: 100%;
+    /* flex centres the date up and down: without its own look, iOS puts the text at the top */
+    display: flex; align-items: center; width: 100%; min-width: 0; max-width: 100%;
     -webkit-appearance: none; appearance: none; text-align: left;
   }
-  .modal-panel input[type='date']::-webkit-date-and-time-value { text-align: left; }
+  .modal-panel input[type='date']::-webkit-date-and-time-value { margin: 0; text-align: left; }
   .modal-panel { overflow-x: hidden; }
 }
 
@@ -721,6 +722,11 @@ body {
     font-size: 17px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap;
   }
 
+  /* Stevie and your picture: 40px, inside their 44px tap areas */
+  .app-header .stevie-mood-btn .stevie-logo-clip-sm,
+  .app-header .stevie-mood-btn .stevie-logo-clip img { width: 40px; height: 40px; max-width: 40px; max-height: 40px; }
+  .app-header .account-menu-button .avatar--md { width: 40px; height: 40px; font-size: 14px; }
+
   /* No tab bar: the pages are in the account menu. Room for the home bar under the last content */
   .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   .toast { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
@@ -764,11 +770,13 @@ body {
   /* Back sits on the left like a phone's own back button, not stretched across the row */
   .txn-topbar > .txn-back { align-self: flex-start; margin-left: -4px; }
 }
-/* Settings' Back: phones only, where there's no side menu to show where you are */
-.settings-back { display: none; }
+/* Back on the pages in the account menu: phones only, where there are no tabs to show the way */
+.settings-back, .txn-back.phone-only { display: none; }
 @media (max-width: 640px) {
   /* The page is a one-column grid here: Back is its first row, on the left */
   .settings-back { display: inline-flex; justify-self: start; margin: 0 0 -6px -4px; }
+  .txn-back.phone-only { display: inline-flex; }
+  .page-back { margin: 0 0 8px -4px; }
 }
 
 /* Transactions: summary columns match how many figures are shown */
@@ -929,7 +937,9 @@ body {
 @media (max-width: 640px) {
   /* The detail panel (a person's pay, a bill) is a side panel on wide screens and a sheet like the rest here */
   .modal-backdrop:has(> .pay-panel) { justify-content: center; align-items: center; padding: max(24px, env(safe-area-inset-top, 0px)) 12px max(24px, env(safe-area-inset-bottom, 0px)); }
-  .modal-panel.pay-panel { max-width: none; height: auto; max-height: 100%; border-width: 1px; border-radius: 16px; }
+  /* A detail panel (a person's pay, a bill) is always the full card, however much is in it, so they all
+     match and its Add menu has room; short, common modals (confirm, add, edit) stay their own size */
+  .modal-panel.pay-panel { max-width: none; height: 100%; max-height: 100%; border-width: 1px; border-radius: 16px; }
   /* Add sits under the total on its own line, well clear of the close button */
   .pay-add { position: relative; top: auto; right: auto; display: inline-block; margin-top: 12px; }
   .pay-add-button { min-height: 40px; }

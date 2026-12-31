@@ -58,7 +58,6 @@ function App() {
   // A link to #settings/<group> opens that part of Settings
   const dialogs = useDialogs();
   const [activeTab, setActiveTab] = useState<Tab>(() => (window.location.hash.startsWith('#settings') ? 'settings' : 'dashboard'));
-  const [settingsFrom, setSettingsFrom] = useState<Exclude<Tab, 'settings'>>('dashboard');
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedStatement, setSelectedStatement] = useState('');
@@ -251,8 +250,6 @@ function App() {
   };
 
   const goToTab = (tab: Tab) => {
-    // Settings' Back (phones) returns to the page it was opened from
-    if (tab === 'settings' && activeTab !== 'settings') setSettingsFrom(activeTab);
     setActiveTab(tab);
     setTxnFocus(null);
     setReturnTo(null);
@@ -503,7 +500,8 @@ function App() {
             initialMerchant={txnFocus?.merchant}
             initialDate={txnFocus?.date}
             initialUnconfirmed={txnFocus?.unconfirmed}
-            onBack={returnTo !== null ? backToDashboard : undefined}
+            onBack={backToDashboard}
+            phoneOnlyBack={returnTo === null}
             initialStatement={txnFocus?.statement ?? selectedStatement}
             initialCardholder={cardholder}
             initialCard={selectedCard}
@@ -546,6 +544,7 @@ function App() {
             closedYears={closedYears}
             selectedYear={selectedYear}
             monthBasis={monthBasis}
+            onBack={() => goToTab('dashboard')}
           />
         )}
         {activeTab === 'settings' && (
@@ -566,8 +565,7 @@ function App() {
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}
-            backLabel={TABS.find((t) => t.id === settingsFrom)?.label ?? 'Dashboard'}
-            onBack={() => goToTab(settingsFrom)}
+            onBack={() => goToTab('dashboard')}
           />
         )}
         </Suspense>
