@@ -210,19 +210,16 @@ export function BillsSettings({ householdId }: SettingsProps) {
                       <strong className="income-person">{e.label}</strong>
                     </td>
                     <td className="mapping-cell-meta fixed-expense-amount amount-cell">
-                      {/* A paid-off bill keeps its last amount, struck through, with when it ended */}
+                      {/* $amount, then when the bill starts or ends. A paid-off bill keeps its last amount, struck through */}
                       <span className="income-total expense-amount">
                         <span className={`money${expenseStatus(e) === 'ended' ? ' expense-struck' : ''}`}>{payMoney(e.amount)}</span>
-                      </span>
-                    </td>
-                    <td className="mapping-cell-meta2">
-                      {/* When the bill starts or ends goes after the category, so amounts and categories both line up */}
-                      <span className="expense-badges">
-                        <span className={`category-badge cat-${e.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>{e.category}</span>
                         {expenseStatus(e) === 'ended' && <span className="status-badge category-badge">Ended {monthName(e.endDate!.slice(0, 7))}</span>}
                         {expenseStatus(e) === 'ending' && <span className="status-badge unconfirmed-badge">Ends {monthName(e.endDate!.slice(0, 7))}</span>}
                         {expenseStatus(e) === 'planned' && <span className="status-badge reimbursed-badge">Starts {monthName(e.startDate.slice(0, 7))}</span>}
                       </span>
+                    </td>
+                    <td className="mapping-cell-meta2">
+                      <span className={`category-badge cat-${e.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>{e.category}</span>
                     </td>
                     <td className="mapping-cell-actions">
                       <RowActions title={e.label} actions={[{ label: 'Open', onSelect: () => setExpensePanelFor(e.id) }]}>

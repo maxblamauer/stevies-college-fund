@@ -2447,7 +2447,7 @@ tr:hover {
 }
 
 /* Fixed expense amounts — only blurred when blur setting is on */
-.blur-amounts .fixed-expense-amount {
+.blur-amounts .fixed-expense-amount:not(:has(.expense-amount)) {
   filter: blur(8px);
   user-select: none;
 }
@@ -4676,10 +4676,26 @@ body:not(.blur-amounts) .mappings-income-table .money:hover { filter: none; }
   .mappings-page .transactions-table tbody td.mapping-cell-meta2 { width: auto; }
 }
 
-/* Settings tables: money lines up on the right like the transactions table, so a bill's status
-   badge sits before its amount rather than pushing it out of line */
+/* Settings tables: money lines up on the right like the transactions table */
 .amount-cell .income-total { justify-content: flex-end; }
-.expense-badges { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Bills and Budget: "$amount {badge}". Each amount is right-aligned in a fixed-width box, so amounts still
+   line up and a bill's status badge can follow its amount in the same column */
+@media (min-width: 641px) {
+  .fixed-expenses-table .amount-cell .income-total { justify-content: flex-start; }
+  .fixed-expenses-table .amount-cell .income-total > .money { display: inline-block; min-width: 10ch; text-align: right; }
+  .fixed-expenses-table th.amount-col,
+  .fixed-expenses-table td.amount-cell { text-align: left; }
+  /* Fixed layout reads widths from the header row: Bills and Budget share the first two column edges */
+  .transactions-table.fixed-expenses-table { table-layout: fixed; }
+  .fixed-expenses-table thead th:nth-child(1) { width: 24%; }
+  .fixed-expenses-table thead th:nth-child(2) { width: 34%; }
+  .bills-table thead th:nth-child(3) { width: 26%; }
+  .budget-table thead th:nth-child(2) { width: 60%; }
+  .fixed-expenses-table thead th:last-child { width: 16%; }
+}
+/* Hide amounts blurs the money, not the badge beside it */
+.blur-amounts .amount-cell:has(.expense-amount) { filter: none; user-select: auto; }
+.blur-amounts .expense-amount > .money { filter: blur(8px); user-select: none; }
 
 /* ==================================================================
    3. Dashboard views (Trends, Cash flow, Calendar)
@@ -6348,13 +6364,12 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .txn-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .txn-topbar .txn-focus { margin: 0; }
 
-/* Phones: year, statement and card share one row (no sideways scrolling); fewer pickers, not smaller ones */
+/* Phones: the pickers wrap onto two rows (no sideways scrolling); see the Phones block for their widths */
 @media (max-width: 640px) {
   .scope-bar { width: 100%; margin-left: 0; justify-content: flex-start; flex-wrap: wrap; }
   .scope-bar .filter-pill { flex: 1 1 0; min-width: 0; }
   .scope-bar .scope-year { flex: 0 0 auto; }
   .scope-bar .scope-statement { max-width: none; }
-  .scope-bar .scope-person:not(.is-set),
   .scope-bar .scope-note { display: none; }
 }
 
@@ -6755,3 +6770,68 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 .app-home { color: inherit; text-decoration: none; border-radius: var(--radius); cursor: pointer; }
 .app-home:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 4px; }
 .app-home:hover h1 { opacity: 0.8; }
+
+/* ===== Transactions: day headings and "Show more" ===== */
+.txn-day-row { display: none; } /* desktop has the Date column */
+.txn-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 16px 0 8px; font-size: 13px; color: var(--text-muted); }
+.txn-more-count { flex-basis: 100%; text-align: center; }
+
+/* ===== Calendar on phones: one month at a time ===== */
+.vz-month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.vz-month-nav-label { font-size: 15px; font-weight: 600; color: var(--text); }
+.vz-month-nav .btn { min-width: 44px; font-size: 18px; line-height: 1; }
+
+/* ===== Phones: fields that don't zoom, targets a thumb can hit (see the style guide's Phones page) ===== */
+@media (max-width: 640px) {
+  /* iOS zooms into any field with text under 16px; this beats every smaller field size above */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea,
+  .filter-select-shell { font-size: 16px !important; } /* the shell's label matches its native select */
+
+  /* 44px tall for everything you tap */
+  .btn-sm, .section-head-action,
+  .filter-pill, .txn-category-pick, .txn-search,
+  .txn-add, .txn-export,
+  .theme-seg.view-switch button { min-height: 44px; }
+  .theme-seg.view-switch button { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* The confirm ✓ keeps its look; its tap area grows to 44 by 44 */
+  .txn-table .status-confirm { position: relative; width: 44px; }
+  .txn-table .status-confirm::after { content: ''; position: absolute; inset: -6px 0; }
+
+  /* Text links: the same size on screen, a 44px tap area around them */
+  .yr-link, .vz-edit-plan { position: relative; }
+  .yr-link::after, .vz-edit-plan::after { content: ''; position: absolute; inset: -12px -8px; }
+
+  /* The person filter stays: card and person share the second row */
+  .scope-bar .scope-statement { flex: 1 1 50%; }
+  .scope-bar .scope-card,
+  .scope-bar .scope-person { flex: 1 1 40%; }
+
+  /* Every sheet is the standard sheet: full width, buttons stacked with the primary on top */
+  .modal-panel.review-sheet,
+  .modal-panel.add-purchase { width: 100%; }
+  .review-actions,
+  .add-actions { display: flex; flex-direction: column-reverse; }
+  .review-actions .btn,
+  .add-actions .btn { width: 100%; min-height: 44px; flex: none; }
+
+  /* The refund tick: the whole line is the target */
+  .add-check { min-height: 44px; }
+  .add-check input[type='checkbox'] { width: 20px; height: 20px; margin: 0; }
+
+  /* Transactions: a sticky heading over each day */
+  .table-wrapper:has(.txn-table) { overflow: visible; } /* a scrolling wrapper would stop the headings sticking */
+  .txn-table tbody { overflow: clip; }
+  .txn-table tbody tr.txn-day-row {
+    /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
+    display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
+    padding: 0; background: color-mix(in srgb, var(--text) 6%, var(--bg-card));
+  }
+  .txn-table tbody tr.txn-day-row th {
+    display: block; padding: 6px 16px; border: 0;
+    font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left;
+  }
+  .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
+}

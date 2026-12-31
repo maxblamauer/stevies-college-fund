@@ -5,6 +5,7 @@
  */
 import { useBlurAmounts } from '../../lib/blurContext';
 import { useEffect, useRef, useState } from 'react';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import type React from 'react';
 import { categoryColor } from '../../lib/appearance';
 import { CardRows, Columns, HeatLegend, Legend, RankBars, RunningLines, type RunLine } from './charts';
@@ -120,6 +121,24 @@ export function CalendarView({ data }: { data: ViewData }) {
   }, [start, end]);
 
   const weeks = Math.ceil(days.length / 7);
+
+  // Phones: the year as one month at a time, so each day is big enough to tap (a year of squares isn't)
+  const phone = useMediaQuery('(max-width: 640px)');
+  const firstMonth = start.slice(0, 7);
+  const lastMonth = end.slice(0, 7);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const shownMonth = pickedMonth && pickedMonth >= firstMonth && pickedMonth <= lastMonth ? pickedMonth : lastMonth;
+  const stepMonth = (by: number) => {
+    const d = parseDay(`${shownMonth}-01`);
+    d.setMonth(d.getMonth() + by);
+    setPickedMonth(isoDay(d).slice(0, 7));
+  };
+  const monthEnd = isoDay(new Date(parseDay(`${shownMonth}-01`).getFullYear(), parseDay(`${shownMonth}-01`).getMonth() + 1, 0));
+  const monthDays = buildDays(
+    `${shownMonth}-01` < start ? start : `${shownMonth}-01`,
+    monthEnd > end ? end : monthEnd,
+    totals,
+  );
   const dayTxns = selectedDay ? [...(byDay.get(selectedDay) ?? [])].sort((a, b) => b.amount - a.amount) : [];
   const dayTotal = selectedDay ? totals.get(selectedDay) ?? 0 : 0;
   const sameWeekday = selectedDay ? wdAvg[parseDay(selectedDay).getDay()] : 0;
@@ -157,6 +176,38 @@ export function CalendarView({ data }: { data: ViewData }) {
     next?.focus();
   };
   const openDay = closed ? null : selectedDay;
+  // A month as a calendar: each day shaded by spend, with its date and amount
+  const monthGrid = (list: Day[]) => {
+    // Keyboard focus enters on the focus day, or the month's first day when that's in another month
+    const tabDay = list.some((d) => d.inRange && d.iso === focusDay) ? focusDay : list.find((d) => d.inRange)?.iso;
+    return (
+    <div className="vz-month" onKeyDown={(e) => onGridKey(e, 1, 7)}>
+      {WEEKDAYS.map((w) => <span key={w} className="vz-month-head">{w.slice(0, 3)}</span>)}
+      {list.map((d) => {
+        const dt = parseDay(d.iso);
+        const lv = dayLevel(d.total, cuts);
+        if (!d.inRange) return <span key={d.iso} className="vz-month-cell is-out">{dt.getDate()}</span>;
+        return (
+          <button
+            key={d.iso}
+            type="button"
+            className={`vz-month-cell${lv >= 4 ? ' is-strong' : ''}${d.iso === selectedDay ? ' is-on' : ''}${lv === 0 ? ' is-zero' : ''}`}
+            style={{ background: dayFill(lv) }}
+            data-iso={d.iso}
+            tabIndex={d.iso === tabDay ? 0 : -1}
+            aria-disabled={d.total === 0}
+            aria-pressed={d.iso === selectedDay}
+            onClick={() => d.total > 0 && pickDay(d.iso)}
+            aria-label={`${longDate(d.iso)}: ${d.total > 0 ? fmt(d.total) : 'no spending'}`}
+          >
+            <span className="vz-month-date">{dt.getDate() === 1 ? `${MONTHS[dt.getMonth()]} 1` : dt.getDate()}</span>
+            <span className="vz-month-amt">{d.total > 0 ? money0(d.total) : ''}</span>
+          </button>
+        );
+      })}
+    </div>
+    );
+  };
   const daysPanel = (
     <section className="chart-card vz-card">
       <h3>Biggest days</h3>
@@ -307,36 +358,24 @@ export function CalendarView({ data }: { data: ViewData }) {
         <section className="chart-card vz-card">
             <h3>{shortDate(start)} to {shortDate(end)}</h3>
             <p className="vz-sub">Each day shaded by spend. Select a day for its purchases.</p>
-            <div className="vz-month" onKeyDown={(e) => onGridKey(e, 1, 7)}>
-              {WEEKDAYS.map((w) => <span key={w} className="vz-month-head">{w.slice(0, 3)}</span>)}
-              {days.map((d) => {
-                const dt = parseDay(d.iso);
-                const lv = dayLevel(d.total, cuts);
-                if (!d.inRange) return <span key={d.iso} className="vz-month-cell is-out">{dt.getDate()}</span>;
-                return (
-                  <button
-                    key={d.iso}
-                    type="button"
-                    className={`vz-month-cell${lv >= 4 ? ' is-strong' : ''}${d.iso === selectedDay ? ' is-on' : ''}${lv === 0 ? ' is-zero' : ''}`}
-                    style={{ background: dayFill(lv) }}
-                    data-iso={d.iso}
-                    tabIndex={d.iso === focusDay ? 0 : -1}
-                    aria-disabled={d.total === 0}
-                    aria-pressed={d.iso === selectedDay}
-                    onClick={() => d.total > 0 && pickDay(d.iso)}
-                    aria-label={`${longDate(d.iso)}: ${d.total > 0 ? fmt(d.total) : 'no spending'}`}
-                  >
-                    <span className="vz-month-date">{dt.getDate() === 1 ? `${MONTHS[dt.getMonth()]} 1` : dt.getDate()}</span>
-                    <span className="vz-month-amt">{d.total > 0 ? money0(d.total) : ''}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {monthGrid(days)}
             <HeatLegend><span>{spendDays.length} days with spending</span></HeatLegend>
           </section>
       ) : (
         <section className="chart-card vz-card">
           <h3>Every day</h3>
+          {phone ? (
+            <>
+              <p className="vz-sub">Each day shaded by spend. Select one for its purchases.</p>
+              <div className="vz-month-nav">
+                <button type="button" className="btn btn-sm" onClick={() => stepMonth(-1)} disabled={shownMonth <= firstMonth} aria-label="Previous month">‹</button>
+                <span className="vz-month-nav-label">{MONTHS[parseDay(`${shownMonth}-01`).getMonth()]} {shownMonth.slice(0, 4)}</span>
+                <button type="button" className="btn btn-sm" onClick={() => stepMonth(1)} disabled={shownMonth >= lastMonth} aria-label="Next month">›</button>
+              </div>
+              {monthGrid(monthDays)}
+            </>
+          ) : (
+          <>
           <p className="vz-sub">Each square is a day, shaded by spend. Select one for its purchases.</p>
           <div className="vz-year-scroll" ref={scroller}>
             <div className="vz-year" onKeyDown={(e) => onGridKey(e, 7, 1)} style={{ gridTemplateColumns: `28px repeat(${weeks}, minmax(12px, 1fr))` }}>
@@ -370,6 +409,8 @@ export function CalendarView({ data }: { data: ViewData }) {
               })}
             </div>
           </div>
+          </>
+          )}
           <HeatLegend><span className="vz-money">Busiest day {biggest ? `${longDate(biggest.iso)}, ${fmt(biggest.total)}` : '–'}</span></HeatLegend>
         </section>
       )}

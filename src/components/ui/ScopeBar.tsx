@@ -27,8 +27,7 @@ interface Props {
  * What the Dashboard and Transactions are looking at: year, statement, card and person, in the same
  * order on both. A choice made on one screen is still there on the other. Pickers with nothing to
  * choose between (one card, one person) are left out.
- * Phones show year, statement and card in one row; the person picker only once someone is picked
- * (picked on a wider screen), so it can be cleared.
+ * Phones show year and statement on the first row, card and person on the second.
  */
 export function ScopeBar({
   years, year, onYear, closedYears,

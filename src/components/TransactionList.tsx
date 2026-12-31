@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from './ui/dialogContext';
 import { StatCard } from './ui/StatCard';
 import { isPayment } from '../lib/payments';
@@ -108,6 +108,16 @@ function formatTxnDisplayDate(isoDate: string): string {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${months[mo - 1]} ${d}, ${y}`;
 }
+
+/** YYYY-MM-DD → "Mon, Mar 3" for the day headings over the list on phones */
+function formatDayHeading(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/** Rows drawn at first, and added by each "Show more" */
+const ROWS_PER_PAGE = 50;
 
 function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
@@ -289,6 +299,12 @@ export function TransactionList({
     if (search.trim()) filtered = filtered.filter((t) => matchesSearch(t, search, nameOf(t.description, t.description)));
     setTransactions(filtered);
   }, [allTransactions, filter, showCardFilter, excludeReimbursed, merchantFocus, merchantLines, dateFocus, justConfirmed, search, nameOf]);
+
+  // Long lists draw ROWS_PER_PAGE rows, then "Show more"; any change to what's shown starts over
+  const listKey = JSON.stringify([filter, search, merchantFocus?.name ?? '', dateFocus]);
+  const [paging, setPaging] = useState({ key: listKey, rows: ROWS_PER_PAGE });
+  const shownRows = paging.key === listKey ? paging.rows : ROWS_PER_PAGE;
+  const showMore = () => setPaging({ key: listKey, rows: shownRows + ROWS_PER_PAGE });
 
   // Notes and tags: the purchase being edited, and the Tags window
   const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
@@ -707,13 +723,13 @@ export function TransactionList({
           ]}
         />
         {onAdd && !selectedYearClosed && (
-          <button type="button" className="btn txn-add" onClick={onAdd} title="Add purchases the statement doesn't have yet">
+          <button type="button" className="btn txn-add" onClick={onAdd} aria-label="Add purchases" title="Add purchases the statement doesn't have yet">
             <Plus size={15} aria-hidden="true" />
             <span>Add</span>
           </button>
         )}
         {tagSuggestions.length > 0 && (
-          <button type="button" className="btn txn-export" onClick={() => setShowTags(true)} title="What each tag cost">
+          <button type="button" className="btn txn-export" onClick={() => setShowTags(true)} aria-label="Tags: what each tag cost" title="What each tag cost">
             <Tag size={15} aria-hidden="true" />
             <span>Tags</span>
           </button>
@@ -723,6 +739,7 @@ export function TransactionList({
           className="btn txn-export"
           disabled={transactions.length === 0}
           onClick={exportCsv}
+          aria-label="Export what's shown as a spreadsheet"
           title="Download what's shown as a spreadsheet file"
         >
           <Download size={15} aria-hidden="true" />
@@ -850,10 +867,18 @@ export function TransactionList({
             </tr>
           </thead>
           <tbody>
-            {transactions.map((txn, index) => {
+            {transactions.slice(0, shownRows).map((txn, index, shown) => {
               const locked = isLocked(txn);
+              // Phones: a sticky heading over each day's purchases (desktop has the Date column)
+              const newDay = index === 0 || shown[index - 1].transDate !== txn.transDate;
               return (
-              <tr key={txn.id} className={`${txn.isCredit ? 'credit-row' : ''}${locked ? ' locked-row' : ''}${selected.has(txn.id) ? ' is-selected' : ''}`}>
+              <Fragment key={txn.id}>
+              {newDay && (
+                <tr className="txn-day-row">
+                  <th colSpan={12} scope="colgroup">{formatDayHeading(txn.transDate)}</th>
+                </tr>
+              )}
+              <tr className={`${txn.isCredit ? 'credit-row' : ''}${locked ? ' locked-row' : ''}${selected.has(txn.id) ? ' is-selected' : ''}`}>
                 {canSelect && (
                   <td className="txn-select-cell">
                     {!locked && (
@@ -881,7 +906,8 @@ export function TransactionList({
                 </td>
                 {showHolder && <td className="txn-holder-cell">{txn.cardholder.split(' ')[0]}</td>}
                 <td className="txn-mobile-meta">
-                  {[formatTxnDisplayDate(txn.transDate).replace(/, \d{4}$/, ''), showHolder ? txn.cardholder.split(' ')[0] : '', txn.category].filter(Boolean).join(' · ')}
+                  {/* The day is in the heading above */}
+                  {[showHolder ? txn.cardholder.split(' ')[0] : '', txn.category].filter(Boolean).join(' · ')}
                 </td>
                 <td className={`amount-cell ${txn.isCredit || txn.reimbursed ? 'credit' : 'charge'}`}>
                   {txn.partialPayAmount != null && txn.partialPayAmount > 0 ? (
@@ -990,6 +1016,7 @@ export function TransactionList({
                     type="button"
                     className="btn-icon-delete"
                     title="Remove transaction"
+                    aria-label={`Remove ${nameOf(txn.description, txn.description)}`}
                     onClick={() => void removeTransaction(txn.id)}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1003,11 +1030,26 @@ export function TransactionList({
                   )}
                 </td>
               </tr>
+              </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
+      )}
+
+      {!loading && transactions.length > ROWS_PER_PAGE && (
+        <div className="txn-more">
+          <span className="txn-more-count">Showing {Math.min(shownRows, transactions.length)} of {transactions.length}</span>
+          {shownRows < transactions.length && (
+            <button type="button" className="btn btn-sm" onClick={showMore}>
+              Show {Math.min(ROWS_PER_PAGE, transactions.length - shownRows)} more
+            </button>
+          )}
+          <button type="button" className="btn btn-sm txn-more-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            Back to top
+          </button>
+        </div>
       )}
 
       {selectedRows.length > 0 && (
