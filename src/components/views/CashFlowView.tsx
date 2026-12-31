@@ -126,25 +126,25 @@ export function CashFlowView({ data }: { data: ViewData }) {
       <div className="vz-stats">
         <div className="vz-stat">
           <span className="vz-stat-label">Income</span>
-          <span className="vz-stat-value">{income > 0 ? dollars(income) : 'Not set'}</span>
-          <span className="vz-stat-sub">{income > 0 ? (people.size > 1 ? earners : yearly ? `${months} months${incomeChanged ? ', with earlier amounts' : ''}` : 'a month') : data.onEditPlan
+          <span className={`vz-stat-value${income > 0 ? ' money' : ''}`}>{income > 0 ? dollars(income) : 'Not set'}</span>
+          <span className={`vz-stat-sub${income > 0 && people.size > 1 ? ' money' : ''}`}>{income > 0 ? (people.size > 1 ? earners : yearly ? `${months} months${incomeChanged ? ', with earlier amounts' : ''}` : 'a month') : data.onEditPlan
             ? <button type="button" className="vz-link" onClick={data.onEditPlan}>Add income</button>
             : 'Add it under Settings'}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label"><span className="vz-dot" style={{ background: FIXED_COLOR }} />Fixed bills</span>
-          <span className="vz-stat-value">{dollars(fixed)}</span>
+          <span className="vz-stat-value money">{dollars(fixed)}</span>
           <span className="vz-stat-sub">{fixedItems.length} bill{fixedItems.length === 1 ? '' : 's'}{income > 0 ? `, ${Math.round((fixed / income) * 100)}% of income` : ''}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label"><span className="vz-dot" style={{ background: CARD_COLOR }} />Card spending</span>
-          <span className="vz-stat-value">{dollars(card)}</span>
-          <span className="vz-stat-sub">{refunds > 0.5 ? `After ${money0(refunds)} in refunds` : periodLabel}</span>
+          <span className="vz-stat-value money">{dollars(card)}</span>
+          <span className={`vz-stat-sub${refunds > 0.5 ? ' money' : ''}`}>{refunds > 0.5 ? `After ${money0(refunds)} in refunds` : periodLabel}</span>
         </div>
         {income > 0 ? (
           <div className="vz-stat">
             <span className="vz-stat-label"><span className="vz-dot" style={{ background: left >= 0 ? LEFT_COLOR : SHORT_COLOR }} />{left >= 0 ? 'Left over' : 'Short by'}</span>
-            <span className="vz-stat-value" style={{ color: left >= 0 ? 'var(--green)' : 'var(--red)' }}>{dollars(left)}</span>
+            <span className="vz-stat-value money" style={{ color: left >= 0 ? 'var(--green)' : 'var(--red)' }}>{dollars(left)}</span>
             <span className="vz-stat-sub">
               {yearly ? (left >= 0 ? `Kept ${keptPct.toFixed(0)}% of income over ${months} months` : `Over income across ${months} months`) : `${left >= 0 ? `Kept ${keptPct.toFixed(0)}% of income` : 'Over income this month'}${periods.length > 1 ? (left >= 0 ? `, ${avgKept.toFixed(0)}% on average` : `, usually ${avgKept.toFixed(0)}% kept`) : ''}`}
             </span>
@@ -152,7 +152,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
         ) : (
           <div className="vz-stat">
             <span className="vz-stat-label">Bills and card together</span>
-            <span className="vz-stat-value">{dollars(fixed + card)}</span>
+            <span className="vz-stat-value money">{dollars(fixed + card)}</span>
             <span className="vz-stat-sub">{periodLabel}</span>
           </div>
         )}
@@ -220,7 +220,7 @@ export function CashFlowView({ data }: { data: ViewData }) {
                       </span>
                     </span>
                   </button>
-                  <span className="vz-num">{fmt(r.last)}</span>
+                  <span className="vz-num money">{fmt(r.last)}</span>
                 </li>
               ))}
             </ul>

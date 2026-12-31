@@ -2,7 +2,7 @@
  * Year in review on the dashboard: a "See 2026 in review" link on the year's total, and the recap in a window.
  * The numbers come from functions/src/yearReview.ts, the same code that writes the year-in-review email.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   buildYearReview, fixedInMonth, REVIEW_MIN_MONTHS, reviewAmount, type GroupChange, type ReviewSource,
 } from '../../functions/src/yearReview';
@@ -23,10 +23,11 @@ function reviewable(year: string, today: string): boolean {
   return /^\d{4}$/.test(year) && (year < today.slice(0, 4) || (year === today.slice(0, 4) && today.slice(5, 7) === '12'));
 }
 
-function changeText(c: GroupChange): string {
+function changeText(c: GroupChange): ReactNode {
   if (c.before <= 0) return 'new this year';
-  if (c.perMonth <= 0) return `stopped, was ${dollars(c.before)}`;
-  return `${c.perMonth > c.before ? 'up' : 'down'} from ${dollars(c.before)}`;
+  const was = <span className="money">{dollars(c.before)}</span>;
+  if (c.perMonth <= 0) return <>stopped, was {was}</>;
+  return <>{c.perMonth > c.before ? 'up' : 'down'} from {was}</>;
 }
 
 export function YearReviewLink({ year: picked, today, statements, txns, incomeSources, fixedExpenses, monthBasis }: {

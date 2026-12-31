@@ -440,3 +440,8 @@ export function sizeBuckets(txns: ViewTxn[]): { label: string; count: number; to
   }
   return out;
 }
+
+/** " money" when the text shows a dollar amount, so Hide amounts blurs it; "" for words like a month or a store */
+export function moneyClass(text: unknown): string {
+  return typeof text === 'string' && text.includes('$') ? ' money' : '';
+}

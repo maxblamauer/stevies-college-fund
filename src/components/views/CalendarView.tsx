@@ -9,7 +9,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import type React from 'react';
 import { categoryColor } from '../../lib/appearance';
 import { CardRows, Columns, HeatLegend, Legend, RankBars, RunningLines, type RunLine } from './charts';
-import { MONTHS, dayFill, dayLevel, dayThresholds, keptPurchases, merchantNamer, merchantTotals, runningTotal, shortDate, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn, merchantFocus } from './data';
+import { MONTHS, moneyClass, dayFill, dayLevel, dayThresholds, keptPurchases, merchantNamer, merchantTotals, runningTotal, shortDate, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn, merchantFocus } from './data';
 
 interface Day {
   iso: string;
@@ -235,7 +235,7 @@ export function CalendarView({ data }: { data: ViewData }) {
                     {open && sameWeekday > 0 ? `, ${(d.total / sameWeekday).toFixed(1)} times a typical ${WEEKDAYS[parseDay(d.iso).getDay()]}` : ''}
                   </span>
                 </span>
-                <span className="vz-num">{fmt(d.total)}</span>
+                <span className="vz-num money">{fmt(d.total)}</span>
                 <span className="vz-days-chev" aria-hidden="true" />
               </button>
               {open && (
@@ -249,7 +249,7 @@ export function CalendarView({ data }: { data: ViewData }) {
                           <span className="vz-purchase-meta">{t.category}{t.cardholder ? `, ${t.cardholder.split(' ')[0]}` : ''}</span>
                         </span>
                       </button>
-                      <span className="vz-num">{fmt(t.amount)}</span>
+                      <span className="vz-num money">{fmt(t.amount)}</span>
                     </li>
                   ))}
                 </ul>
@@ -313,8 +313,8 @@ export function CalendarView({ data }: { data: ViewData }) {
         {yearFigures.map((f) => (
           <div key={f.label} className="vz-figure">
             <dt className="vz-stat-label">{f.label}</dt>
-            <dd className="vz-figure-value">{f.value}</dd>
-            <dd className="vz-stat-sub">{f.sub}</dd>
+            <dd className={`vz-figure-value${moneyClass(f.value)}`}>{f.value}</dd>
+            <dd className={`vz-stat-sub${moneyClass(f.sub)}`}>{f.sub}</dd>
           </div>
         ))}
       </dl>
@@ -335,11 +335,11 @@ export function CalendarView({ data }: { data: ViewData }) {
         <div className="vz-stat">
           <span className="vz-stat-label">Busiest weekday</span>
           <span className="vz-stat-value">{WEEKDAYS[topWd]}</span>
-          <span className="vz-stat-sub">{money0(wdAvg[topWd])} on a typical {WEEKDAYS[topWd]}</span>
+          <span className="vz-stat-sub money">{money0(wdAvg[topWd])} on a typical {WEEKDAYS[topWd]}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label">Typical spending day</span>
-          <span className="vz-stat-value">{fmt(median(spendDays.map((d) => d.total)))}</span>
+          <span className="vz-stat-value money">{fmt(median(spendDays.map((d) => d.total)))}</span>
           <span className="vz-stat-sub">median of {spendDays.length} days with spending</span>
         </div>
         <div className="vz-stat">
@@ -349,7 +349,7 @@ export function CalendarView({ data }: { data: ViewData }) {
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label">Biggest day</span>
-          <span className="vz-stat-value">{biggest ? fmt(biggest.total) : '–'}</span>
+          <span className="vz-stat-value money">{biggest ? fmt(biggest.total) : '–'}</span>
           <span className="vz-stat-sub">{biggest ? longDate(biggest.iso) : 'No spending yet'}</span>
         </div>
       </div>

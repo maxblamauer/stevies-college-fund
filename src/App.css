@@ -5819,7 +5819,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 
 /* Blur amounts (Settings › Display) covers every view, not just Classic: figures, notes with dollars, chart labels and tooltips */
 /* Classic blurs every chart label; in the views only the amounts are blurred, names and months stay readable */
-.blur-amounts .vz-view .chart-card svg text:not(.vz-tick--money):not(.vz-value):not(.vz-node-sub) { filter: none; }
+.blur-amounts .vz-view .chart-card svg text:not(.vz-tick--money):not(.vz-value):not(.vz-node-sub):not(.vz-ref-label) { filter: none; }
 
 /* Phones: the four headline figures sit in one panel split by hairlines, not four separate boxes */
 @media (max-width: 640px) {
@@ -6306,6 +6306,9 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 
 /* Blur amounts (Settings › Household › Preferences): anything marked as money, wherever it's drawn — pages, windows and messages.
    The class sits on <body>, so windows (drawn outside the page) are covered too. */
+/* Hide amounts: anything marked .money (or .vz-money in the dashboard views) blurs. Mark every element that
+   shows a dollar amount with one of these; that's the whole rule, so nothing needs listing here */
+.blur-amounts .vz-money,
 .blur-amounts .money {
   filter: blur(6px);
   user-select: none;
@@ -6834,4 +6837,22 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
     font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left;
   }
   .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
+}
+
+/* ===== Settings rows on phones: name and amount across the first line, the details together on the second ===== */
+@media (max-width: 640px) {
+  .mappings-page .transactions-table tbody tr { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; text-align: left; }
+  /* A zero-height line break between the first line and the details */
+  .mappings-page .transactions-table tbody tr::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+  .mappings-page .transactions-table tbody td { order: 5; margin-top: 4px; }
+  .mappings-page .transactions-table tbody td { text-align: left; }
+  .mappings-page .transactions-table tbody td:empty,
+  .mappings-page .transactions-table tbody td:has(> .income-job-none:only-child) { display: none; } /* nothing to show: no gap, no "·" */
+  .mappings-page .transactions-table tbody td.mapping-cell-primary { order: 1; flex: 1 1 auto; min-width: 0; margin-top: 0; }
+  .mappings-page .transactions-table tbody td.amount-cell { order: 2; margin-top: 0; font-size: 14px; color: var(--text); text-align: right; }
+  .mappings-page .transactions-table tbody td.mapping-cell-actions { order: 3; margin-top: 0; }
+  .mappings-page .transactions-table tbody td.empty-state { order: 1; flex-basis: 100%; }
+  /* Plain-text details read as one line: "BMO · Alex Morgan, Sam Lee" */
+  .mappings-page .transactions-table tbody td.mapping-cell-meta:not(.amount-cell):not(:empty) ~ td.mapping-cell-meta2:not(:empty):not(:has(.category-badge))::before,
+  .mappings-page .transactions-table tbody td.mapping-cell-meta3:not(:empty):not(:has(.category-badge))::before { content: '·'; margin-right: 8px; }
 }

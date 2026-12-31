@@ -135,28 +135,28 @@ export function TrendsView({ data }: { data: ViewData }) {
       <div className="vz-stats">
         <div className="vz-stat">
           <span className="vz-stat-label">{selectedStatement ? focus.longLabel : `Latest: ${focus.longLabel}`}</span>
-          <span className="vz-stat-value">{fmt(focus.total)}</span>
+          <span className="vz-stat-value money">{fmt(focus.total)}</span>
           {change !== null && prev && (
             <span className="vz-stat-sub" style={{ color: change <= 0 ? 'var(--green)' : 'var(--red)' }}>
               {change > 0 ? '+' : ''}{change.toFixed(1)}% vs {prev.label}
             </span>
           )}
-          {focus.refunds > 0.5 && <span className="vz-stat-sub">After {money0(focus.refunds)} in refunds</span>}
+          {focus.refunds > 0.5 && <span className="vz-stat-sub money">After {money0(focus.refunds)} in refunds</span>}
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label">Monthly average</span>
-          <span className="vz-stat-value">{fmt(avgMonth)}</span>
+          <span className="vz-stat-value money">{fmt(avgMonth)}</span>
           <span className="vz-stat-sub">across {periods.length} month{periods.length === 1 ? '' : 's'}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label">Highest month</span>
           <span className="vz-stat-value">{highest.label}</span>
-          <span className="vz-stat-sub">{fmt(highest.total)}</span>
+          <span className="vz-stat-sub money">{fmt(highest.total)}</span>
         </div>
         <div className="vz-stat">
           <span className="vz-stat-label">Biggest rise in {focus.label}</span>
           <span className="vz-stat-value">{riser ? riser.name : 'None'}</span>
-          <span className="vz-stat-sub">{riser ? `${money0(riser.value - riser.usual)} over its average` : 'Every category at or under its average'}</span>
+          <span className={`vz-stat-sub${riser ? ' money' : ''}`}>{riser ? `${money0(riser.value - riser.usual)} over its average` : 'Every category at or under its average'}</span>
         </div>
       </div>
 

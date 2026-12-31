@@ -6,7 +6,7 @@ import { useBlurAmounts } from '../../lib/blurContext';
  * hairline grids, labels in text colors and identity from the colored mark.
  */
 import { useState, type ReactNode } from 'react';
-import { dayFill, money0, niceMax, useWidth } from './data';
+import { dayFill, money0, moneyClass, niceMax, useWidth } from './data';
 
 const fmtTick = (v: number) => (v >= 1000 ? `$${v / 1000}K` : `$${v}`);
 
@@ -325,7 +325,7 @@ export function DiffBars({ rows, onSelect }: { rows: DiffRow[]; onSelect?: (name
                 <span className={`vz-diff-bar ${d >= 0 ? 'vz-diff-bar--up' : 'vz-diff-bar--down'}`} style={{ width: `${w}%` }} />
               </span>
               <span className="vz-diff-sub">{pct === null ? 'new' : `${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`}</span>
-              <span className={`vz-diff-amt ${d >= 0.5 ? 'vz-diff-val is-up' : d <= -0.5 ? 'vz-diff-val is-down' : 'vz-diff-val'}`}>{d >= 0 ? '+' : '−'}{money0(Math.abs(d))}</span>
+              <span className={`vz-diff-amt money ${d >= 0.5 ? 'vz-diff-val is-up' : d <= -0.5 ? 'vz-diff-val is-down' : 'vz-diff-val'}`}>{d >= 0 ? '+' : '−'}{money0(Math.abs(d))}</span>
             </button>
           </li>
         );
@@ -390,7 +390,7 @@ export function CategoryGrid({
                   return (
                     <td
                       key={labels[i]}
-                      className={`${i === selected ? 'is-on ' : ''}${pct >= 56 ? 'is-strong' : ''}`}
+                      className={`money${i === selected ? ' is-on' : ''}${pct >= 56 ? ' is-strong' : ''}`}
                       style={pct ? { background: `color-mix(in oklab, var(--chart-accent) ${pct.toFixed(0)}%, transparent)` } : undefined}
                       title={blurOn ? `${r.name}, ${labels[i]}` : `${r.name}, ${labels[i]}: ${fmt(v)}`}
                     >
@@ -398,7 +398,7 @@ export function CategoryGrid({
                     </td>
                   );
                 })}
-                <td className="vz-cat-grid-total">{money0(r.total)}</td>
+                <td className="vz-cat-grid-total money">{money0(r.total)}</td>
               </tr>
             );
           })}
@@ -438,7 +438,7 @@ export function FlowList({ title, groups, total, fmt }: { title: React.ReactNode
           <li key={g.name}>
             <div className="vz-flowlist-row vz-flowlist-row--group">
               <span className="vz-flowlist-name"><span className="vz-dot" style={{ background: g.color }} />{g.name}</span>
-              <span className="vz-num">{fmt(g.value)}</span>
+              <span className="vz-num money">{fmt(g.value)}</span>
               <span className="vz-flowlist-pct">{pct(g.value, total)}</span>
             </div>
             {g.children && g.children.length > 0 && (
@@ -450,7 +450,7 @@ export function FlowList({ title, groups, total, fmt }: { title: React.ReactNode
                         {c.color && <span className="vz-dot" style={{ background: c.color }} />}
                         {c.name}
                       </span>
-                      <span className="vz-num">{fmt(c.value)}</span>
+                      <span className="vz-num money">{fmt(c.value)}</span>
                       <span className="vz-flowlist-pct">{pct(c.value, g.value)}</span>
                     </>
                   );
@@ -690,7 +690,7 @@ export function Sankey({ nodes, links, total, height = 360, fmt }: { nodes: Flow
                 onMouseEnter={() => setLit(n.id)}
               >
                 <span className="vz-node-tag-label">{n.label}</span>
-                <span className="vz-node-tag-sub">{money0(v)}{n.strong ? `, ${((v / Math.max(total, 1)) * 100).toFixed(0)}%` : ''}</span>
+                <span className="vz-node-tag-sub money">{money0(v)}{n.strong ? `, ${((v / Math.max(total, 1)) * 100).toFixed(0)}%` : ''}</span>
               </span>
             );
           })}
@@ -819,13 +819,13 @@ export function RankBars({ rows, fmt, max, ordered }: { rows: RankRow[]; fmt: (n
           <>
             <span className="vz-rank-head">
               <span className="vz-rank-name">{r.color && <span className="vz-dot" style={{ background: r.color }} />}{r.name}</span>
-              <span className="vz-num">{fmt(r.value)}</span>
+              <span className="vz-num money">{fmt(r.value)}</span>
             </span>
             <span className="vz-rank-track" aria-hidden="true">
               <span className="vz-rank-bar" style={{ width: `${Math.max((r.value / top) * 100, r.value > 0 ? 1.5 : 0)}%` }} />
               {(r.refunded ?? 0) > 0 && <span className="vz-rank-refund" style={{ width: `${((r.refunded ?? 0) / top) * 100}%` }} />}
             </span>
-            {r.note && <span className="vz-rank-note">{r.note}</span>}
+            {r.note && <span className={`vz-rank-note${moneyClass(r.note)}`}>{r.note}</span>}
           </>
         );
         return (
@@ -859,7 +859,7 @@ export function BudgetBars({ rows, fmt, onSelect }: { rows: BudgetRow[]; fmt: (n
             <button type="button" className="vz-budget-row" onClick={() => onSelect?.(r.name)}>
               <span className="vz-rank-head">
                 <span className="vz-rank-name"><span className="vz-dot" style={{ background: r.color }} />{r.name}</span>
-                <span className={over ? 'vz-budget-amt is-over' : 'vz-budget-amt'}>
+                <span className={over ? 'vz-budget-amt money is-over' : 'vz-budget-amt money'}>
                   {over ? `${money0(-left)} over` : `${money0(left)} left`}
                 </span>
               </span>
@@ -867,7 +867,7 @@ export function BudgetBars({ rows, fmt, onSelect }: { rows: BudgetRow[]; fmt: (n
                 <span className={over ? 'vz-budget-bar is-over' : 'vz-budget-bar'} style={{ width: `${(r.actual / top) * 100}%` }} />
                 <span className="vz-budget-tick" style={{ left: `${(r.budget / top) * 100}%` }} />
               </span>
-              <span className="vz-rank-note">{fmt(r.actual)} of {fmt(r.budget)}</span>
+              <span className="vz-rank-note money">{fmt(r.actual)} of {fmt(r.budget)}</span>
             </button>
           </li>
         );
