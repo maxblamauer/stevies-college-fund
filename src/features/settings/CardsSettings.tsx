@@ -513,6 +513,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                       <td className="meta-cell">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
                       <td className="actions-cell">
                         <FilterSelect
+                          compact
                           value={value}
                           onChange={(v) => assignCardEnding(ending, v)}
                           options={[

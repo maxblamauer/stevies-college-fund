@@ -463,7 +463,7 @@
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select,
   textarea,
-  .filter-select-shell { font-size: 16px !important; } /* the shell's label matches its native select */
+  .filter-select-shell:not(.is-compact) { font-size: 16px !important; } /* the shell's label matches its native select */
 
   /* 44px tall for everything you tap */
   .btn-sm, .section-head-action,
@@ -503,10 +503,11 @@
   .txn-table tbody tr.txn-day-row {
     /* sticks just under the header (8px or the notch, 44px avatar, 8px, border) */
     display: block; position: sticky; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px); z-index: 2;
-    padding: 0; background: color-mix(in srgb, var(--text) 6%, var(--bg-card));
+    /* A band in the page's colour between days, so it reads as a divider, not part of the first purchase */
+    padding: 0; background: var(--bg); border-block: 1px solid var(--border);
   }
   .txn-table tbody tr.txn-day-row th {
-    display: block; padding: 6px 16px; border: 0;
+    display: block; padding: 5px 16px; border: 0;
     font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left;
   }
   .txn-table tbody tr.txn-day-row + tr { border-top: 0; }
@@ -525,9 +526,10 @@
     padding-right: calc(16px + var(--row-control) + 12px);
     text-align: left;
   }
-  .settings-page .data-table tbody tr:has(> td.actions-cell > .btn) { --row-control: 88px; }
-  .settings-page .data-table tbody tr:has(> td.actions-cell select) { --row-control: 168px; }
-  .settings-page .data-table tbody tr:has(.row-actions-more) { padding-right: calc(4px + 44px + 8px); }
+  .settings-page .data-table tbody tr:has(> td.actions-cell > .btn) { --row-control: 76px; }
+  .settings-page .data-table tbody tr:has(> td.actions-cell .filter-select-shell) { --row-control: 150px; }
+  /* A row that opens something: the whole row is the button, so it needs no room on the right */
+  .settings-page .data-table tbody tr:has(.row-actions-more) { padding-right: 16px; }
   /* A zero-height break between the first line and the details */
   .settings-page .data-table tbody tr::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
   .settings-page .data-table tbody td { order: 4; width: auto; margin: 0; min-width: 0; padding: 0; text-align: left; }
@@ -541,7 +543,13 @@
     position: absolute; top: 50%; right: 16px; transform: translateY(-50%);
     display: flex; align-items: center; justify-content: flex-end; margin: 0;
   }
-  .settings-page .data-table tbody tr:has(.row-actions-more) td.actions-cell { right: 4px; }
+  .settings-page .data-table tbody tr:has(.row-actions-more) td.actions-cell { inset: 0; transform: none; }
+  .settings-page .data-table tbody td.actions-cell .row-actions-more {
+    width: 100%; height: 100%; border-radius: 0; background: transparent;
+  }
+  .settings-page .data-table tbody td.actions-cell .row-actions-more svg { display: none; }
+  .settings-page .data-table tbody td.actions-cell .row-actions-more:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .settings-page .data-table tbody td.actions-cell .row-actions-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; position: static; transform: none; }
   /* Details read as one line: "BMO · Alex Morgan, Sam Lee", "Northwind · Controller" */
   .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
@@ -554,29 +562,56 @@
   .expense-status-note { margin-left: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
   .expense-status-note::before { content: '·'; margin-right: 8px; }
 
-  /* One size for every control in a row and the Upload in a card's header: 40px tall, 14px text,
-     at least 88px wide so a column of them lines up. Buttons keep a 44px tap area around them. */
+  /* One small size for every control in a row and the Upload in a card's header: 32px tall, 13px,
+     at least 76px wide so a column of them lines up. Each keeps a 44px tap area around it. */
   .settings-page .data-table td.actions-cell .btn,
+  .settings-page .data-table td.actions-cell .filter-select-shell,
   .card-group-action {
     position: relative;
     display: inline-flex; align-items: center; justify-content: center;
-    height: 40px; min-height: 40px; min-width: 88px;
-    padding: 0 14px;
-    font-size: 14px; font-weight: 500;
+    height: 32px; min-height: 32px; min-width: 76px;
+    padding: 0 12px;
+    font-size: 13px; font-weight: 500;
   }
   .settings-page .data-table td.actions-cell .btn::after,
-  .card-group-action::after { content: ''; position: absolute; inset: -2px 0; }
-  .settings-page .data-table td.actions-cell .filter-pill {
-    width: 168px; height: 40px; min-height: 40px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    padding: 0 30px 0 14px; background-position: right 12px center;
-    font-weight: 500;
+  .card-group-action::after { content: ''; position: absolute; inset: -6px 0; }
+  /* A dropdown: the same small text; the real select (16px, so iOS doesn't zoom) lies invisible on top */
+  .settings-page .data-table td.actions-cell .filter-select-shell {
+    justify-content: flex-start; max-width: 150px;
+    padding: 0 28px 0 12px; background-position: right 10px center;
   }
+  .settings-page .data-table td.actions-cell .filter-select-native { inset: -6px 0; height: auto; }
 }
 .expense-status-note { display: none; }
 @media (max-width: 640px) { .settings-page .expense-status-note { display: inline; } }
 
-/* ===== Font picker on phones: two by two, so it doesn't wrap into an oval in the Pill shape ===== */
+/* ===== Font picker: four choices across on wide screens; on phones "Font" with a small dropdown beside it ===== */
+.ap-font-select { display: none; }
 @media (max-width: 640px) {
-  .theme-seg.theme-seg--wrap { display: grid; grid-template-columns: 1fr 1fr; border-radius: min(var(--radius-group, 10px), 24px); }
+  .ap-row--font { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ap-row--font .theme-seg { display: none; }
+  .ap-font-select { display: block; }
+  .ap-font-select .filter-select-shell {
+    position: relative; height: 32px; min-height: 32px; min-width: 120px;
+    padding: 0 28px 0 12px; background-position: right 10px center;
+    font-size: 13px; font-weight: 500;
+  }
+  .ap-font-select .filter-select-native { inset: -6px 0; height: auto; }
 }
+
+/* ===== Settings on phones: a list of the groups, one panel with dividers like the settings rows ===== */
+.settings-index-title { margin: 0 0 12px; font-size: 20px; font-weight: 600; color: var(--text); }
+.settings-index ul {
+  margin: 0; padding: 0; list-style: none;
+  border: 1px solid var(--border); border-radius: var(--radius-card, 12px); background: var(--bg-card); overflow: hidden;
+}
+.settings-index li + li { border-top: 1px solid var(--border); }
+.settings-index-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px;
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
+}
+.settings-index-item:active { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.settings-index-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.settings-index-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.settings-index-text strong { font-size: 15px; font-weight: 600; color: var(--text); }
+.settings-index-text span { font-size: 13px; color: var(--text-muted); }

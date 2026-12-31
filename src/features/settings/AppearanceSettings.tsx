@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 import { BUTTON_SHAPES, CATEGORY_COLORS, FONTS, SCHEMES, ensureFontLoaded, type FontId } from '../../lib/appearance';
 import { SectionHead } from '../../components/ui/SectionHead';
+import { FilterSelect } from '../../components/ui/FilterSelect';
 
 /** A scheme without its own chart colours (Slate) draws the original category colours: preview those */
 const ORIGINAL_BARS = ['Shopping', 'Food & Dining', 'Groceries', 'Travel', 'Utilities'].map((c) => CATEGORY_COLORS[c]);
@@ -85,10 +86,20 @@ export function AppearanceSettings() {
           </div>
         </div>
 
-        <div className="ap-row">
+        <div className="ap-row ap-row--font">
           <div className="ap-row-head">
             <span className="ap-row-label" id="font-label">Font</span>
           </div>
+          {/* Phones: a dropdown, since four names don't fit across */}
+          <span className="ap-font-select">
+            <FilterSelect
+              compact
+              ariaLabel="Font"
+              value={fontId}
+              onChange={(v) => setFontId(v as FontId)}
+              options={FONTS.map((f) => ({ value: f.id, label: f.name }))}
+            />
+          </span>
           <div className="theme-seg theme-seg--wrap" role="radiogroup" aria-labelledby="font-label">
             {FONTS.map((f) => (
               <button

@@ -605,11 +605,12 @@ body {
 .edit-card-panel-error { margin-top: 12px; }
 
 @media (max-width: 640px) {
-  /* Phones: a sheet from the bottom, thumb-height buttons across the width */
+  /* Phones: a sheet from the bottom, as tall as what's in it, never over the top of the page (the page
+     stays in sight above it, so it reads as on top of the page, not a new one) */
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal-panel {
     max-width: none;
-    max-height: 92dvh;
+    max-height: 85dvh;
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -933,7 +934,10 @@ body {
 .pay-panel-foot { margin-top: auto; padding-top: 28px; }
 
 @media (max-width: 640px) {
-  .modal-panel.pay-panel { max-width: none; border-width: 0; }
+  /* The detail panel (a person's pay, a bill) is a side panel on wide screens and a sheet like the rest here */
+  .modal-backdrop:has(> .pay-panel) { align-items: flex-end; }
+  .modal-panel.pay-panel { max-width: none; height: auto; max-height: 85dvh; border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
+  .pay-panel-foot { padding-top: 20px; }
   .pay-panel .modal-body { padding: 0 16px 20px; }
   .pay-entry { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
   .pay-entry-when { grid-column: 1 / -1; }

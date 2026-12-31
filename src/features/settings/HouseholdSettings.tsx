@@ -63,6 +63,7 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                   <td className="meta-cell">The month a statement counts toward. Dec 4 – Jan 3 is December if spent, January if paid.</td>
                   <td className="actions-cell">
                     <FilterSelect
+                      compact
                       value={monthBasis}
                       onChange={(v) => {
                         onMonthBasisChange(asMonthBasis(v)).then(() => dialogs.notify(v === 'paid' ? 'Statements count toward the month paid' : 'Statements count toward the month spent')).catch((err) => {
