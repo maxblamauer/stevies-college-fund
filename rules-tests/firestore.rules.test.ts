@@ -10,7 +10,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -25,7 +25,17 @@ const partner = () => as('partner', 'partner@example.com');
 const stranger = () => as('stranger', 'stranger@example.com');
 const approved = () => as('approved', 'approved@example.com');
 
-const newHousehold = (createdBy: string) => ({ name: 'Home', createdBy, inviteCode: 'ZXCVBNMASD' });
+const newHousehold = (createdBy: string) => ({ name: 'Home', createdBy });
+
+/** An invite for someone, made by the owner: made-up token, good for `days` days */
+const TOKEN = 'T0KEN-FOR-STRANGER-0001';
+const inDays = (days: number) => Timestamp.fromMillis(Date.now() + days * 86_400_000);
+const invite = (email = 'stranger@example.com', days = 7) => ({
+  householdId: HOUSEHOLD, householdName: 'Home', email, invitedBy: 'owner', invitedByName: 'Owner',
+  createdAt: Timestamp.now(), expiresAt: inDays(days),
+});
+const putInvite = (token: string, data: ReturnType<typeof invite>) =>
+  env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `householdInvites/${token}`), data));
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -126,14 +136,16 @@ describe('a stranger', () => {
     await assertFails(deleteDoc(doc(db, `households/${HOUSEHOLD}`)));
   });
 
-  it('cannot join without the invite code', async () => {
-    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { joinCode: 'WRONGCODE1' }));
+  it('cannot join without an invite', async () => {
+    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { joinCode: CODE }));
+    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { inviteToken: 'NO-SUCH-INVITE-000000' }));
     await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), {}));
   });
 
-  it('cannot list households or invite codes', async () => {
+  it('cannot list households or invites', async () => {
     await assertFails(getDocs(collection(stranger(), 'households')));
     await assertFails(getDocs(collection(stranger(), 'invites')));
+    await assertFails(getDocs(collection(stranger(), 'householdInvites')));
   });
 
   it('cannot read someone else’s user record', async () => {
@@ -141,16 +153,140 @@ describe('a stranger', () => {
   });
 });
 
-describe('joining with the invite code', () => {
-  it('works, and then the household can be seen', async () => {
+describe('old invite codes', () => {
+  it('are turned off: they can’t be read, made, or used to join', async () => {
+    await assertFails(getDoc(doc(stranger(), `invites/${CODE}`)));
+    await assertFails(setDoc(doc(owner(), 'invites/NEWCODE123'), { householdId: HOUSEHOLD }));
+    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { joinCode: CODE }));
+  });
+
+  it('can be cleared away by a member', async () => {
+    await assertSucceeds(deleteDoc(doc(partner(), `invites/${CODE}`)));
+  });
+});
+
+describe('making an invite', () => {
+  it('works for the owner, for one email, up to 7 days', async () => {
+    await assertSucceeds(setDoc(doc(owner(), `householdInvites/${TOKEN}`), invite()));
+  });
+
+  it('is refused for a member who isn’t the owner, and for a stranger', async () => {
+    await assertFails(setDoc(doc(partner(), `householdInvites/${TOKEN}`), { ...invite(), invitedBy: 'partner' }));
+    await assertFails(setDoc(doc(stranger(), `householdInvites/${TOKEN}`), { ...invite(), invitedBy: 'stranger' }));
+  });
+
+  it('is refused for longer than 7 days, already expired, or a short token', async () => {
+    await assertFails(setDoc(doc(owner(), `householdInvites/${TOKEN}`), invite('stranger@example.com', 8)));
+    await assertFails(setDoc(doc(owner(), `householdInvites/${TOKEN}`), invite('stranger@example.com', -1)));
+    await assertFails(setDoc(doc(owner(), 'householdInvites/SHORT'), invite()));
+  });
+
+  it('is refused with a capitalised or malformed email, or extra fields', async () => {
+    await assertFails(setDoc(doc(owner(), `householdInvites/${TOKEN}`), invite('Stranger@Example.com')));
+    await assertFails(setDoc(doc(owner(), `householdInvites/${TOKEN}`), invite('not-an-email')));
+    await assertFails(setDoc(doc(owner(), `householdInvites/${TOKEN}`), { ...invite(), role: 'owner' }));
+  });
+
+  it('can’t be changed once made', async () => {
+    await putInvite(TOKEN, invite());
+    await assertFails(updateDoc(doc(owner(), `householdInvites/${TOKEN}`), { email: 'other@example.com' }));
+  });
+});
+
+describe('joining with an invite', () => {
+  beforeEach(() => putInvite(TOKEN, invite()));
+
+  it('works for the person it’s for, and then the household can be seen', async () => {
     const db = stranger();
-    await assertSucceeds(getDoc(doc(db, `invites/${CODE}`)));
-    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { joinCode: CODE }));
+    await assertSucceeds(getDoc(doc(db, `householdInvites/${TOKEN}`)));
+    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { name: 'Stranger', inviteToken: TOKEN }));
     await assertSucceeds(getDoc(doc(db, `households/${HOUSEHOLD}/transactions/t1`)));
+    await assertSucceeds(deleteDoc(doc(db, `householdInvites/${TOKEN}`)));
+  });
+
+  it('ignores upper and lower case in the signed-in email', async () => {
+    const db = as('stranger', 'Stranger@Example.com');
+    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+  });
+
+  it('is refused for anyone else who has the link', async () => {
+    const db = approved();
+    await assertFails(getDoc(doc(db, `householdInvites/${TOKEN}`)));
+    await assertFails(setDoc(doc(db, `households/${HOUSEHOLD}/members/approved`), { inviteToken: TOKEN }));
+    await assertFails(deleteDoc(doc(db, `householdInvites/${TOKEN}`)));
+  });
+
+  it('is refused when the email isn’t verified', async () => {
+    const db = as('stranger', 'stranger@example.com', false);
+    await assertFails(getDoc(doc(db, `householdInvites/${TOKEN}`)));
+    await assertFails(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+  });
+
+  it('is refused once the invite has expired', async () => {
+    await putInvite(TOKEN, { ...invite(), expiresAt: inDays(-1) });
+    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+  });
+
+  it('is refused into a different household than the invite’s', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'households/other'), { name: 'Other', createdBy: 'approved' }));
+    await assertFails(setDoc(doc(stranger(), 'households/other/members/stranger'), { inviteToken: TOKEN }));
   });
 
   it('only adds yourself, never someone else', async () => {
-    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/someone`), { joinCode: CODE }));
+    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/someone`), { inviteToken: TOKEN }));
+  });
+
+  it('pending invites can be listed by the household, not by outsiders', async () => {
+    const q = (db: ReturnType<typeof owner>) => getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', HOUSEHOLD)));
+    await assertSucceeds(q(partner()));
+    await assertFails(q(stranger()));
+  });
+
+  it('can be cancelled by the owner, not by another member', async () => {
+    await assertFails(deleteDoc(doc(partner(), `householdInvites/${TOKEN}`)));
+    await assertSucceeds(deleteDoc(doc(owner(), `householdInvites/${TOKEN}`)));
+  });
+});
+
+describe('the owner', () => {
+  it('can remove a member, who then can’t see anything', async () => {
+    await assertSucceeds(deleteDoc(doc(owner(), `households/${HOUSEHOLD}/members/partner`)));
+    await assertFails(getDoc(doc(partner(), `households/${HOUSEHOLD}/transactions/t1`)));
+  });
+
+  it('can hand ownership to a member, not to an outsider', async () => {
+    await assertFails(updateDoc(doc(owner(), `households/${HOUSEHOLD}`), { ownerId: 'stranger' }));
+    await assertSucceeds(updateDoc(doc(owner(), `households/${HOUSEHOLD}`), { ownerId: 'partner' }));
+    // Now the partner is the owner: the creator can be removed and can't take it back
+    await assertSucceeds(deleteDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`)));
+    await assertFails(setDoc(doc(owner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner' }));
+    await assertFails(getDoc(doc(owner(), `households/${HOUSEHOLD}`)));
+    await assertFails(deleteDoc(doc(owner(), `households/${HOUSEHOLD}`)));
+  });
+
+  it('can’t leave while the household exists, but can once it’s deleted', async () => {
+    await assertFails(deleteDoc(doc(owner(), `households/${HOUSEHOLD}/members/owner`)));
+    await assertSucceeds(deleteDoc(doc(owner(), `households/${HOUSEHOLD}/members/partner`)));
+    await assertSucceeds(deleteDoc(doc(owner(), `households/${HOUSEHOLD}`)));
+    await assertSucceeds(deleteDoc(doc(owner(), `households/${HOUSEHOLD}/members/owner`)));
+  });
+});
+
+describe('a member who isn’t the owner', () => {
+  it('can leave, and the household’s data stays', async () => {
+    await assertSucceeds(deleteDoc(doc(partner(), `households/${HOUSEHOLD}/members/partner`)));
+    await assertSucceeds(getDoc(doc(owner(), `households/${HOUSEHOLD}/transactions/t1`)));
+    await assertFails(getDoc(doc(partner(), `households/${HOUSEHOLD}/transactions/t1`)));
+  });
+
+  it('can’t remove anyone else, delete the household or take ownership', async () => {
+    await assertFails(deleteDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`)));
+    await assertFails(deleteDoc(doc(partner(), `households/${HOUSEHOLD}`)));
+    await assertFails(updateDoc(doc(partner(), `households/${HOUSEHOLD}`), { ownerId: 'partner' }));
+  });
+
+  it('can’t invite anyone', async () => {
+    await assertFails(setDoc(doc(partner(), `householdInvites/${TOKEN}`), { ...invite(), invitedBy: 'partner' }));
   });
 });
 

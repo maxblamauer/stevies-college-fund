@@ -1623,3 +1623,15 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   background: color-mix(in srgb, var(--text) 9%, var(--bg-hover));
 }
 
+
+/* Welcome screen: which account you're signed in as, and a one-off notice (removed from a household) */
+.household-signed-in { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.household-notice {
+  margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius-card, 12px);
+  background: var(--bg-hover); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left;
+}
+
+/* Settings › Household › People */
+.people-you { color: var(--text-muted); font-weight: 400; }
+.invite-link-box { padding: 10px 12px; border-radius: var(--radius-ctl, 8px); background: var(--bg-hover); }
+.invite-link { display: block; font-size: 13px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; user-select: all; }

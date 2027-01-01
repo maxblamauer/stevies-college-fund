@@ -4,7 +4,7 @@ import { BlurContext } from './hooks/useBlurAmounts';
 import { useDialogs } from './components/ui/dialogContext';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { User } from 'firebase/auth';
-import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { doc, getDoc, deleteDoc, collection, getDocs, query, where, writeBatch, updateDoc, arrayUnion, arrayRemove, type DocumentReference } from 'firebase/firestore';
 import { auth, db, forgetThisDevice, signOutAndForget } from './firebase';
 import { withTimeout } from './lib/withTimeout';
 import type { CustomCategory, TxnFocus } from './types';
@@ -15,6 +15,7 @@ import { useTheme } from './hooks/useTheme';
 import { AccountMenu } from './components/AccountMenu';
 import { PageMenu } from './components/PageMenu';
 import { useMediaQuery } from './hooks/useMediaQuery';
+import { forgetPendingInvite, pendingInvite } from './lib/invites';
 import { TransactionList } from './features/transactions/TransactionList';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { ReviewSheet } from './features/transactions/ReviewSheet';
@@ -56,7 +57,10 @@ function App() {
   const [slowStart, setSlowStart] = useState(false);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [householdName, setHouseholdName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  /** Who can invite, remove people and delete the household: ownerId once handed on, else the creator */
+  const [ownerId, setOwnerId] = useState('');
+  /** Shown on the welcome screen once, e.g. after the owner removed you */
+  const [setupNotice, setSetupNotice] = useState('');
   const [householdLoading, setHouseholdLoading] = useState(false);
   // A link to #settings/<group> opens that part of Settings
   const dialogs = useDialogs();
@@ -125,7 +129,8 @@ function App() {
       if (!firebaseUser) {
         setHouseholdId(null);
         setHouseholdName('');
-        setInviteCode('');
+        setOwnerId('');
+        setSetupNotice('');
         setShowMappingOnboarding(false);
       }
     });
@@ -151,22 +156,29 @@ function App() {
       const userDoc = await withTimeout(getDoc(doc(db, 'users', user.uid)));
       if (userDoc.exists()) {
         const data = userDoc.data();
+        // Load household info. Refused means you're no longer in it (the owner removed you, or it was
+        // deleted): forget it and go back to the welcome screen
+        let householdDoc;
+        try {
+          householdDoc = await withTimeout(getDoc(doc(db, 'households', data.householdId)));
+        } catch (err) {
+          if ((err as { code?: string } | null)?.code !== 'permission-denied') throw err;
+          await deleteDoc(doc(db, 'users', user.uid)).catch(() => undefined);
+          setHouseholdId(null);
+          setSetupNotice('You’re no longer in your household. To join it again, ask its owner for a new invite.');
+          return;
+        }
         setHouseholdId(data.householdId);
-        // Load household info
-        const householdDoc = await withTimeout(getDoc(doc(db, 'households', data.householdId)));
+        if (pendingInvite()) {
+          forgetPendingInvite();
+          dialogs.notify('You’re already in a household. Leave it in Settings › Household to join another.');
+        }
         if (householdDoc.exists()) {
           const hData = householdDoc.data();
           setHouseholdName(
             typeof hData.name === 'string' && hData.name.trim() ? hData.name.trim() : 'Household',
           );
-          setInviteCode(hData.inviteCode || '');
-          // Households made before invites/ existed: register the code so others can still join with it
-          if (typeof hData.inviteCode === 'string' && hData.inviteCode) {
-            const code = hData.inviteCode;
-            getDoc(doc(db, 'invites', code))
-              .then((inv) => (inv.exists() ? undefined : setDoc(doc(db, 'invites', code), { householdId: data.householdId })))
-              .catch((err) => console.warn('Could not register invite code:', err));
-          }
+          setOwnerId(typeof hData.ownerId === 'string' ? hData.ownerId : hData.createdBy);
           setMonthBasisState(asMonthBasis(hData.monthBasis));
           setClosedYears(Array.isArray(hData.closedYears) ? hData.closedYears.filter((y: unknown) => typeof y === 'string') : []);
           setCustomCats(Array.isArray(hData.customCategories)
@@ -195,7 +207,7 @@ function App() {
     } finally {
       setHouseholdLoading(false);
     }
-  }, [user]);
+  }, [user, dialogs]);
 
   // Load household info when someone signs in (or switches account)
   useEffect(() => {
@@ -288,44 +300,61 @@ function App() {
     await signOutAndForget();
   };
 
+  /** Deletes many documents, 500 to a batch (Firestore's limit) */
+  const deleteAll = async (refs: DocumentReference[]) => {
+    for (let i = 0; i < refs.length; i += 500) {
+      const batch = writeBatch(db);
+      refs.slice(i, i + 500).forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+  };
+
+  /** Leaves the household: only your own access goes; its data stays for everyone else */
+  const leaveHousehold = async (uid: string) => {
+    if (!householdId) return;
+    await deleteDoc(doc(db, 'households', householdId, 'members', uid));
+    await deleteDoc(doc(db, 'users', uid));
+  };
+
+  const handleLeaveHousehold = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    try {
+      await leaveHousehold(currentUser.uid);
+      setHouseholdId(null);
+      setHouseholdName('');
+      setSetupNotice('You’ve left the household. Its data is still there for the others.');
+      setActiveTab('dashboard');
+    } catch (err) {
+      console.error('Leave household error:', err);
+      dialogs.notify('Couldn’t leave the household. Try again.');
+    }
+  };
+
   const handleDeleteAccount = async () => {
     try {
       const currentUser = auth.currentUser;
       if (!currentUser) return;
 
-      // Delete all Firestore data
-      if (householdId) {
-        // members last, and your own membership very last: the security rules check it for every delete before it
-        const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals', 'members'];
+      if (householdId && ownerId !== currentUser.uid) {
+        // Not the owner: leave, so the household's data stays for everyone else
+        await leaveHousehold(currentUser.uid);
+      } else if (householdId) {
+        // The owner: the household goes, with everything in it. Order matters for the security rules:
+        // invites and everyone else's membership while still the owner, then the household, then yourself
+        const invites = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
+        await deleteAll(invites.docs.map((d) => d.ref));
+        const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals'];
         for (const sub of subcollections) {
-          if (sub === 'members') {
-            // Delete the invite code and the household document while still a member
-            if (inviteCode) await deleteDoc(doc(db, 'invites', inviteCode)).catch(() => undefined);
-            await deleteDoc(doc(db, 'households', householdId));
-          }
           const snap = await getDocs(collection(db, 'households', householdId, sub));
-          const docs = sub === 'members'
-            ? [...snap.docs.filter((d) => d.id !== currentUser.uid), ...snap.docs.filter((d) => d.id === currentUser.uid)]
-            : snap.docs;
-          // Batch delete in groups of 500 (Firestore limit)
-          let batch = writeBatch(db);
-          let count = 0;
-          for (const d of docs) {
-            batch.delete(d.ref);
-            count++;
-            if (count >= 500) {
-              await batch.commit();
-              batch = writeBatch(db);
-              count = 0;
-            }
-          }
-          if (count > 0) await batch.commit();
+          await deleteAll(snap.docs.map((d) => d.ref));
         }
-
+        const members = await getDocs(collection(db, 'households', householdId, 'members'));
+        await deleteAll(members.docs.filter((d) => d.id !== currentUser.uid).map((d) => d.ref));
+        await deleteDoc(doc(db, 'households', householdId));
+        await deleteDoc(doc(db, 'households', householdId, 'members', currentUser.uid));
+        await deleteDoc(doc(db, 'users', currentUser.uid));
       }
-
-      // Delete the user document
-      await deleteDoc(doc(db, 'users', currentUser.uid));
 
       // Delete the Firebase Auth user (must be last)
       await currentUser.delete();
@@ -386,7 +415,9 @@ function App() {
         uid={user.uid}
         userName={user.displayName || ''}
         userEmail={user.email || ''}
+        notice={setupNotice}
         onComplete={(justCreated?: boolean) => {
+          setSetupNotice('');
           if (justCreated) setShowMappingOnboarding(true);
           loadHousehold();
         }}
@@ -577,7 +608,11 @@ function App() {
             householdName={householdName}
             customCategories={customCats}
             onCustomCategoriesChange={setCustomCats}
-            inviteCode={inviteCode}
+            userId={user.uid}
+            userEmail={user.email || ''}
+            ownerId={ownerId}
+            onOwnerChange={setOwnerId}
+            onLeaveHousehold={handleLeaveHousehold}
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}

@@ -12,7 +12,12 @@ export interface SettingsProps {
   monthBasis: MonthBasis;
   onMonthBasisChange: (basis: MonthBasis) => Promise<void>;
   householdName: string;
-  inviteCode: string;
+  /** You, and who owns the household (invites, removing people and deleting it are the owner's) */
+  userId: string;
+  userEmail: string;
+  ownerId: string;
+  onOwnerChange: (ownerId: string) => void;
+  onLeaveHousehold: () => Promise<void>;
   customCategories: CustomCategory[];
   onCustomCategoriesChange: (next: CustomCategory[]) => void;
   onLogout: () => void;

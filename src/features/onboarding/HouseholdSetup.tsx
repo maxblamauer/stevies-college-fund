@@ -1,31 +1,91 @@
-import { useState } from 'react';
-import { doc, getDoc, setDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { doc, getDoc, setDoc, addDoc, deleteDoc, collection, Timestamp } from 'firebase/firestore';
 import { db, signOutAndForget } from '../../firebase';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../../assets/stevie-logo-login-note-open.png';
 import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
+import { forgetPendingInvite, pendingInvite } from '../../lib/invites';
 
 interface Props {
   uid: string;
   userName: string;
   userEmail: string;
   onComplete: (justCreated?: boolean) => void;
+  /** Shown once at the top, e.g. when the owner has removed you from your household */
+  notice?: string;
 }
 
-/** 10 characters from a cryptographic source: about 10^15 possibilities, so codes can't be guessed. */
-function generateInviteCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+/** An invite as the person it's for sees it (householdInvites/{token}) */
+interface Invite {
+  token: string;
+  householdId: string;
+  householdName: string;
+  invitedByName: string;
+  email: string;
+  expiresAt: Date;
 }
 
-export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) {
-  const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
+export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }: Props) {
+  const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'invite'>(() => (pendingInvite() ? 'invite' : 'choose'));
+  const [invite, setInvite] = useState<Invite | null>(null);
+  /** Why an invite link can't be used, in words */
+  const [inviteProblem, setInviteProblem] = useState('');
   const [householdName, setHouseholdName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [logoRedBadge, setLogoRedBadge] = useState(false);
+
+  // Opened from an invite link: look it up. Only the person it's for can read it (see firestore.rules)
+  useEffect(() => {
+    const token = pendingInvite();
+    if (!token) return;
+    let cancelled = false;
+    getDoc(doc(db, 'householdInvites', token))
+      .then((snap) => {
+        if (cancelled) return;
+        const d = snap.data();
+        if (!snap.exists() || !d) {
+          setInviteProblem('This invite has been cancelled or already used. Ask for a new one.');
+          return;
+        }
+        const expiresAt = d.expiresAt?.toDate?.() as Date | undefined;
+        if (!expiresAt || expiresAt.getTime() < Date.now()) {
+          setInviteProblem('This invite has expired. Ask whoever sent it for a new one.');
+          return;
+        }
+        setInvite({ token, householdId: d.householdId, householdName: d.householdName || 'a household', invitedByName: d.invitedByName || 'Someone', email: d.email, expiresAt });
+      })
+      .catch(() => {
+        // Permission denied: it's for a different email (or was removed)
+        // Refused: it's for a different email, or it's been cancelled or used (the rules don't say which)
+        if (!cancelled) setInviteProblem(`This invite can’t be used by ${userEmail || 'this account'}. It may be for a different email, or cancelled or already used. Sign in with the Google account it was sent to, or ask for a new invite.`);
+      });
+    return () => { cancelled = true; };
+  }, [userEmail]);
+
+  const acceptInvite = async () => {
+    if (!invite) return;
+    setLoading(true);
+    setError('');
+    try {
+      // inviteToken is what the security rules check: an invite for this email, this household, not expired
+      await setDoc(doc(db, 'households', invite.householdId, 'members', uid), {
+        email: userEmail,
+        name: userName,
+        joinedAt: Timestamp.now(),
+        inviteToken: invite.token,
+      });
+      await setDoc(doc(db, 'users', uid), { householdId: invite.householdId, email: userEmail, name: userName });
+      // Used: it can't be used again
+      await deleteDoc(doc(db, 'householdInvites', invite.token)).catch(() => undefined);
+      forgetPendingInvite();
+      onComplete();
+    } catch {
+      setError('Couldn’t join. The invite may have expired or been cancelled: ask for a new one.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const createHousehold = async () => {
     if (!householdName.trim()) {
@@ -35,10 +95,8 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
     setLoading(true);
     setError('');
     try {
-      const code = generateInviteCode();
       const householdRef = await addDoc(collection(db, 'households'), {
         name: householdName.trim(),
-        inviteCode: code,
         createdBy: uid,
         createdAt: Timestamp.now(),
       });
@@ -48,9 +106,6 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
         name: userName,
         joinedAt: Timestamp.now(),
       });
-
-      // The code can only be looked up exactly, never listed (see firestore.rules)
-      await setDoc(doc(db, 'invites', code), { householdId: householdRef.id });
 
       await setDoc(doc(db, 'users', uid), {
         householdId: householdRef.id,
@@ -62,7 +117,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
     } catch (err) {
       if ((err as { code?: string } | null)?.code === 'permission-denied') {
         // Only approved accounts may create a household (config/access in Firestore)
-        setError('This account can’t create a household. Ask someone in a household for its invite code to join.');
+        setError(`${userEmail || 'This account'} can’t create a household. To join one, ask its owner to invite this email.`);
       } else {
         setError(err instanceof Error ? err.message : 'Failed to create household');
       }
@@ -80,48 +135,11 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
     }
   };
 
-  const joinHousehold = async () => {
-    const code = inviteCode.trim().toUpperCase();
-    if (!code) {
-      setError('Enter an invite code');
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const invite = await getDoc(doc(db, 'invites', code));
-      const householdId = invite.exists() ? invite.get('householdId') : null;
-
-      if (typeof householdId !== 'string' || !householdId) {
-        setError("That code doesn't match a household. Check it with whoever invited you.");
-        setLoading(false);
-        return;
-      }
-
-      // joinCode is what the security rules check against the household's code
-      await setDoc(doc(db, 'households', householdId, 'members', uid), {
-        email: userEmail,
-        name: userName,
-        joinedAt: Timestamp.now(),
-        joinCode: code,
-      });
-
-      await setDoc(doc(db, 'users', uid), {
-        householdId,
-        email: userEmail,
-        name: userName,
-      });
-
-      onComplete();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to join household');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const heading =
-    mode === 'choose' ? 'Welcome' : mode === 'create' ? 'Name your household' : 'Join a household';
+    mode === 'choose' ? 'Welcome'
+      : mode === 'create' ? 'Name your household'
+      : mode === 'invite' && invite ? `Join ${invite.householdName}`
+      : 'Join a household';
 
   return (
     <div className="login-container">
@@ -150,6 +168,8 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
               <h1 className="household-title">{heading}</h1>
             </div>
 
+            {notice && <p className="household-notice" role="status">{notice}</p>}
+
             {mode === 'choose' && (
               <>
                 <p className="login-subtitle household-subtitle">Set up your household to get started</p>
@@ -160,7 +180,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
                   </button>
                   <button type="button" className="household-option" onClick={() => { setError(''); setMode('join'); }}>
                     <strong>Join household</strong>
-                    <span>Enter an invite code from someone</span>
+                    <span>With an invite from its owner</span>
                   </button>
                 </div>
               </>
@@ -199,20 +219,38 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
 
             {mode === 'join' && (
               <>
-                <p className="login-subtitle household-subtitle">Enter the invite code</p>
-                <input
-                  type="text"
-                  className="text-input invite-code-input"
-                  placeholder="ABC123"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  onKeyDown={(e) => e.key === 'Enter' && void joinHousehold()}
-                  maxLength={6}
-                  autoFocus
-                />
+                <p className="login-subtitle household-subtitle">
+                  Ask the household’s owner to invite <strong>{userEmail}</strong> from Settings › Household. They’ll
+                  send you a link: open it on this device and you’ll join straight away.
+                </p>
                 <div className="household-actions household-actions--single-primary">
-                  <button type="button" className="btn btn-save" onClick={() => void joinHousehold()} disabled={loading}>
-                    {loading ? 'Joining...' : 'Join'}
+                  <button type="button" className="btn" onClick={() => setMode('choose')}>Back</button>
+                </div>
+              </>
+            )}
+
+            {mode === 'invite' && !invite && !inviteProblem && (
+              <p className="login-subtitle household-subtitle">Checking your invite…</p>
+            )}
+
+            {mode === 'invite' && inviteProblem && (
+              <>
+                <p className="login-subtitle household-subtitle">{inviteProblem}</p>
+                <div className="household-actions household-actions--single-primary">
+                  <button type="button" className="btn" onClick={() => { forgetPendingInvite(); setInviteProblem(''); setMode('choose'); }}>Back</button>
+                </div>
+              </>
+            )}
+
+            {mode === 'invite' && invite && (
+              <>
+                <p className="login-subtitle household-subtitle">
+                  {invite.invitedByName} invited {invite.email}. You’ll see and share everything in {invite.householdName}:
+                  its cards, statements, purchases and pay.
+                </p>
+                <div className="household-actions household-actions--single-primary">
+                  <button type="button" className="btn btn-save" onClick={() => void acceptInvite()} disabled={loading}>
+                    {loading ? 'Joining…' : `Join ${invite.householdName}`}
                   </button>
                 </div>
               </>
@@ -221,13 +259,13 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete }: Props) 
             {error && <p className="login-error household-inline-error">{error}</p>}
           </div>
 
-          {(mode === 'choose' || mode === 'create' || mode === 'join') && (
-            <div className="household-card-footer">
-              <button type="button" className="household-setup-account-back" onClick={() => void switchGoogleAccount()}>
-                Use a different Google account
-              </button>
-            </div>
-          )}
+          {/* Which account this is: invites and approval both go by email */}
+          <div className="household-card-footer">
+            <span className="household-signed-in">Signed in as {userEmail}</span>
+            <button type="button" className="household-setup-account-back" onClick={() => void switchGoogleAccount()}>
+              Use a different Google account
+            </button>
+          </div>
         </div>
       </div>
     </div>

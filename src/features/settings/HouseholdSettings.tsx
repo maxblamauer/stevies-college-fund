@@ -5,26 +5,31 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { FilterSelect } from '../../components/ui/FilterSelect';
 import { AppearanceSettings } from './AppearanceSettings';
+import { HouseholdPeople } from './HouseholdPeople';
 
 import { type SettingsProps } from './shared';
 import { SectionHead } from '../../components/ui/SectionHead';
 
 
 
-export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, inviteCode, onLogout, onDeleteAccount, userName }: SettingsProps) {
+export function HouseholdSettings(props: SettingsProps) {
+  const { householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, onLogout, onDeleteAccount, userName, userId, ownerId } = props;
   const dialogs = useDialogs();
   const [yearBusy, setYearBusy] = useState<string | null>(null);
-  /** Delete account: count the household first, so the confirm can warn when others share it */
+  /** Delete account: the owner's takes the household with it; anyone else's just takes them out of it */
   const askDeleteAccount = async () => {
+    const isOwner = ownerId === userId;
     let members = 0;
     try { members = householdId ? (await getDocs(collection(db, 'households', householdId, 'members'))).size : 0; } catch { /* the warning is extra; go on without it */ }
     const ok = await dialogs.confirm({
       title: 'Delete account',
-      body: (
+      body: isOwner ? (
         <>
-          This permanently removes all your household data, statements, transactions and settings. It can’t be undone.
-          {members > 1 && <><br /><br /><strong>Your household has {members} members.</strong> Deleting removes the shared data for everyone in it.</>}
+          You own {householdName}, so this permanently deletes it with all its statements, purchases and settings. It can’t be undone.
+          {members > 1 && <><br /><br /><strong>{members} people share it.</strong> To keep it for them, make someone else the owner first (People › Manage).</>}
         </>
+      ) : (
+        <>Deletes your sign-in and takes you out of {householdName}. Its data stays for everyone else.</>
       ),
       confirmLabel: 'Delete account',
       destructive: true,
@@ -133,6 +138,8 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
           )}
 
           {/* Account Section */}
+          <HouseholdPeople {...props} />
+
           <SectionHead title="Account" hint={<>Signed in as {userName}.</>} />
 
           <div className="table-wrapper">
@@ -150,24 +157,6 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
                   <td className="meta-cell">{householdName}</td>
                   <td className="actions-cell"></td>
                 </tr>
-                {inviteCode && (
-                  <tr>
-                    <td className="primary-cell"><strong>Invite code</strong></td>
-                    <td className="meta-cell">{inviteCode}</td>
-                    <td className="actions-cell">
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => {
-                          navigator.clipboard.writeText(inviteCode);
-                          dialogs.notify('Invite code copied');
-                        }}
-                      >
-                        Copy
-                      </button>
-                    </td>
-                  </tr>
-                )}
                 <tr>
                   <td className="primary-cell"><strong>Sign out</strong></td>
                   <td className="meta-cell"></td>
@@ -185,7 +174,9 @@ export function HouseholdSettings({ householdId, excludeReimbursed, onExcludeRei
           <div className="danger-card">
             <h3 className="danger-card-title">Delete account</h3>
             <p className="danger-card-desc">
-              Permanently delete your account and its data. This can't be undone.
+              {ownerId === userId
+                ? 'Permanently delete your sign-in and the household you own, with all its data. This can’t be undone.'
+                : 'Delete your sign-in and leave the household. Its data stays for everyone else.'}
             </p>
             <div className="danger-card-actions">
               <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteAccount()}>

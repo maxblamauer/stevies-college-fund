@@ -43,7 +43,7 @@ export function seed(): [string, Record<string, unknown>][] {
 
   put('users/demo-user', { householdId: 'demo' });
   put(H, {
-    name: 'Demo Household', inviteCode: 'DEMO42', createdBy: 'demo-user', onboardingComplete: true,
+    name: 'Demo Household', createdBy: 'demo-user', onboardingComplete: true,
     monthBasis: 'spent', closedYears: [], customCategories: [],
   });
   put(`${H}/members/demo-user`, { name: 'Alex Morgan', email: 'alex@example.com', joinedAt: Timestamp.now() });

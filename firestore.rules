@@ -1,20 +1,27 @@
 rules_version = '2';
 // Only people in a household can see or change anything in it.
-// Joining needs the household's actual invite code; nobody can list households or invite codes.
+// Someone joins only with an invite made for their own verified email, by the household's owner.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function householdDoc(hid) { return get(/databases/$(database)/documents/households/$(hid)); }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function householdPath(hid) { return /databases/$(database)/documents/households/$(hid); }
+    function householdDoc(hid) { return get(householdPath(hid)); }
     function isMember(hid) {
       return signedIn() && exists(/databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid));
     }
+    // The owner is ownerId once ownership has been handed over, and the creator until then
+    function ownerOf(data) { return data.get('ownerId', data.createdBy); }
+    function isOwner(hid) {
+      return isMember(hid) && exists(householdPath(hid)) && ownerOf(householdDoc(hid).data) == request.auth.uid;
+    }
     // config/access is edited only in the Firebase console. If it is missing, nobody is approved.
     function approvedToCreate() {
-      return signedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower()
-           in get(/databases/$(database)/documents/config/access).data.householdCreators;
+      return verified()
+        && myEmail() in get(/databases/$(database)/documents/config/access).data.householdCreators;
     }
+    function invitePath(token) { return /databases/$(database)/documents/householdInvites/$(token); }
 
     // Who may create households and use Claude. No one can read or change it from the app.
     match /config/{doc} {
@@ -26,37 +33,69 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
-    // Invite code -> household. Can be looked up by exact code only, never listed.
+    // Old shared invite codes: turned off. Members may only clear them away.
     match /invites/{code} {
-      allow get: if signedIn();
-      allow list: if false;
-      allow create, update: if isMember(request.resource.data.householdId)
-                            && householdDoc(request.resource.data.householdId).data.inviteCode == code;
+      allow read, create, update: if false;
       allow delete: if isMember(resource.data.householdId);
     }
 
+    // An invite for one email address, made by the owner, good for up to 7 days.
+    // Only the person it's for (signed in with that verified email) or the household can read it.
+    match /householdInvites/{token} {
+      allow get: if (verified() && resource.data.email == myEmail()) || isMember(resource.data.householdId);
+      allow list: if isMember(resource.data.householdId);
+      allow create: if token.size() >= 20
+                    && isOwner(request.resource.data.householdId)
+                    && request.resource.data.keys().hasOnly(['householdId', 'householdName', 'email', 'invitedBy', 'invitedByName', 'createdAt', 'expiresAt'])
+                    && request.resource.data.invitedBy == request.auth.uid
+                    && request.resource.data.email is string
+                    && request.resource.data.email == request.resource.data.email.lower()
+                    && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+$')
+                    && request.resource.data.expiresAt is timestamp
+                    && request.resource.data.expiresAt > request.time
+                    && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
+      allow update: if false;
+      // The owner cancels it; the person it's for clears it once they've joined
+      allow delete: if isOwner(resource.data.householdId) || (verified() && resource.data.email == myEmail());
+    }
+
     match /households/{hid} {
-      allow read: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
+      // The creator can read it before their membership exists, unless they've handed ownership on
+      allow read: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid && !('ownerId' in resource.data));
       // Anyone with a Google account can sign in, so only approved emails (config/access) may create one.
-      // Everyone else can only join a household with its invite code.
       allow create: if approvedToCreate()
                     && request.resource.data.createdBy == request.auth.uid
-                    && request.resource.data.inviteCode is string
-                    && request.resource.data.inviteCode.size() >= 6;
-      allow update: if isMember(hid) && request.resource.data.createdBy == resource.data.createdBy;
-      allow delete: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
+                    && !('ownerId' in request.resource.data);
+      // Members keep the household's settings; only the owner can hand ownership on, and only to a member
+      allow update: if isMember(hid)
+                    && request.resource.data.createdBy == resource.data.createdBy
+                    && (ownerOf(request.resource.data) == ownerOf(resource.data)
+                        || (ownerOf(resource.data) == request.auth.uid
+                            && exists(/databases/$(database)/documents/households/$(hid)/members/$(request.resource.data.ownerId))));
+      // Only the owner can delete the household (it removes everyone's data)
+      allow delete: if isOwner(hid)
+                    || (signedIn() && !isMember(hid) && resource.data.createdBy == request.auth.uid && !('ownerId' in resource.data));
 
-      // Members: you can add yourself only as the creator, or with the household's invite code
       match /members/{memberId} {
         allow read: if isMember(hid);
+        // You can add only yourself: as the creator of a new household, or with an invite made for your email
         allow create: if signedIn() && request.auth.uid == memberId
-                      && (householdDoc(hid).data.createdBy == request.auth.uid
-                          || request.resource.data.joinCode == householdDoc(hid).data.inviteCode);
+                      && ((householdDoc(hid).data.createdBy == request.auth.uid && !('ownerId' in householdDoc(hid).data))
+                          || (verified()
+                              && request.resource.data.inviteToken is string
+                              && exists(invitePath(request.resource.data.inviteToken))
+                              && get(invitePath(request.resource.data.inviteToken)).data.householdId == hid
+                              && get(invitePath(request.resource.data.inviteToken)).data.email == myEmail()
+                              && get(invitePath(request.resource.data.inviteToken)).data.expiresAt > request.time));
         // Which emails someone gets is theirs alone to change
         allow update: if isMember(hid)
                       && (request.auth.uid == memberId
                           || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['emails']));
-        allow delete: if isMember(hid);
+        // You can leave (the owner only once the household itself is gone); only the owner can remove someone else
+        allow delete: if isMember(hid)
+                      && ((request.auth.uid == memberId
+                           && (!exists(householdPath(hid)) || ownerOf(householdDoc(hid).data) != memberId))
+                          || (isOwner(hid) && memberId != request.auth.uid));
       }
 
       // Everything else (transactions, statements, budgets, income...): members only

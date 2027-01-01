@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Timestamp, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { db } from '../../firebase';
+import { useDialogs } from '../../components/ui/dialogContext';
+import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
+import { RowActions } from '../../components/ui/RowActions';
+import { SectionHead } from '../../components/ui/SectionHead';
+import { INVITE_DAYS, inviteLink, looksLikeEmail, newInviteToken, normalEmail } from '../../lib/invites';
+import { type SettingsProps } from './shared';
+
+interface Member { id: string; name: string; email: string; joinedAt: Date | null }
+interface PendingInvite { token: string; email: string; expiresAt: Date }
+
+const day = (d: Date) => d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/**
+ * Settings › Household › People: who's in the household, and the invites not yet used. The owner invites
+ * someone by email (a link only that Google account can use, for 7 days), removes people and can hand
+ * ownership on; everyone else can leave. The security rules enforce all of it (firestore.rules).
+ */
+export function HouseholdPeople({ householdId, householdName, userId, userName, ownerId, onOwnerChange, onLeaveHousehold }: SettingsProps) {
+  const dialogs = useDialogs();
+  const isOwner = ownerId === userId;
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<PendingInvite[]>([]);
+  const [managing, setManaging] = useState<Member | null>(null);
+  const [managingInvite, setManagingInvite] = useState<PendingInvite | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** The invite just made, shown with its link to send */
+  const [made, setMade] = useState<PendingInvite | null>(null);
+
+  const load = useCallback(async () => {
+    const snap = await getDocs(collection(db, 'households', householdId, 'members'));
+    const list = snap.docs.map((d) => ({
+      id: d.id,
+      name: (d.get('name') as string) || (d.get('email') as string) || 'Someone',
+      email: (d.get('email') as string) || '',
+      joinedAt: d.get('joinedAt')?.toDate?.() ?? null,
+    }));
+    // The owner first, then by when they joined
+    list.sort((a, b) => (a.id === ownerId ? -1 : b.id === ownerId ? 1 : (a.joinedAt?.getTime() ?? 0) - (b.joinedAt?.getTime() ?? 0)));
+    setMembers(list);
+    const inv = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
+    setInvites(inv.docs
+      .map((d) => ({ token: d.id, email: d.get('email') as string, expiresAt: d.get('expiresAt')?.toDate?.() as Date }))
+      .filter((i) => i.expiresAt && i.expiresAt.getTime() > Date.now()));
+  }, [householdId, ownerId]);
+
+  useEffect(() => { load().catch((err) => console.error('Load people error:', err)); }, [load]);
+
+  const openInvite = () => { setEmail(''); setError(''); setMade(null); setInviting(true); };
+
+  const createInvite = async () => {
+    const to = normalEmail(email);
+    if (!looksLikeEmail(to)) { setError('Enter their email address, like name@example.com'); return; }
+    if (members.some((m) => normalEmail(m.email) === to)) { setError('They’re already in the household.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const token = newInviteToken();
+      const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000 - 60_000); // a minute inside the rules' limit
+      await setDoc(doc(db, 'householdInvites', token), {
+        householdId, householdName, email: to, invitedBy: userId, invitedByName: userName || 'Someone',
+        createdAt: Timestamp.now(), expiresAt: Timestamp.fromDate(expiresAt),
+      });
+      setMade({ token, email: to, expiresAt });
+      void load();
+    } catch (err) {
+      console.error('Invite error:', err);
+      setError('Couldn’t make the invite. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyLink = async (inv: PendingInvite) => {
+    await navigator.clipboard.writeText(inviteLink(inv.token));
+    dialogs.notify('Invite link copied');
+  };
+
+  /** The phone's share sheet (Messages, Mail…) where there is one, else copy */
+  const shareLink = async (inv: PendingInvite) => {
+    const url = inviteLink(inv.token);
+    if (navigator.share) {
+      try { await navigator.share({ title: `Join ${householdName}`, text: `Join ${householdName} on Stevies College Fund. Sign in with ${inv.email}.`, url }); } catch { /* closed */ }
+    } else {
+      await copyLink(inv);
+    }
+  };
+
+  const cancelInvite = async (inv: PendingInvite) => {
+    if (!await dialogs.confirm({ title: 'Cancel invite?', body: `The link for ${inv.email} will stop working.`, confirmLabel: 'Cancel invite', destructive: true })) return;
+    try {
+      await deleteDoc(doc(db, 'householdInvites', inv.token));
+      setManagingInvite(null);
+      dialogs.notify('Invite cancelled');
+      void load();
+    } catch (err) {
+      console.error('Cancel invite error:', err);
+      dialogs.notify('Couldn’t cancel the invite. Try again.');
+    }
+  };
+
+  const removeMember = async (m: Member) => {
+    if (!await dialogs.confirm({
+      title: `Remove ${m.name}?`,
+      body: `${m.name} won’t be able to see or change anything in ${householdName}. Nothing in the household is deleted. You can invite them again later.`,
+      confirmLabel: 'Remove', destructive: true,
+    })) return;
+    try {
+      await deleteDoc(doc(db, 'households', householdId, 'members', m.id));
+      setManaging(null);
+      dialogs.notify(`${m.name} removed`);
+      void load();
+    } catch (err) {
+      console.error('Remove member error:', err);
+      dialogs.notify('Couldn’t remove them. Try again.');
+    }
+  };
+
+  const makeOwner = async (m: Member) => {
+    if (!await dialogs.confirm({
+      title: `Make ${m.name} the owner?`,
+      body: `${m.name} will be the one who can invite and remove people and delete the household. You’ll stay in it, but can’t undo this yourself.`,
+      confirmLabel: 'Make owner',
+    })) return;
+    try {
+      await updateDoc(doc(db, 'households', householdId), { ownerId: m.id });
+      onOwnerChange(m.id);
+      setManaging(null);
+      dialogs.notify(`${m.name} is now the owner`);
+    } catch (err) {
+      console.error('Make owner error:', err);
+      dialogs.notify('Couldn’t change the owner. Try again.');
+    }
+  };
+
+  const leave = async () => {
+    if (!await dialogs.confirm({
+      title: `Leave ${householdName}?`,
+      body: 'You won’t be able to see or change anything in it. Its data stays for everyone else. To come back, ask the owner for a new invite.',
+      confirmLabel: 'Leave', destructive: true,
+    })) return;
+    setManaging(null);
+    await onLeaveHousehold();
+  };
+
+  const roleText = (m: Member) => (m.id === ownerId ? 'Owner' : m.joinedAt ? `Joined ${day(m.joinedAt)}` : 'Member');
+
+  return (
+    <>
+      <SectionHead
+        title="People"
+        hint={isOwner
+          ? 'Everyone here sees and changes the same cards, statements, purchases and pay. Invite someone by their email: only that Google account can use the link.'
+          : 'Everyone here sees and changes the same cards, statements, purchases and pay. The owner invites and removes people.'}
+        action={isOwner && <button type="button" className="btn btn-sm section-head-action" onClick={openInvite}>Invite someone</button>}
+      />
+      <div className="table-wrapper">
+        <table className="data-table people-table">
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr>
+          </thead>
+          <tbody>
+            {members.map((m) => {
+              const canManage = (isOwner && m.id !== userId) || (!isOwner && m.id === userId);
+              return (
+                <tr key={m.id}>
+                  <td className="primary-cell"><strong>{m.name}</strong>{m.id === userId && <span className="people-you"> (you)</span>}</td>
+                  <td className="meta-cell">{m.email}</td>
+                  <td className="meta2-cell">{roleText(m)}</td>
+                  <td className="actions-cell">
+                    {canManage && (
+                      <RowActions title={m.name} actions={[{ label: 'Manage', onSelect: () => setManaging(m) }]}>
+                        <button type="button" className="btn btn-xs" onClick={() => setManaging(m)}>Manage</button>
+                      </RowActions>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {invites.map((inv) => (
+              <tr key={inv.token}>
+                <td className="primary-cell"><strong>{inv.email}</strong></td>
+                <td className="meta-cell">Invited</td>
+                <td className="meta2-cell">Link works until {day(inv.expiresAt)}</td>
+                <td className="actions-cell">
+                  {isOwner && (
+                    <RowActions title={inv.email} actions={[{ label: 'Manage', onSelect: () => setManagingInvite(inv) }]}>
+                      <button type="button" className="btn btn-xs" onClick={() => setManagingInvite(inv)}>Manage</button>
+                    </RowActions>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Invite someone: their email, then the link to send */}
+      <Modal
+        open={inviting}
+        onClose={() => setInviting(false)}
+        title={made ? 'Send this link' : 'Invite someone'}
+        description={made
+          ? `Only ${made.email} can use it, signed in with Google. It works once, until ${day(made.expiresAt)}.`
+          : 'They’ll get a link that only works for this email, signed in with Google, for 7 days.'}
+        closeOnBackdropClick={!email}
+      >
+        <ModalBodyPanel>
+          {made ? (
+            <div className="invite-link-box">
+              <code className="invite-link">{inviteLink(made.token)}</code>
+            </div>
+          ) : (
+            <div className="edit-card-panel-fields">
+              <label className="edit-card-field">
+                <span className="edit-card-field-label">Their email</span>
+                <input
+                  type="email" className="text-input" autoComplete="off" inputMode="email" placeholder="name@example.com"
+                  value={email} onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void createInvite(); }}
+                />
+                <span className="hint">The Google account they’ll sign in with.</span>
+              </label>
+            </div>
+          )}
+        </ModalBodyPanel>
+        <div className="edit-card-panel-actions">
+          {made ? (
+            <>
+              <button type="button" className="btn" onClick={() => setInviting(false)}>Done</button>
+              <button type="button" className="btn" onClick={() => void copyLink(made)}>Copy link</button>
+              <button type="button" className="btn btn-save" onClick={() => void shareLink(made)}>Share</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={() => setInviting(false)}>Cancel</button>
+              <button type="button" className="btn btn-save" onClick={() => void createInvite()} disabled={busy}>{busy ? 'Making…' : 'Make invite link'}</button>
+            </>
+          )}
+        </div>
+        {error && <p className="login-error edit-card-panel-error">{error}</p>}
+      </Modal>
+
+      {/* A person: the owner can hand ownership on or remove them; you can leave */}
+      <Modal open={managing !== null} onClose={() => setManaging(null)} title={managing?.name ?? ''} description={managing ? roleText(managing) : ''}>
+        {managing && (
+          <ModalBodyPanel>
+            <dl className="modal-facts">
+              <div><dt>Email</dt><dd>{managing.email}</dd></div>
+              {managing.joinedAt && <div><dt>Joined</dt><dd>{day(managing.joinedAt)}</dd></div>}
+            </dl>
+          </ModalBodyPanel>
+        )}
+        <div className="edit-card-panel-actions">
+          {managing && isOwner && <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>}
+          {managing && !isOwner && <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>}
+          <button type="button" className="btn" onClick={() => setManaging(null)}>Close</button>
+          {managing && isOwner && <button type="button" className="btn btn-save" onClick={() => void makeOwner(managing)}>Make owner</button>}
+        </div>
+      </Modal>
+
+      {/* An invite not yet used: send the link again, or cancel it */}
+      <Modal
+        open={managingInvite !== null}
+        onClose={() => setManagingInvite(null)}
+        title={managingInvite?.email ?? ''}
+        description={managingInvite ? `Invited. The link works once, until ${day(managingInvite.expiresAt)}.` : ''}
+      >
+        {managingInvite && (
+          <ModalBodyPanel>
+            <div className="invite-link-box"><code className="invite-link">{inviteLink(managingInvite.token)}</code></div>
+          </ModalBodyPanel>
+        )}
+        <div className="edit-card-panel-actions">
+          {managingInvite && <button type="button" className="btn btn-remove" onClick={() => void cancelInvite(managingInvite)}>Cancel invite</button>}
+          {managingInvite && <button type="button" className="btn" onClick={() => void copyLink(managingInvite)}>Copy link</button>}
+          {managingInvite && <button type="button" className="btn btn-save" onClick={() => void shareLink(managingInvite)}>Share</button>}
+        </div>
+      </Modal>
+    </>
+  );
+}

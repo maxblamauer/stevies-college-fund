@@ -19,9 +19,9 @@ export async function requireApprovedMember(db: Firestore, uid: string | undefin
     throw new HttpsError('permission-denied', 'This household can’t use Claude');
   }
 
-  // users/{uid} is written by the user, so check the household really has them
+  // users/{uid} is written by the user, so check the household really has them. Membership only: a creator
+  // who has handed the household on and left is no longer in it (the creator's membership is made with it)
   const member = await db.doc(`households/${householdId}/members/${uid}`).get();
-  const household = await db.doc(`households/${householdId}`).get();
-  if (!member.exists && household.get('createdBy') !== uid) throw new HttpsError('permission-denied', 'Not a member of this household');
+  if (!member.exists) throw new HttpsError('permission-denied', 'Not a member of this household');
   return householdId;
 }

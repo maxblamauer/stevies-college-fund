@@ -46,6 +46,11 @@ describe('requireApprovedMember', () => {
     await expect(requireApprovedMember(db, 'stranger')).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('refuses the creator once they are no longer a member (handed on and left, or removed)', async () => {
+    const gone = Object.fromEntries(Object.entries({ ...base, 'households/home1': { createdBy: 'me', ownerId: 'partner' } }).filter(([p]) => p !== 'households/home1/members/me'));
+    await expect(requireApprovedMember(fakeDb(gone), 'me')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
   it('refuses everyone when config/access is missing or malformed', async () => {
     const withoutAccess = Object.fromEntries(Object.entries(base).filter(([path]) => path !== 'config/access'));
     await expect(requireApprovedMember(fakeDb(withoutAccess), 'me')).rejects.toMatchObject({ code: 'permission-denied' });
