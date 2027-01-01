@@ -573,13 +573,17 @@ export function TransactionList({
   const hasExtraFilters = Boolean(filter.category || filter.cardholder || filter.card || filter.confirmed);
   const hasAnyFilter = Boolean(filter.statement || hasExtraFilters);
 
+  // The dashboard counts finished statements only; when this total also has a cycle still open it
+  // says "so far", as the open statement's own figure does
+  const openIds = new Set(statements.filter((s) => s.status === 'in-progress').map((s) => s.id));
+  const includesOpen = !filter.statement && transactions.some((t) => openIds.has(t.statementId));
   const primaryLabel = filter.statement
     ? hasExtraFilters
       ? liveStatement ? 'In this view so far' : 'In this view'
       : liveStatement ? 'Spending so far' : 'Statement spending'
     : hasAnyFilter
       ? 'Filtered spending'
-      : selectedYear ? `${selectedYear} spending` : 'Total spending';
+      : `${selectedYear ? `${selectedYear} spending` : 'Total spending'}${includesOpen ? ' so far' : ''}`;
 
   const primarySubtitleParts: string[] = [];
   if (filter.category) {

@@ -147,6 +147,8 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     }
   };
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
+  /** Alerts only read BMO's emails (functions/src/alerts.ts › isBmoSender), so they need a BMO card */
+  const alertsPossible = cardProfiles.some((p) => /bmo|montreal/i.test(`${p.bankName} ${p.cardLabel}`));
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
   const [newCardLabel, setNewCardLabel] = useState('');
   const [addCardError, setAddCardError] = useState('');
@@ -465,8 +467,14 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             </table>
           </div>
 
-          {/* Automatic purchases Section */}
-          <SectionHead title="Automatic purchases" hint="Purchases from BMO alert emails show up as they happen. Your statement upload still checks them." />
+          {/* Automatic purchases Section. Alerts are BMO's only for now: a household without a BMO card is told
+              what to do instead, rather than shown BMO's setup */}
+          <SectionHead
+            title="Automatic purchases"
+            hint={alertsPossible
+              ? 'Purchases from BMO alert emails show up as they happen. Your statement upload still checks them.'
+              : 'Purchase alerts work with BMO cards for now. For other cards, add this month’s purchases from a screenshot in Transactions, and upload the statement when it comes.'}
+          />
           <div className="table-wrapper">
             <table className="data-table fixed-expenses-table">
               <thead>
@@ -481,7 +489,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                   <td className="primary-cell"><strong>BMO purchase alerts</strong></td>
                   <td className="meta-cell">
                     {!alertStatus?.connectedAt
-                      ? 'Not set up'
+                      ? alertsPossible ? 'Not set up' : 'Only for BMO cards'
                       : alertStatus.off
                         ? 'Off. New alerts are ignored.'
                       : alertStatus.lastReceivedAt
@@ -497,9 +505,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                     <div className="summary-email-actions">
                       {alertStatus?.connectedAt ? (
                         <button type="button" className="btn btn-xs" onClick={() => openManageAlerts()}>Manage</button>
-                      ) : (
+                      ) : alertsPossible ? (
                         <button type="button" className="btn btn-xs" onClick={openAlertSetup}>Set up</button>
-                      )}
+                      ) : null}
                     </div>
                   </td>
                 </tr>

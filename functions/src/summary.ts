@@ -85,8 +85,9 @@ export function statementMonth(s: Pick<SummaryStatement, 'statementDate' | 'peri
 export const BUILT_IN_GROUPS: Record<string, readonly string[]> = {
   Shopping: ['Shopping - Home', 'Shopping - General', 'Shopping - Clothing', 'Shopping - Online'],
   Groceries: ['Groceries', 'Alcohol & Liquor'],
-  Utilities: ['Utilities', 'Fees & Charges', 'Auto & Maintenance'],
-  Transportation: ['Gas & Fuel', 'Rides & Transit', 'Transportation'],
+  Utilities: ['Utilities', 'Fees & Charges'],
+  // Car costs sit with gas and transit: a big repair isn't a utility bill
+  Transportation: ['Gas & Fuel', 'Rides & Transit', 'Transportation', 'Auto & Maintenance'],
   'Food & Dining': ['Restaurants & Dining', 'Convenience Store'],
   Lifestyle: ['Entertainment', 'Subscriptions'],
 };

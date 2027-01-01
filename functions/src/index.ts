@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
-import { requireApprovedMember } from './access';
+import { requireApprovedMember, useClaude } from './access';
 import { PREVIEW_KINDS, previewEmail, previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestEmail, sendTestSummary, sendYearReviews } from './mail';
 import type { EmailKind } from './notices';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
@@ -112,7 +112,8 @@ const MappingsInput = z.object({
 export const generateMappings = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
-    await requireMember(request.auth?.uid);
+    const householdId = await requireMember(request.auth?.uid);
+    await useClaude(getFirestore(), householdId, 'read');
     const { descriptions, pdfText, jointCardholders, customCategories } = readInput(MappingsInput, request.data);
 
     const builtIn: readonly string[] = BUILT_IN_CATEGORIES;
@@ -183,7 +184,8 @@ For each merchant:
 export const readStatement = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2, timeoutSeconds: 180 },
   async (request) => {
-    await requireMember(request.auth?.uid);
+    const householdId = await requireMember(request.auth?.uid);
+    await useClaude(getFirestore(), householdId, 'read');
     const input = readInput(ReadStatementInput, request.data);
     // No full card numbers, address or email reach Claude, even from an older copy of the app
     const { prompt, schema } = statementRequest({ ...input, pdfText: redactStatementText(input.pdfText) });
@@ -196,7 +198,8 @@ export const readStatement = onCall(
 export const readPaystub = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2, timeoutSeconds: 120 },
   async (request) => {
-    await requireMember(request.auth?.uid, { setUp: true });
+    const householdId = await requireMember(request.auth?.uid, { setUp: true });
+    await useClaude(getFirestore(), householdId, 'read');
     const { fileBase64, mediaType } = readInput(ReadPaystubInput, request.data);
     // Read and answered; the file itself isn't kept anywhere
     const file: Anthropic.ContentBlockParam = mediaType === 'application/pdf'
@@ -226,7 +229,8 @@ const isoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export const extractScreenshot = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2 },
   async (request) => {
-    await requireMember(request.auth?.uid);
+    const householdId = await requireMember(request.auth?.uid);
+    await useClaude(getFirestore(), householdId, 'read');
     const { imageBase64, mediaType, existingTransactions } = readInput(ScreenshotInput, request.data);
 
     let dedupeInstructions = '';
@@ -447,7 +451,11 @@ export const ingestAlert = onRequest(
     if (!householdId) { res.status(401).json({ error: 'Unknown key. Set it up again in Settings.' }); return; }
     try {
       const email = readAlertEmail(req.body);
-      const result = await ingestAlertEmail(db, householdId, email, readAlertWithClaude);
+      // Each alert Claude reads counts toward the household's daily limit
+      const result = await ingestAlertEmail(db, householdId, email, async (text, categories) => {
+        await useClaude(db, householdId, 'alert');
+        return readAlertWithClaude(text, categories);
+      });
       // A big purchase: tell whoever wants to know. The purchase is saved either way.
       if (result.status === 'added' && result.transactionId) {
         await sendLargePurchase(db, { user: mailUser.value(), appPassword: mailAppPassword.value() }, householdId, result.transactionId)
@@ -456,6 +464,8 @@ export const ingestAlert = onRequest(
       res.status(200).json(result);
     } catch (err) {
       if (err instanceof HttpsError && err.code === 'invalid-argument') { res.status(400).json({ error: err.message }); return; }
+      // Over today's limit: 429, so the script keeps the email and tries again (it looks back 2 days)
+      if (err instanceof HttpsError && err.code === 'resource-exhausted') { res.status(429).json({ error: err.message }); return; }
       console.error('Alert ingest failed', err);
       // 5xx: the script keeps the email and tries again next time
       res.status(503).json({ error: 'Try again later' });

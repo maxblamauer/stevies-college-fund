@@ -53,6 +53,13 @@ describe('findRecurring', () => {
     expect(find(monthly([null, null, null, null, 12, 12], 'CRAVE')).map((r) => r.status)).toEqual(['new']);
   });
 
+  it('does not call two visits to a shop in the last two months a new subscription', () => {
+    // Two lunches: prices a few dollars apart
+    expect(find(monthly([null, null, null, null, 24.5, 27.1], 'PIZZERIA'))).toEqual([]);
+    // Same price, but 10 days apart
+    expect(find([charge(4, 12, 'CAR WASH'), { ...charge(5, 12, 'CAR WASH'), transDate: '2026-05-20' }])).toEqual([]);
+  });
+
   it('ignores a shop with varying amounts', () => {
     expect(find(monthly([52, 95, 48, 130, 61, 77], 'SAFEWAY'))).toEqual([]);
     expect(find(monthly([50, 95, 48, 50, 50, 50], 'SAFEWAY'))).toEqual([]);

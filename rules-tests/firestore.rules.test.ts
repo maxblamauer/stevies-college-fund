@@ -479,3 +479,26 @@ describe('roles', () => {
     await assertFails(setDoc(doc(owner(), `households/${HOUSEHOLD}/somethingElse/x`), { a: 1 }));
   });
 });
+
+describe('Claude’s daily count (usage)', () => {
+  const USAGE = `households/${HOUSEHOLD}/usage/2026-12-10`;
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), USAGE), { day: '2026-12-10', read: 3 }));
+  });
+
+  it('members can see it, a stranger can’t', async () => {
+    await assertSucceeds(getDoc(doc(partner(), USAGE)));
+    await assertFails(getDoc(doc(stranger(), USAGE)));
+  });
+
+  it('nobody can change it from the app, not even the owner: only the server counts', async () => {
+    await assertFails(setDoc(doc(owner(), USAGE), { day: '2026-12-10', read: 0 }));
+    await assertFails(updateDoc(doc(owner(), USAGE), { read: 0 }));
+    await assertFails(setDoc(doc(partner(), `households/${HOUSEHOLD}/usage/2026-12-11`), { read: 0 }));
+  });
+
+  it('whoever can delete the household can clear it; a member can’t', async () => {
+    await assertFails(deleteDoc(doc(partner(), USAGE)));
+    await assertSucceeds(deleteDoc(doc(owner(), USAGE)));
+  });
+});

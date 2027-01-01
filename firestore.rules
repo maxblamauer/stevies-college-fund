@@ -136,6 +136,9 @@ service cloud.firestore {
         // A statement upload remembers the card's totals wording and cardholder endings, whoever uploads it
         allow update: if sub == 'cardProfiles' && isMember(hid)
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalsLabels', 'alertEndings']);
+        // Claude's daily count (functions/src/access.ts › useClaude): written only by the server. Whoever can
+        // delete the household clears it with everything else.
+        allow delete: if sub == 'usage' && isManager(hid);
       }
     }
   }

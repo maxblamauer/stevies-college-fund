@@ -26,6 +26,8 @@ export interface Period {
   statementIds: string[];
   start: string; // earliest period start, YYYY-MM-DD
   end: string; // latest period end
+  /** Each statement's own cycle, when the month combines cards whose cycles start on different days */
+  cycles?: Record<string, { start: string; end: string }>;
   /** Net of refunds. */
   total: number;
   /** Refunds and reimbursements already taken off the total. */
@@ -226,13 +228,18 @@ export interface Recurring {
 
 /** Two charges are the same price, give or take 15% (plus 50 cents for rounding and tax). */
 const samePrice = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * 0.15 + 0.5;
+/** Two charges a subscription would make: within a dollar, 26 to 35 days apart */
+function looksMonthly(a: ViewTxn, b: ViewTxn) {
+  const days = Math.abs(Date.parse(a.transDate) - Date.parse(b.transDate)) / 86_400_000;
+  return Math.abs(a.amount - b.amount) <= 1 && days >= 26 && days <= 35;
+}
 /** A recurring charge may change price once, by at most half again (a subscription going up). */
 const MAX_PRICE_CHANGES = 1;
 const MAX_PRICE_RATIO = 1.5;
 
 /**
  * Charges from one merchant at about the same amount, about once a month:
- * seen in at least 3 months (or each of the last 2, flagged new), at most twice in any month,
+ * seen in at least 3 months (or once in each of the last 2, a month apart at one price: flagged new), at most twice in any month,
  * and steady in price apart from one price change of up to 50% (a subscription going up is still one).
  * Ones not seen in either of the last two months are flagged stopped and listed last.
  */
@@ -256,8 +263,11 @@ export function findRecurring(txns: ViewTxn[], periods: Period[], focusIndex: nu
     const perMonth = new Map<number, number>();
     for (const { p } of list) perMonth.set(p, (perMonth.get(p) ?? 0) + 1);
     if ([...perMonth.values()].some((n) => n > 2)) continue;
-    // Three months or more, or a new one seen in each of the last two months
-    const isNew = perMonth.size === 2 && [...perMonth.keys()].every((p) => lastTwo.has(p)) && periods.length > 2;
+    // Three months or more, or a new one seen in each of the last two months. Two visits to a shop
+    // look like that too, so a new one must look like a subscription: one charge each month, the
+    // same price to the dollar, about a month apart.
+    const isNew = perMonth.size === 2 && [...perMonth.keys()].every((p) => lastTwo.has(p)) && periods.length > 2
+      && list.length === 2 && looksMonthly(list[0].t, list[1].t);
     if (perMonth.size < 3 && !isNew) continue;
     const sorted = [...list].sort((a, b) => a.t.transDate.localeCompare(b.t.transDate));
     // Split into runs at the same price; each new run is a price change
@@ -304,13 +314,17 @@ export function findRecurring(txns: ViewTxn[], periods: Period[], focusIndex: nu
 
 /** Day-by-day running total from a period's first day. Index 0 is day 1. */
 export function runningTotal(txns: ViewTxn[], period: Period): number[] {
-  const start = parseDay(period.start);
-  const end = parseDay(period.end);
-  const days = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
+  // A month of several cards counts each purchase by the day of its own card's cycle, so day 1 is
+  // every card's first day and the line is as long as the longest cycle, not the span of them all
+  const cycleOf = (id: string) => period.cycles?.[id] ?? { start: period.start, end: period.end };
+  const span = (c: { start: string; end: string }) =>
+    Math.max(1, Math.round((parseDay(c.end).getTime() - parseDay(c.start).getTime()) / 86400000) + 1);
+  const days = Math.max(...period.statementIds.map((id) => span(cycleOf(id))), 1);
   const daily = new Array(days).fill(0);
   const ids = new Set(period.statementIds);
   for (const t of txns) {
     if (!ids.has(t.statementId)) continue;
+    const start = parseDay(cycleOf(t.statementId).start);
     const i = Math.round((parseDay(t.transDate).getTime() - start.getTime()) / 86400000);
     daily[Math.min(Math.max(i, 0), days - 1)] += t.amount;
   }

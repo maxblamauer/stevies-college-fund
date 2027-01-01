@@ -481,6 +481,14 @@ export function Dashboard({
         })();
 
   const avgSpending = stmtTotals.length > 0 ? stmtTotals.reduce((s, t) => s + t.total, 0) / stmtTotals.length : 0;
+  // A usual month: every card's statements for a month added together, then averaged over the months.
+  // (Averaging statements would mix a big card's month with a small card's.)
+  const byMonth = new Map<string, number>();
+  stmtTotals.forEach((t, i) => {
+    const key = spendingMonth(chartStmts[i], monthBasis);
+    byMonth.set(key, (byMonth.get(key) ?? 0) + t.total);
+  });
+  const monthlyAverage = byMonth.size > 0 ? [...byMonth.values()].reduce((a, b) => a + b, 0) / byMonth.size : 0;
   /** A usual statement on one card: its own statements only, since one card's month says nothing about another's */
   const usualFor = (cardProfileId?: string) => {
     const own = stmtTotals.filter((_, i) => chartStmts[i].cardProfileId === cardProfileId);
@@ -640,6 +648,7 @@ export function Dashboard({
       const p = byKey.get(key);
       if (p) {
         p.statementIds.push(s.id);
+        p.cycles = { ...p.cycles, [s.id]: { start: r.periodStart, end: r.periodEnd } };
         p.start = r.periodStart < p.start ? r.periodStart : p.start;
         p.end = r.periodEnd > p.end ? r.periodEnd : p.end;
         p.total += total;
@@ -650,6 +659,7 @@ export function Dashboard({
           label: `${MONTHS[d.getMonth()]} '${String(d.getFullYear()).slice(-2)}`,
           longLabel: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`,
           statementIds: [s.id],
+          cycles: { [s.id]: { start: r.periodStart, end: r.periodEnd } },
           start: r.periodStart,
           end: r.periodEnd,
           total,
@@ -827,9 +837,9 @@ export function Dashboard({
                 detailHighlightColor: focusTotalRefunds > 0 && focusNetSpend !== focusTotal ? 'var(--green)' : undefined,
               },
               {
-                label: 'Average',
-                value: fmtMoney(avgSpending),
-                detail: `Across ${chartStmts.length} statement${chartStmts.length !== 1 ? 's' : ''}`,
+                label: 'Monthly average',
+                value: fmtMoney(monthlyAverage),
+                detail: `Across ${byMonth.size} month${byMonth.size !== 1 ? 's' : ''}`,
               },
               {
                 label: 'Daily average',

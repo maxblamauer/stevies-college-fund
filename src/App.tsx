@@ -344,7 +344,7 @@ function App() {
     if (!householdId) return;
     const invites = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
     await deleteAll(invites.docs.map((d) => d.ref));
-    const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals', 'alertEmails'];
+    const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals', 'alertEmails', 'usage'];
     for (const sub of subcollections) {
       const snap = await getDocs(collection(db, 'households', householdId, sub));
       await deleteAll(snap.docs.map((d) => d.ref));

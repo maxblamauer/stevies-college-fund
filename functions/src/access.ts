@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Firestore } from 'firebase-admin/firestore';
+import { torontoDay } from './alerts';
 
 /**
  * Only people in an approved household may use the Claude functions (they spend your Anthropic
@@ -31,4 +32,29 @@ export async function requireApprovedMember(db: Firestore, uid: string | undefin
     if (owner !== uid) throw new HttpsError('permission-denied', 'Only the owner, admins and members can change settings. Ask one of them.');
   }
   return householdId;
+}
+
+/**
+ * Claude reads a household may make in a day (Toronto time), so a mistake or a misbehaving upload can't run up
+ * the Anthropic bill. Far above normal use: a few statements, screenshots and paystubs a month, and one alert
+ * per card purchase. read: statements, screenshots, paystubs and card setup. alert: purchase alert emails.
+ */
+export const CLAUDE_DAILY_LIMITS = { read: 40, alert: 150 } as const;
+export type ClaudeUse = keyof typeof CLAUDE_DAILY_LIMITS;
+
+/** Count one Claude read for the household, or refuse it once today's limit is reached. The count lives in
+ * households/{id}/usage/{day}, which the security rules let members read but never write. */
+export async function useClaude(db: Firestore, householdId: string, kind: ClaudeUse, now = new Date()): Promise<void> {
+  const day = torontoDay(now);
+  const ref = db.doc(`households/${householdId}/usage/${day}`);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const used = Number(snap.get(kind) ?? 0);
+    if (used >= CLAUDE_DAILY_LIMITS[kind]) {
+      throw new HttpsError('resource-exhausted', kind === 'alert'
+        ? 'Today’s limit for purchase alerts is reached. They’ll be added tomorrow.'
+        : 'Today’s limit for reading with Claude is reached. Try again tomorrow.');
+    }
+    tx.set(ref, { day, [kind]: used + 1 }, { merge: true });
+  });
 }
