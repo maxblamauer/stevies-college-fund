@@ -385,9 +385,14 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                     const inProgress = s.status === 'in-progress';
                     return (
                       <tr key={s.id} className={closed ? undefined : 'income-row'}>
-                        <td className="stmt-cell-date">{formatStmtDate(s.statementDate)}</td>
+                        {/* Phones read the date as the row's second line, so it says what the date is */}
+                        <td className="stmt-cell-date">
+                          <span className="stmt-date-word">{inProgress ? 'Closes ' : 'Closed '}</span>
+                          {formatStmtDate(s.statementDate)}
+                          {inProgress && <span className="stmt-date-word"> · In progress</span>}
+                        </td>
                         <td className="stmt-cell-period">{formatPeriod(r.periodStart, r.periodEnd)}</td>
-                        <td className="stmt-cell-balance">{inProgress ? '–' : fmtMoney(s.totalBalance)}</td>
+                        <td className={`stmt-cell-balance${inProgress ? ' is-empty' : ''}`}>{inProgress ? '–' : fmtMoney(s.totalBalance)}</td>
                         <td className="stmt-cell-file">
                           {inProgress ? (
                             <span className="stmt-in-progress" title="Purchases are added as alerts arrive. Upload this statement once it's out to check every line.">
