@@ -3,6 +3,7 @@ import { functions } from '../firebase';
 import { categorizeTransaction, type CategoryMapping } from './categorize';
 import { checkTotals, extractText, parseStatementText, type ParsedStatement, type ParsedTransaction, type StatementTotals, type TotalsCheck } from './parser';
 import type { CardProfile } from '../types';
+import { redactStatementText } from '../../functions/src/redact';
 
 /** What the readStatement function (functions/src/index.ts) sends back */
 interface ClaudeStatement {
@@ -23,6 +24,20 @@ export interface ReadResult {
   readBy: 'app' | 'claude';
   /** The totals wording Claude found, to remember on the card for next time */
   learnedLabels?: { purchases?: string; credits?: string };
+  /** Nothing could check this reading: no totals were found to compare with, and Claude couldn't read it.
+   * The person is asked to look it over. */
+  unchecked?: boolean;
+}
+
+/**
+ * Whether the app's own reading proved itself: it found the statement's totals and its lines add up to
+ * them, it found the billing period, and on a joint card it found each person's section. Only then is
+ * Claude not needed. BMO statements pass; other banks' often don't until the card's wording is learned.
+ */
+export function provedItself(parsed: ParsedStatement, check: TotalsCheck): boolean {
+  const hasTotals = parsed.totals?.purchases != null || parsed.totals?.credits != null;
+  return parsed.transactions.length > 0 && check.ok && hasTotals
+    && Boolean(parsed.periodStart && parsed.periodEnd) && !parsed.unsplit;
 }
 
 /** How far off the totals are, in cents; 0 when they match or the statement prints none */
@@ -31,10 +46,15 @@ function miss(check: TotalsCheck): number {
   return off(check.purchases) + off(check.credits);
 }
 
-/** Choose between the app's reading and Claude's: the one closer to the statement's totals; the app's on a tie */
-export function pickReading(app: TotalsCheck, appCount: number, claude: TotalsCheck, claudeCount: number): 'app' | 'claude' {
+/**
+ * Choose between the app's reading and Claude's: the one closer to the statement's totals. On a tie the app's,
+ * unless the app's reading couldn't prove itself (no totals or period of its own, or a joint card it couldn't
+ * split by person): then Claude's, which reads any bank's layout line by line.
+ */
+export function pickReading(app: TotalsCheck, appCount: number, claude: TotalsCheck, claudeCount: number, appProved = true): 'app' | 'claude' {
   if (appCount === 0) return claudeCount > 0 ? 'claude' : 'app';
-  return miss(claude) < miss(app) ? 'claude' : 'app';
+  if (claudeCount === 0) return 'app';
+  return appProved ? (miss(claude) < miss(app) ? 'claude' : 'app') : (miss(claude) <= miss(app) ? 'claude' : 'app');
 }
 
 /**
@@ -46,20 +66,22 @@ export async function readStatement(data: Uint8Array, mappings: CategoryMapping[
   const text = await extractText(data);
   const parsed = parseStatementText(text, mappings, profile);
   const check = checkTotals(parsed);
-  if (check.ok && parsed.transactions.length > 0) return { parsed, check, readBy: 'app' };
+  const proved = provedItself(parsed, check);
+  if (proved) return { parsed, check, readBy: 'app' };
 
   let claude: ClaudeStatement;
   try {
     const call = httpsCallable<{ pdfText: string; cardholderPatterns: string[]; cardholders: string[] }, ClaudeStatement>(
       functions, 'readStatement', { timeout: 180_000 });
     claude = (await call({
-      pdfText: text,
+      // Card and account numbers, the address and emails stay on the device
+      pdfText: redactStatementText(text),
       cardholderPatterns: profile?.cardholderPatterns ?? [],
       cardholders: profile?.cardholders ?? [],
     })).data;
   } catch (err) {
     console.error('Claude couldn’t read the statement; keeping the app’s reading:', err);
-    return { parsed, check, readBy: 'app' };
+    return { parsed, check, readBy: 'app', ...(check.ok ? { unchecked: true } : {}) };
   }
 
   const totals: StatementTotals | undefined = parsed.totals ?? (
@@ -87,7 +109,9 @@ export async function readStatement(data: Uint8Array, mappings: CategoryMapping[
     ? { purchases: claude.totalsLabels.purchases || undefined, credits: claude.totalsLabels.credits || undefined }
     : undefined;
 
-  return pickReading(appCheck, parsed.transactions.length, claudeCheck, transactions.length) === 'claude'
-    ? { parsed: byClaude, check: claudeCheck, readBy: 'claude', learnedLabels }
-    : { parsed: { ...parsed, totals }, check: appCheck, readBy: 'app', learnedLabels };
+  // With no totals from either reading, nothing checks it: say so
+  const unchecked = !totals ? { unchecked: true as const } : {};
+  return pickReading(appCheck, parsed.transactions.length, claudeCheck, transactions.length, proved) === 'claude'
+    ? { parsed: byClaude, check: claudeCheck, readBy: 'claude', learnedLabels, ...unchecked }
+    : { parsed: { ...parsed, totals }, check: appCheck, readBy: 'app', learnedLabels, ...unchecked };
 }

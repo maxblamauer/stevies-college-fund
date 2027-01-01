@@ -206,6 +206,13 @@ describe('with a card profile', () => {
   it('uses the first cardholder when the statement has no sections', () => {
     const parsed = parseStatementText(TEXT, [], { ...profile, hasSections: false });
     expect(new Set(parsed.transactions.map((t) => t.cardholder))).toEqual(new Set(['Alex Morgan']));
+    expect(parsed.unsplit).toBeUndefined();
+  });
+
+  it('flags a joint card whose sections it couldn’t find (another bank’s wording)', () => {
+    const other = TEXT.replace(/Card number: XXXX \d{4} /g, 'Cardholder ').replace(/Subtotal for/g, 'Total for');
+    expect(parseStatementText(other, [], profile).unsplit).toBe(true);
+    expect(parseStatementText(TEXT, [], profile).unsplit).toBeUndefined();
   });
 });
 

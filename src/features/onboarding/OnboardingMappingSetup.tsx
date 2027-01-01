@@ -10,6 +10,7 @@ import type { CardProfile } from '../../types';
 import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../../assets/stevie-logo-login-note-open.png';
+import { redactStatementText } from '../../../functions/src/redact';
 
 interface Props {
   householdId: string;
@@ -107,7 +108,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
 
       const result = await generateMappings({
         descriptions,
-        pdfText,
+        pdfText: redactStatementText(pdfText),
         customCategories: customCategories().map((c) => c.name),
         ...(userCardholderPatterns.length > 0 ? { jointCardholders: userCardholderPatterns } : {}),
       });

@@ -14,6 +14,7 @@ import alertScriptTemplate from '../../../scripts/gmail-alerts.gs?raw';
 import { summaryErrorText, type SettingsProps } from './shared';
 import { RowActions } from '../../components/ui/RowActions';
 import { SectionHead } from '../../components/ui/SectionHead';
+import { redactStatementText } from '../../../functions/src/redact';
 
 
 interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
@@ -212,7 +213,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         GenerateResult
       >(functions, 'generateMappings');
 
-      const result = await generateMappings({ descriptions, pdfText, customCategories: customCategories.map((c) => c.name) });
+      const result = await generateMappings({ descriptions, pdfText: redactStatementText(pdfText), customCategories: customCategories.map((c) => c.name) });
 
       // Save card profile
       const profile: Omit<CardProfile, 'id'> = {

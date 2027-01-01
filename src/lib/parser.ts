@@ -31,6 +31,9 @@ export interface ParsedStatement {
   totals?: StatementTotals;
   /** Last four digits of each cardholder's card, as printed on the statement: ending → cardholder */
   cardEndings?: Record<string, string>;
+  /** A joint card whose statement should split purchases by person, but no person's section was found:
+   * every line went to the first cardholder, so the reading can't be trusted as it is */
+  unsplit?: boolean;
 }
 
 export interface StatementTotals {
@@ -572,6 +575,8 @@ function parseWithProfile(
     }
   }
 
+  // A joint card's sections use BMO's wording; other banks' won't match, and then nothing says whose each line is
+  const unsplit = profile.hasSections && profile.cardholderPatterns.length > 1 && sections.length === 0;
   // If no sections found, treat entire text as one section
   if (sections.length === 0) {
     const defaultCardholder = profile.cardholders[0] || 'Primary';
@@ -605,5 +610,6 @@ function parseWithProfile(
     transactions,
     totals: extractTotals(text, profile.totalsLabels),
     ...(Object.keys(cardEndings).length ? { cardEndings } : {}),
+    ...(unsplit ? { unsplit } : {}),
   };
 }

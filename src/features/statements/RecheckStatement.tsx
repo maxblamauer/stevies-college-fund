@@ -24,7 +24,7 @@ interface Props {
 type State =
   | { step: 'pick' }
   | { step: 'reading' }
-  | { step: 'review'; result: Recheck<ParsedTransaction>; check: TotalsCheck; endings?: Record<string, string>; byClaude: boolean; labels?: { purchases?: string; credits?: string } }
+  | { step: 'review'; result: Recheck<ParsedTransaction>; check: TotalsCheck; endings?: Record<string, string>; byClaude: boolean; unchecked: boolean; labels?: { purchases?: string; credits?: string } }
   | { step: 'saving' }
   | { step: 'done'; text: string }
   | { step: 'error'; text: string };
@@ -62,7 +62,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
         const t = d.data();
         return { id: d.id, transDate: t.transDate, postingDate: t.postingDate ?? t.transDate, description: t.description ?? '', amount: t.amount, isCredit: !!t.isCredit };
       });
-      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions.filter((t) => !isPayment(t))), check: read.check, endings: parsed.cardEndings, byClaude: read.readBy === 'claude', labels: read.learnedLabels });
+      setState({ step: 'review', result: recheckStatement(saved, parsed.transactions.filter((t) => !isPayment(t))), check: read.check, endings: parsed.cardEndings, byClaude: read.readBy === 'claude', unchecked: Boolean(read.unchecked), labels: read.learnedLabels });
     } catch (err) {
       console.error('Re-check failed:', err);
       setState({ step: 'error', text: 'Couldn’t read that PDF. Try again, or pick a different file.' });
@@ -163,8 +163,11 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
             {!review.check.ok && (
               <li><span className="recon-mark" aria-hidden="true">!</span><span>Even now this doesn’t add up to the statement’s totals, so some lines may still be missing. Check them against the PDF in Transactions.</span></li>
             )}
+            {review.unchecked && (
+              <li><span className="recon-mark" aria-hidden="true">!</span><span>Couldn’t find the statement’s totals to check these against, so look them over against the PDF.</span></li>
+            )}
             {review.byClaude && (
-              <li><span className="recon-mark" aria-hidden="true">{'\u2726'}</span><span>Read by Claude, because the usual reading didn’t add up to the statement’s totals</span></li>
+              <li><span className="recon-mark" aria-hidden="true">{'\u2726'}</span><span>Read by Claude, because the usual reading couldn’t check itself</span></li>
             )}
             <li><span className="recon-mark" aria-hidden="true">{'\u2713'}</span><span>{plural(review.result.same, 'line')} already right</span></li>
             {review.result.corrected.length > 0 && (

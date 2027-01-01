@@ -241,13 +241,15 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
 
         // Did every line get picked up? Compared with the statement's own totals
         const check = read.check;
-        const byClaude = read.readBy === 'claude' ? ' (read by Claude, because the usual reading missed some)' : '';
+        const byClaude = read.readBy === 'claude' ? ' (read by Claude, because the usual reading couldn’t check itself)' : '';
+        // Nothing to check the lines against (no totals found): stay on the result and say so
+        const unchecked = read.unchecked ? ' Couldn’t find the statement’s totals to check them against, so look them over.' : '';
 
         setStatus('success');
         dialogs.notify(`Statement uploaded: ${lines.length} transactions`);
-        if (live.length > 0 || !check.ok) {
+        if (live.length > 0 || !check.ok || read.unchecked) {
           // Show what changed against the month's alert purchases, or what doesn't add up; Done moves on
-          setMessage(`${lines.length} transactions added${byClaude}`);
+          setMessage(`${lines.length} transactions added${byClaude}.${unchecked}`);
           setRecon({ summary: live.length > 0 ? reconciled.summary : null, check, statementId: stmtRef.id });
           await fetchStatements();
         } else {

@@ -14,6 +14,7 @@ import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, re
 import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
 import { PAYSTUB_PROMPT, ReadPaystubInput, paystubSchema, tidyPaystub } from './paystubReader';
+import { redactStatementText } from './redact';
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
@@ -117,7 +118,7 @@ export const generateMappings = onCall(
 
     const capped = descriptions.slice(0, 200);
     // The first ~8000 characters show the statement's layout and keep the request small
-    const textSample = pdfText ? pdfText.slice(0, 8000) : '';
+    const textSample = pdfText ? redactStatementText(pdfText).slice(0, 8000) : '';
     const joint = jointCardholders && jointCardholders.length > 0
       ? `\n\nIMPORTANT: The user has confirmed this is a joint card with these cardholders (exact names from the statement): ${jointCardholders.join(', ')}. Use these as the cardholderPatterns and set hasSections to true.`
       : '';
@@ -178,7 +179,8 @@ export const readStatement = onCall(
   async (request) => {
     await requireMember(request.auth?.uid);
     const input = readInput(ReadStatementInput, request.data);
-    const { prompt, schema } = statementRequest(input);
+    // No full card numbers, address or email reach Claude, even from an older copy of the app
+    const { prompt, schema } = statementRequest({ ...input, pdfText: redactStatementText(input.pdfText) });
     return tidyStatement(await askForJson(prompt, schema));
   },
 );
