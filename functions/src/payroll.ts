@@ -539,11 +539,11 @@ export function paychequesInYear(history: PayHistory, year: number): Paycheque[]
   const ytdBy = new Map<string, YearToDate>();
   for (const { date, seg } of due) {
     const stub = seg.stub;
-    if (stub && date <= stub.payDate) {
+    // The paystub's own cheque is as printed. Cheques before it are worked out like later ones, with CPP and EI
+    // from January: copying the printed one would carry a late-year stub's paid-up CPP and EI back to every month.
+    if (stub && date === stub.payDate) {
       out.push(printedCheque(stub, date));
-      if (date === stub.payDate) {
-        ytdBy.set(seg.employer, { pensionable: stub.ytd.gross + stub.ytd.taxableBenefits, cpp: stub.ytd.cpp, cpp2: stub.ytd.cpp2, ei: stub.ytd.ei });
-      }
+      ytdBy.set(seg.employer, { pensionable: stub.ytd.gross + stub.ytd.taxableBenefits, cpp: stub.ytd.cpp, cpp2: stub.ytd.cpp2, ei: stub.ytd.ei });
       continue;
     }
     const periods = PAY_PERIODS[seg.frequency];

@@ -83,7 +83,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
 
   const removeExpense = async (id: string) => {
     const e = fixedExpenses.find((x) => x.id === id);
-    const body = e ? <>“{e.label}” (<span className="money">${e.amount}</span>/mo) will be removed.</> : 'This fixed expense will be removed.';
+    const body = e ? <>“{e.label}” (<span className="money">{payMoney(e.amount)}</span>/mo) will be removed.</> : 'This fixed expense will be removed.';
     if (!await dialogs.confirm({ title: 'Remove fixed expense?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'households', householdId, 'fixedExpenses', id));
@@ -98,7 +98,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
   /** Undo a raise, job, leave or job ending recorded by mistake */
   const removeBudget = async (id: string) => {
     const bg = budgetGoals.find((x) => x.id === id);
-    const body = bg ? <>The {bg.category} budget (<span className="money">${bg.monthlyAmount}</span>/mo) will be removed.</> : 'This budget will be removed.';
+    const body = bg ? <>The {bg.category} budget (<span className="money">{payMoney(bg.monthlyAmount)}</span>/mo) will be removed.</> : 'This budget will be removed.';
     if (!await dialogs.confirm({ title: 'Remove budget?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'households', householdId, 'budgetGoals', id));
@@ -219,7 +219,8 @@ export function BillsSettings({ householdId }: SettingsProps) {
                     <td className="meta-cell fixed-expense-amount amount-cell">
                       {/* $amount, then when the bill starts or ends. A paid-off bill keeps its last amount, struck through */}
                       <span className="income-total expense-amount">
-                        <span className={`money${expenseStatus(e) === 'ended' ? ' expense-struck' : ''}`}>{payMoney(e.amount)}</span>
+                        {/* The strike goes on the number itself, not the wider box that lines the amounts up */}
+                        <span className="money">{expenseStatus(e) === 'ended' ? <span className="expense-struck">{payMoney(e.amount)}</span> : payMoney(e.amount)}</span>
                         {expenseStatus(e) === 'ended' && <span className="status-badge category-badge">{expenseStatusText(e)}</span>}
                         {expenseStatus(e) === 'ending' && <span className="status-badge unconfirmed-badge">{expenseStatusText(e)}</span>}
                         {expenseStatus(e) === 'planned' && <span className="status-badge reimbursed-badge">{expenseStatusText(e)}</span>}

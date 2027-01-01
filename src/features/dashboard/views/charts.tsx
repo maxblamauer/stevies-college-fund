@@ -79,6 +79,7 @@ export function StackedColumns({
   selected = -1,
   fmt,
   onSelect,
+  net,
 }: {
   labels: string[];
   series: Series[];
@@ -86,11 +87,15 @@ export function StackedColumns({
   selected?: number;
   fmt: (n: number) => string;
   onSelect?: (index: number) => void;
+  /** What each month came to after money back that isn't in any column (cashback). The columns show what was
+   * spent; the part that came back is hatched at the top, and the totals and average are these. */
+  net?: number[];
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const totals = labels.map((_, i) => series.reduce((s, ser) => s + (ser.values[i] ?? 0), 0));
-  const max = niceMax(Math.max(...totals, 1));
+  const spent = labels.map((_, i) => series.reduce((s, ser) => s + Math.max(ser.values[i] ?? 0, 0), 0));
+  const totals = net ?? labels.map((_, i) => series.reduce((s, ser) => s + (ser.values[i] ?? 0), 0));
+  const max = niceMax(Math.max(...spent, 1));
   const avg = totals.reduce((a, b) => a + b, 0) / Math.max(totals.length, 1);
   const L = 52, R = AVG_GUTTER, T = 12, B = 28;
   const pw = Math.max(width - L - R, 10);
@@ -105,6 +110,12 @@ export function StackedColumns({
     <div className="vz-chart" ref={ref} onPointerLeave={() => setHover(null)}>
       {width > 0 && (
         <svg width={width} height={height} role={onSelect ? 'group' : 'img'} aria-label={`Spending by month for ${labels.length} months, split by category`}>
+          <defs>
+            <pattern id="vz-back-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <rect width="6" height="6" className="vz-back-bg" />
+              <line x1="0" y1="0" x2="0" y2="6" className="vz-back-line" />
+            </pattern>
+          </defs>
           {[0, 0.25, 0.5, 0.75, 1].map((f) => (
             <g key={f}>
               <line x1={L} x2={width - R} y1={y(max * f)} y2={y(max * f)} className="vz-grid" />
@@ -135,6 +146,11 @@ export function StackedColumns({
                     <rect key={p.s.name} x={x} y={base - h} width={bw} height={Math.max(h - gap, 0)} fill={p.s.color} />
                   );
                 })}
+                {spent[i] - totals[i] >= 0.5 && (
+                  <rect x={x} y={y(spent[i])} width={bw} height={y(Math.max(totals[i], 0)) - y(spent[i])} fill="url(#vz-back-hatch)" className="vz-back">
+                    <title>{`${fmt(spent[i] - totals[i])} came back`}</title>
+                  </rect>
+                )}
                 {/* Phones: every other month counting back from the latest, plus the selected one, never two side by side */}
                 {(!narrow || i === selected || (i % 2 === (labels.length - 1) % 2 && (selected < 0 || Math.abs(i - selected) > 1))) && (
                   <text x={x + bw / 2} y={height - 8} textAnchor="middle" className={i === selected ? 'vz-tick vz-tick--on' : 'vz-tick'}>{narrow ? label.split(' ')[0] : label}</text>
@@ -164,6 +180,9 @@ export function StackedColumns({
             .map((p) => (
               <div key={p.s.name} className="vz-tip-row"><span><span className="vz-dot" style={{ background: p.s.color }} />{p.s.name}</span><span>{money0(p.v)}</span></div>
             ))}
+          {spent[shown] - totals[shown] >= 0.5 && (
+            <div className="vz-tip-row"><span><span className="vz-dot vz-dot--back" />Came back</span><span>{money0(totals[shown] - spent[shown])}</span></div>
+          )}
         </div>
       )}
     </div>
@@ -394,7 +413,8 @@ export function CategoryGrid({
                       style={pct ? { background: `color-mix(in oklab, var(--chart-accent) ${pct.toFixed(0)}%, transparent)` } : undefined}
                       title={blurOn ? `${r.name}, ${labels[i]}` : `${r.name}, ${labels[i]}: ${fmt(v)}`}
                     >
-                      {v > 0 ? money0(v) : '–'}
+                      {/* Money back in a month (cashback, a refund with nothing bought) shows as a minus, not as nothing */}
+                      {Math.abs(v) >= 0.5 ? money0(v) : '–'}
                     </td>
                   );
                 })}

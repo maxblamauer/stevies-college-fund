@@ -69,7 +69,7 @@ export class DocumentSnapshot {
   constructor(public ref: DocumentReference, private fields: Data | undefined) {}
   get id() { return this.ref.id; }
   exists() { return this.fields !== undefined; }
-  data() { return this.fields ? structuredClone(this.fields) : undefined; }
+  data() { return this.fields ? clone(this.fields) : undefined; }
   get(field: string) { return this.fields ? getField(this.fields, field) : undefined; }
   metadata = { fromCache: false, hasPendingWrites: false };
 }
@@ -81,12 +81,14 @@ class QuerySnapshot {
   forEach(fn: (d: DocumentSnapshot) => void) { this.docs.forEach(fn); }
 }
 
-const clone = (d: Data) => {
-  // structuredClone drops class instances' prototypes, so keep Timestamps as they are
-  const out: Data = {};
-  for (const [k, v] of Object.entries(d)) out[k] = v instanceof Timestamp ? v : structuredClone(v);
-  return out;
+/** A deep copy that keeps Timestamps as they are, at any depth (structuredClone drops their methods) */
+const copy = (v: unknown): unknown => {
+  if (v instanceof Timestamp) return v;
+  if (Array.isArray(v)) return v.map(copy);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)]));
+  return v;
 };
+const clone = (d: Data) => copy(d) as Data;
 
 function readDoc(ref: DocumentReference) {
   const d = store.get(ref.path);

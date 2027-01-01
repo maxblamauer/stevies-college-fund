@@ -1037,6 +1037,10 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   border-radius: 0 4px 4px 0;
   background: repeating-linear-gradient(-45deg, transparent 0 3px, color-mix(in oklab, var(--chart-accent) 55%, transparent) 3px 5px);
 }
+/* Money back on a stacked column (cashback): hatched over the top of what was spent */
+.vz-back-bg { fill: color-mix(in oklab, var(--bg-card) 55%, transparent); }
+.vz-dot--back { background: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in oklab, var(--text) 45%, transparent) 2px 3px); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 30%, transparent); }
+.vz-back-line { stroke: color-mix(in oklab, var(--text) 45%, transparent); stroke-width: 2; }
 .vz-rank .vz-rank-row { gap: 4px; padding: 8px 0; }
 .vz-rank .vz-rank-track { height: 6px; }
 

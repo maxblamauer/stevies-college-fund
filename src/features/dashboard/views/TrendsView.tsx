@@ -33,8 +33,11 @@ export function TrendsView({ data }: { data: ViewData }) {
     .map(([name, values]) => ({ name, values, total: values.reduce((a, b) => a + b, 0), color: categoryColor(name) }))
     .sort((a, b) => b.total - a.total);
 
-  const top = groups.slice(0, STACK_GROUPS);
-  const rest = groups.slice(STACK_GROUPS);
+  // Columns stack what was spent. Money back with no purchases of its own (cashback) stays out of the bands,
+  // or it would cancel out the "more" band; the chart hatches it at the top of its month instead.
+  const stackable = groups.filter((g) => g.total > 0);
+  const top = stackable.slice(0, STACK_GROUPS);
+  const rest = stackable.slice(STACK_GROUPS);
   const series: Series[] = [...top];
   if (rest.length) {
     series.push({
@@ -175,7 +178,7 @@ export function TrendsView({ data }: { data: ViewData }) {
             <button type="button" className="btn btn-sm" onClick={() => data.onPick(null)}>Back to {periods[latest].label}</button>
           </div>
         )}
-        <StackedColumns labels={labels} series={series} selected={focusIndex} fmt={fmt} onSelect={(i) => data.onPick(i === latest ? null : i)} height={320} />
+        <StackedColumns labels={labels} series={series} net={periods.map((p) => p.total)} selected={focusIndex} fmt={fmt} onSelect={(i) => data.onPick(i === latest ? null : i)} height={320} />
       </section>
 
       {/* A short budget list fills the space under the comparison; a long one gets its own row */}

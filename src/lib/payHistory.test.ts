@@ -80,10 +80,12 @@ describe('the pay timeline', () => {
     expect(g[1].from).toBe('2026-01-05');
     expect(g[1].entries.map((e) => e.kind)).toContain('start');
     expect(historyStartMonth(h)).toBe('2026-01');
-    // Cheques from the start date up to the old paystub are copies of it; none before the job started
+    // Cheques from the start date up to the old paystub are worked out at its pay, with CPP and EI from
+    // January (not copied from it); none before the job started. The paystub's own cheque is as printed.
     const jan = paychequesInMonth(h, '2026-01');
     expect(jan.length).toBeGreaterThan(0);
-    expect(jan.every((c) => c.date >= '2026-01-05' && c.net === 2400)).toBe(true);
+    expect(jan.every((c) => c.date >= '2026-01-05' && !c.printed && c.gross === old.regularGross && c.cpp > 0 && c.ei > 0)).toBe(true);
+    expect(paychequesInMonth(h, '2026-03').find((c) => c.date === old.payDate)).toEqual(expect.objectContaining({ net: 2400, printed: true }));
     expect(paychequesInMonth(h, '2026-12').some((c) => c.net === 2669.23)).toBe(true);
   });
 
@@ -112,7 +114,9 @@ describe('the pay timeline', () => {
     const dec: Paystub = { ...stub, jobStart: '2026-07-06' };
     const h = { paystubs: [sep, dec] };
     expect(paySegments(h).map((x) => [x.stub?.id, x.start])).toEqual([['sep', '2026-07-06'], [stub.id, '2026-12-25']]);
-    expect(paychequesInMonth(h, '2026-07').every((c) => c.net === 2100)).toBe(true);
+    const july = paychequesInMonth(h, '2026-07');
+    expect(july.length).toBeGreaterThan(0);
+    expect(july.every((c) => c.date >= '2026-07-06' && c.gross === sep.regularGross && !c.printed)).toBe(true);
     const g = timelineGroups(h, today);
     expect(g[0].from).toBe('2026-07-06');
     expect(g[0].entries.find((e) => e.kind === 'start')!.detail).toContain('Sep 11, 2026');

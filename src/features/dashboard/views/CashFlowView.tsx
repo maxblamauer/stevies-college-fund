@@ -52,10 +52,12 @@ export function CashFlowView({ data }: { data: ViewData }) {
   // Card spending by category group: the top few, then the rest together
   const groups = groupTotals(txns, new Set(scope.flatMap((p) => p.statementIds)));
   const topGroups = groups.slice(0, MAX_ITEMS);
-  const restGroups = groups.slice(MAX_ITEMS).reduce((s, g) => s + g.total, 0);
+  // The rest is whatever the top few leave of the card total, so money back with no purchases of its own
+  // (cashback, which no band shows) comes off here and the bands add up to what flowed in
+  const restGroups = Math.max(0, card - topGroups.reduce((s, g) => s + g.total, 0));
   const cardParts = [
     ...topGroups.map((g) => ({ name: g.name, value: g.total, color: categoryColor(g.name), onSelect: () => data.onOpen({ category: g.name }) })),
-    ...(restGroups > 0 ? [{ name: 'Everything else', value: restGroups, color: categoryColor('Other') }] : []),
+    ...(restGroups >= 0.5 ? [{ name: 'Everything else', value: restGroups, color: categoryColor('Other') }] : []),
   ];
   const fixedTop = fixedItems.slice(0, MAX_ITEMS - 1);
   const fixedRest = fixedItems.slice(MAX_ITEMS - 1).reduce((s, e) => s + e.amount, 0);

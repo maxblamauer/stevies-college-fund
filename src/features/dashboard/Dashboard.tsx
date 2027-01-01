@@ -89,7 +89,7 @@ function buildGroupedCategories(byCategory: CategoryStat[], colorOf: (category: 
 interface CategoryStat { category: string; total: number; count: number; }
 interface PieSlice { id: string; label: string; value: number; color: string; reimbPct: number }
 interface StatementInfo { id: string; statementDate: string; periodStart: string; periodEnd: string; totalBalance: number; filename: string; cardProfileId?: string; status?: string; }
-interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; confirmed?: boolean; cardEnding?: string; }
+interface TransactionDoc { statementId: string; transDate: string; amount: number; isCredit: boolean; cardholder: string; category: string; cardProfileId?: string; reimbursed?: boolean; partialPayAmount?: number; description?: string; confirmed?: boolean; cardEnding?: string; source?: string; }
 
 interface CardProfileInfo { id: string; cardLabel: string; bankName: string; }
 
@@ -481,6 +481,11 @@ export function Dashboard({
         })();
 
   const avgSpending = stmtTotals.length > 0 ? stmtTotals.reduce((s, t) => s + t.total, 0) / stmtTotals.length : 0;
+  /** A usual statement on one card: its own statements only, since one card's month says nothing about another's */
+  const usualFor = (cardProfileId?: string) => {
+    const own = stmtTotals.filter((_, i) => chartStmts[i].cardProfileId === cardProfileId);
+    return own.length ? own.reduce((s, t) => s + t.total, 0) / own.length : avgSpending;
+  };
 
   const focusIdx = (() => {
     if (stmtTotals.length === 0) return -1;
@@ -732,7 +737,7 @@ export function Dashboard({
         <SoFarCard
           key={s.id}
           total={total}
-          typical={avgSpending}
+          typical={usualFor(s.cardProfileId)}
           txns={txns}
           budgets={budgetGoals}
           periodStart={s.periodStart}
@@ -1468,7 +1473,10 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
                 ? `Confirm the ${toReview} left, then close it to add it to your totals.`
                 : 'Close it to add it to your totals, or upload the bank\u2019s statement to check it first.'
               : partial
-                ? `Alerts started ${shortDay(first)}, so this isn\u2019t the whole statement.`
+                // Only BMO cards have alerts; purchases typed in or read from a screenshot just say when they start
+                ? txns.some((t) => t.source === 'alert')
+                  ? `Alerts started ${shortDay(first)}, so this isn\u2019t the whole statement.`
+                  : `Purchases added from ${shortDay(first)} on, so this isn\u2019t the whole statement.`
                 : `${shortDay(periodStart)} to ${shortDay(periodEnd)}`}
           </span>
         )}
