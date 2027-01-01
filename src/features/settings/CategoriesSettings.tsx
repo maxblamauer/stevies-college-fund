@@ -174,7 +174,7 @@ export function CategoriesSettings({
           )}
           <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
           <button type="button" className="btn btn-save" disabled={saving} onClick={() => void submit()}>
-            {editing === 'new' ? 'Add category' : 'Save changes'}
+            {editing === 'new' ? 'Add category' : 'Save'}
           </button>
         </div>
         {error && <p className="login-error household-inline-error edit-card-panel-error">{error}</p>}

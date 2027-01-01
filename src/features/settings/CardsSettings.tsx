@@ -786,7 +786,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             Cancel
           </button>
           <button type="button" className="btn btn-save" onClick={() => void saveEditCard()}>
-            Save changes
+            Save
           </button>
         </div>
         {editCardError && (

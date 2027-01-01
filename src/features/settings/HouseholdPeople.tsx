@@ -31,7 +31,10 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   const [inviteRole, setInviteRole] = useState<MemberRole>('member');
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<PendingInvite[]>([]);
-  const [managing, setManaging] = useState<Member | null>(null);
+  const [managing, setManagingState] = useState<Member | null>(null);
+  /** The role picked in a person's modal: saved only with Save (Owner hands the household on) */
+  const [roleDraft, setRoleDraft] = useState<Role>('member');
+  const setManaging = (m: Member | null) => { setManagingState(m); if (m) setRoleDraft(m.role); };
   const [managingInvite, setManagingInvite] = useState<PendingInvite | null>(null);
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState('');
@@ -134,11 +137,15 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
     }
   };
 
-  const changeRole = async (m: Member, next: MemberRole) => {
-    if (next === m.role || sharingOffInDemo(dialogs.notify)) return;
+  /** Save in a person's modal: nothing changed closes it; Owner asks first (makeOwner); any other role is saved */
+  const saveRole = async (m: Member) => {
+    const next = roleDraft;
+    if (next === m.role) { setManaging(null); return; }
+    if (next === 'owner') { await makeOwner(m); return; }
+    if (sharingOffInDemo(dialogs.notify)) return;
+    setManaging(null);
     try {
       await updateDoc(doc(db, 'households', householdId, 'members', m.id), { role: next });
-      setManaging({ ...m, role: next });
       dialogs.notify(`${m.name} is now ${next === 'admin' ? 'an' : 'a'} ${ROLE_LABEL[next]}`);
       void load();
     } catch (err) {
@@ -182,6 +189,8 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
 
   const roleText = (m: Member) => ROLE_LABEL[m.role];
   /** Whether you get a Manage button on someone: yourself to leave (not the owner), others if you manage people */
+  /** Whether you can change someone's role: the owner and admins, for anyone but themselves and the owner */
+  const editable = (m: Member) => manager && m.id !== userId && m.role !== 'owner';
   const canOpen = (m: Member) => (m.id === userId ? !isOwner : manager && m.role !== 'owner');
 
   return (
@@ -294,11 +303,17 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
       >
         {managing && (
           <ModalBodyPanel>
-            {manager && managing.id !== userId && managing.role !== 'owner' && (
+            {editable(managing) && (
               <div className="edit-card-panel-fields people-role-field">
                 <div className="edit-card-field">
                   <span className="edit-card-field-label">Role</span>
-                  <FilterSelect value={managing.role} onChange={(v) => void changeRole(managing, asRole(v))} options={ROLE_OPTIONS} ariaLabel="Role" />
+                  <FilterSelect
+                    value={roleDraft}
+                    onChange={(v) => setRoleDraft(v === 'owner' ? 'owner' : asRole(v))}
+                    options={isOwner ? [{ value: 'owner', label: ROLE_LABEL.owner }, ...ROLE_OPTIONS] : ROLE_OPTIONS}
+                    ariaLabel="Role"
+                  />
+                  <span className="hint">{roleDraft === 'owner' ? `${managing.name} will own the household; you’ll stay on as an admin.` : `${ROLE_HINT[roleDraft]}.`}</span>
                 </div>
               </div>
             )}
@@ -308,11 +323,18 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
             </dl>
           </ModalBodyPanel>
         )}
+        {/* A form: Remove · Cancel · Save. Your own row (to leave) has nothing to save: Leave household · Close */}
         <div className="edit-card-panel-actions">
           {managing && managing.id !== userId && canRemove(role, managing.role) && <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>}
           {managing && managing.id === userId && <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>}
-          <button type="button" className="btn" onClick={() => setManaging(null)}>Close</button>
-          {managing && isOwner && managing.id !== userId && <button type="button" className="btn btn-save" onClick={() => void makeOwner(managing)}>Make owner</button>}
+          {managing && editable(managing) ? (
+            <>
+              <button type="button" className="btn" onClick={() => setManaging(null)}>Cancel</button>
+              <button type="button" className="btn btn-save" onClick={() => void saveRole(managing)}>Save</button>
+            </>
+          ) : (
+            <button type="button" className="btn" onClick={() => setManaging(null)}>Close</button>
+          )}
         </div>
       </Modal>
 

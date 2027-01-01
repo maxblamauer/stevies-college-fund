@@ -436,7 +436,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
         <div className="edit-card-panel-actions">
           <button type="button" className="btn" onClick={closeIncomeModal}>Cancel</button>
           <button type="button" className="btn btn-save" onClick={() => void saveIncome()}>
-            {editingIncomeId ? 'Save changes' : 'Add income'}
+            {editingIncomeId ? 'Save' : 'Add income'}
           </button>
         </div>
         {incomeError && (
@@ -479,7 +479,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
           </ModalBodyPanel>
           <div className="edit-card-panel-actions">
             <button type="button" className="btn" onClick={() => setStubEdit(null)}>Cancel</button>
-            <button type="button" className="btn btn-save" onClick={() => void saveStubEdit()}>Save changes</button>
+            <button type="button" className="btn btn-save" onClick={() => void saveStubEdit()}>Save</button>
           </div>
           {stubEdit.error && <p className="login-error household-inline-error edit-card-panel-error">{stubEdit.error}</p>}
         </Modal>

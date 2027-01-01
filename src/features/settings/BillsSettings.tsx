@@ -390,7 +390,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
         <div className="edit-card-panel-actions">
           <button type="button" className="btn" onClick={closeExpenseModal}>Cancel</button>
           <button type="button" className="btn btn-save" onClick={() => void saveExpense()}>
-            {editingExpenseId ? 'Save changes' : 'Add expense'}
+            {editingExpenseId ? 'Save' : 'Add expense'}
           </button>
         </div>
         {expenseError && (
@@ -456,7 +456,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
             Cancel
           </button>
           <button type="button" className="btn btn-save" onClick={() => void saveBudget()}>
-            {editingBudgetId ? 'Save changes' : 'Add budget'}
+            {editingBudgetId ? 'Save' : 'Add budget'}
           </button>
         </div>
         {budgetError && (
