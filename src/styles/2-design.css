@@ -712,22 +712,21 @@ body {
   padding: 4px 12px; border-radius: 999px; background: var(--bg-card); color: var(--text-secondary, var(--text-muted));
 }
 
-/* Phones: the header is the brand and the account menu; the pages are in the menu */
+/* Phones: Stevie, the page you're on ("Transactions ▾", which lists the pages), and your picture. The
+   household's name stays for screen readers only, so the page name has the room */
 @media (max-width: 640px) {
   .app-header .tabs { display: none; }
-  .app-header { justify-content: flex-start; padding-top: max(8px, env(safe-area-inset-top, 0px)); padding-bottom: 8px; }
-  .app-header-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .app-header-brand h1 {
-    position: static; width: auto; height: auto; margin: 0; clip: auto; clip-path: none; overflow: hidden;
-    font-size: 17px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap;
-  }
+  .app-header { justify-content: flex-start; gap: 4px; padding-top: max(8px, env(safe-area-inset-top, 0px)); padding-bottom: 8px; }
+  .app-header-brand { display: flex; align-items: center; flex: none; }
+  .app-header > .page-menu { flex: 1 1 auto; }
+  .app-header .header-actions { margin-left: auto; }
 
   /* Stevie and your picture: 40px, inside their 44px tap areas */
   .app-header .stevie-mood-btn .stevie-logo-clip-sm,
   .app-header .stevie-mood-btn .stevie-logo-clip img { width: 40px; height: 40px; max-width: 40px; max-height: 40px; }
   .app-header .account-menu-button .avatar--md { width: 40px; height: 40px; font-size: 14px; }
 
-  /* No tab bar: the pages are in the account menu. Room for the home bar under the last content */
+  /* No tab bar. Room for the home bar under the last content */
   .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   .toast { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }

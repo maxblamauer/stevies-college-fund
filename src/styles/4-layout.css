@@ -368,8 +368,7 @@
 /* Current statement card: "Review 5" stays on one line when the card's name is long */
 .so-far-actions .btn { white-space: nowrap; }
 
-/* Account menu: the header's one control on the right (Dark mode, Hide amounts, Settings, Sign out).
-   The bottom bar on phones keeps the three working sections. */
+/* Account menu: the header's control on the right (Dark mode, Hide amounts, Settings, Sign out) */
 .account-menu { position: relative; }
 .account-menu-button {
   position: relative; display: inline-grid; place-items: center;
@@ -425,13 +424,24 @@
   .account-menu-item { min-height: 48px; font-size: 15px; }
   .account-menu-panel { min-width: 260px; }
 }
-/* The pages in the account menu, and the count to review on its button: phones only */
-.account-menu-sections, .account-menu-count { display: none; }
+/* The page menu: phones only ("Transactions ▾" in the header); wide screens have the tabs */
 .account-menu-item.is-current { font-weight: 600; color: var(--text); }
 .account-menu-item .tab-badge { flex: none; margin-left: auto; }
+.page-menu { display: none; }
 @media (max-width: 640px) {
-  .account-menu-sections { display: block; }
-  .account-menu-count { display: inline-flex; position: absolute; top: -4px; right: -6px; margin: 0; }
+  .page-menu { display: block; position: relative; min-width: 0; }
+  .page-menu-button {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 8px;
+    border: 0; border-radius: var(--radius-ctl, 8px); background: transparent; color: var(--text);
+    font: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  }
+  .page-menu-button:active, .page-menu-button[aria-expanded='true'] { background: var(--bg-hover); }
+  .page-menu-button:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 2px; }
+  .page-menu-button svg { flex: none; color: var(--text-muted); }
+  .page-menu-button[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .page-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-menu-button .tab-badge { margin: 0; }
+  .page-menu-panel { left: 0; right: auto; }
 }
 
 /* Avatar: your Google photo, or your initials */

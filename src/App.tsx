@@ -13,6 +13,7 @@ import { LayoutDashboard, ReceiptText, Upload as UploadIcon } from 'lucide-react
 import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './hooks/useTheme';
 import { AccountMenu } from './components/AccountMenu';
+import { PageMenu } from './components/PageMenu';
 import { TransactionList } from './features/transactions/TransactionList';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { ReviewSheet } from './features/transactions/ReviewSheet';
@@ -426,6 +427,16 @@ function App() {
           </div>
           <h1>{householdName}</h1>
         </a>
+        {/* Phones: the page you're on, opening the list of pages (wide screens have the tabs below) */}
+        <PageMenu
+          currentId={activeTab}
+          currentLabel={activeTab === 'settings' ? 'Settings' : TABS.find((t) => t.id === activeTab)?.label ?? 'Dashboard'}
+          pages={TABS.map(({ id, label, Icon }) => ({
+            id, label, Icon,
+            badge: id === 'transactions' ? toReview.items.length : undefined,
+            onSelect: () => goToTab(id),
+          }))}
+        />
         <nav className="tabs" aria-label="Sections">
           {TABS.map(({ id, label }) => (
             <button
@@ -451,14 +462,6 @@ function App() {
             onSettings={() => goToTab('settings')}
             onSignOut={handleLogout}
             photoURL={user.photoURL}
-            /* Phones have no tabs: the pages are in this menu, and the count to review sits on its button */
-            sections={TABS.map(({ id, label, Icon }) => ({
-              id, label, Icon,
-              current: activeTab === id,
-              badge: id === 'transactions' ? toReview.items.length : undefined,
-              onSelect: () => goToTab(id),
-            }))}
-            reviewCount={toReview.items.length}
           />
         </div>
       </header>
