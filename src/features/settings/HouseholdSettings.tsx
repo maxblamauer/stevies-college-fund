@@ -9,11 +9,13 @@ import { HouseholdPeople } from './HouseholdPeople';
 
 import { type SettingsProps } from './shared';
 import { SectionHead } from '../../components/ui/SectionHead';
+import { canManage, canSetUp } from '../../lib/roles';
 
 
 
 export function HouseholdSettings(props: SettingsProps) {
-  const { householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, onLogout, onDeleteAccount, userName, userId, ownerId } = props;
+  const { householdId, excludeReimbursed, onExcludeReimbursedChange, availableYears, closedYears, onYearClosedChange, monthBasis, onMonthBasisChange, householdName, onLogout, onDeleteAccount, onDeleteHousehold, userName, userId, ownerId, role } = props;
+  const setUp = canSetUp(role);
   const dialogs = useDialogs();
   const [yearBusy, setYearBusy] = useState<string | null>(null);
   /** Delete account: the owner's takes the household with it; anyone else's just takes them out of it */
@@ -35,6 +37,16 @@ export function HouseholdSettings(props: SettingsProps) {
       destructive: true,
     });
     if (ok) onDeleteAccount();
+  };
+  /** Delete household: the owner or an admin; everyone in it is taken out, and the sign-ins stay */
+  const askDeleteHousehold = async () => {
+    const ok = await dialogs.confirm({
+      title: `Delete ${householdName}`,
+      body: <>Permanently deletes {householdName} with all its statements, purchases and settings, and takes everyone out of it. It can’t be undone.</>,
+      confirmLabel: 'Delete household',
+      destructive: true,
+    });
+    if (ok) await onDeleteHousehold();
   };
 
   return (
@@ -67,6 +79,7 @@ export function HouseholdSettings(props: SettingsProps) {
                   <td className="primary-cell"><strong>Statement month</strong></td>
                   <td className="meta-cell">The month a statement counts toward. Dec 4 – Jan 3 is December if spent, January if paid.</td>
                   <td className="actions-cell">
+                    {!setUp ? <span className="meta-cell">{monthBasis === 'paid' ? 'Month paid' : 'Month spent'}</span> : (
                     <FilterSelect
                       compact
                       value={monthBasis}
@@ -81,6 +94,7 @@ export function HouseholdSettings(props: SettingsProps) {
                         { value: 'paid', label: 'Month paid' },
                       ]}
                     />
+                    )}
                   </td>
                 </tr>
               </tbody>
@@ -108,7 +122,7 @@ export function HouseholdSettings(props: SettingsProps) {
                           <td className="primary-cell"><strong>{year}</strong></td>
                           <td className="meta-cell">{closed ? 'Closed' : 'Open'}</td>
                           <td className="actions-cell">
-                            <button
+                            {setUp && <button
                               type="button"
                               className="btn btn-xs"
                               disabled={yearBusy === year}
@@ -126,7 +140,7 @@ export function HouseholdSettings(props: SettingsProps) {
                               }}
                             >
                               {closed ? 'Reopen' : 'Close year'}
-                            </button>
+                            </button>}
                           </td>
                         </tr>
                       );
@@ -169,6 +183,21 @@ export function HouseholdSettings(props: SettingsProps) {
               </tbody>
             </table>
           </div>
+
+          {/* Delete household: the owner or an admin */}
+          {canManage(role) && (
+            <div className="danger-card">
+              <h3 className="danger-card-title">Delete household</h3>
+              <p className="danger-card-desc">
+                Permanently delete {householdName} with all its data, and take everyone out of it. Sign-ins stay. This can’t be undone.
+              </p>
+              <div className="danger-card-actions">
+                <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteHousehold()}>
+                  Delete household
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Delete Account — always at the very bottom */}
           <div className="danger-card">

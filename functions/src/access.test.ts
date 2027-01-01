@@ -51,6 +51,19 @@ describe('requireApprovedMember', () => {
     await expect(requireApprovedMember(fakeDb(gone), 'me')).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('keeps settings (card alerts, paystubs) from a user, but not from anyone else', async () => {
+    const user = fakeDb({ ...base, 'households/home1/members/me': { role: 'user' }, 'households/home1': { createdBy: 'boss' } });
+    await expect(requireApprovedMember(user, 'me')).resolves.toBe('home1');
+    await expect(requireApprovedMember(user, 'me', { setUp: true })).rejects.toMatchObject({ code: 'permission-denied' });
+    for (const role of ['admin', 'member', undefined]) {
+      const db = fakeDb({ ...base, 'households/home1/members/me': { role }, 'households/home1': { createdBy: 'boss' } });
+      await expect(requireApprovedMember(db, 'me', { setUp: true })).resolves.toBe('home1');
+    }
+    // The owner, whatever their membership says
+    const owner = fakeDb({ ...base, 'households/home1/members/me': { role: 'user' }, 'households/home1': { createdBy: 'boss', ownerId: 'me' } });
+    await expect(requireApprovedMember(owner, 'me', { setUp: true })).resolves.toBe('home1');
+  });
+
   it('refuses everyone when config/access is missing or malformed', async () => {
     const withoutAccess = Object.fromEntries(Object.entries(base).filter(([path]) => path !== 'config/access'));
     await expect(requireApprovedMember(fakeDb(withoutAccess), 'me')).rejects.toMatchObject({ code: 'permission-denied' });

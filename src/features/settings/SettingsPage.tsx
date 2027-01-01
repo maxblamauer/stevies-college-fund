@@ -9,12 +9,15 @@ import { HouseholdSettings } from './HouseholdSettings';
 import { ChevronRight, CreditCard, House, Mail, Receipt, Tags, Wallet } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { EmailSettings } from './EmailSettings';
+import { canSetUp } from '../../lib/roles';
 
 /**
  * Settings is split into six groups; the open one is kept in the address (#settings/household) so it can
  * be linked to. Bills & budget keeps the id 'plan' from when it also held income (Money plan).
  */
 export type SettingsGroup = 'household' | 'cards' | 'income' | 'plan' | 'categories' | 'emails';
+/** The groups that change the household's settings, which a user (lib/roles.ts) doesn't see */
+const SETUP_GROUPS: SettingsGroup[] = ['cards', 'income', 'plan', 'categories'];
 const SETTINGS_GROUPS: { id: SettingsGroup; label: string; short?: string; hint: string; Icon: typeof CreditCard }[] = [
   { id: 'household', label: 'Household', hint: 'Appearance, preferences, year-end, account', Icon: House },
   { id: 'cards', label: 'Cards', hint: 'Your cards and purchase alerts', Icon: CreditCard },
@@ -24,9 +27,9 @@ const SETTINGS_GROUPS: { id: SettingsGroup; label: string; short?: string; hint:
   { id: 'emails', label: 'Emails', hint: 'Summaries and heads-ups', Icon: Mail },
 ];
 /** The group in the address, if there is one */
-function groupFromHash(): SettingsGroup | null {
+function groupFromHash(groups: typeof SETTINGS_GROUPS): SettingsGroup | null {
   const id = window.location.hash.replace(/^#settings\/?/, '');
-  return SETTINGS_GROUPS.some((g) => g.id === id) ? (id as SettingsGroup) : null;
+  return groups.some((g) => g.id === id) ? (id as SettingsGroup) : null;
 }
 
 interface Props extends SettingsProps {
@@ -40,9 +43,10 @@ interface Props extends SettingsProps {
  */
 export function SettingsPage(props: Props) {
   const phone = useMediaQuery('(max-width: 640px)');
-  const [picked, setPicked] = useState<SettingsGroup | null>(groupFromHash);
+  const groups = canSetUp(props.role) ? SETTINGS_GROUPS : SETTINGS_GROUPS.filter((g) => !SETUP_GROUPS.includes(g.id));
+  const [picked, setPicked] = useState<SettingsGroup | null>(() => groupFromHash(groups));
   // Wide screens always have a group open; phones may be on the list (null)
-  const group = picked ?? (phone ? null : SETTINGS_GROUPS[0].id);
+  const group = picked && groups.some((g) => g.id === picked) ? picked : (phone ? null : groups[0].id);
   const openGroup = (g: SettingsGroup | null) => {
     setPicked(g);
     window.scrollTo({ top: 0 });
@@ -63,7 +67,7 @@ export function SettingsPage(props: Props) {
         <nav className="settings-index" aria-label="Settings">
           <h1 className="settings-index-title">Settings</h1>
           <ul>
-            {SETTINGS_GROUPS.map((g) => (
+            {groups.map((g) => (
               <li key={g.id}>
                 <button type="button" className="settings-index-item" onClick={() => openGroup(g.id)}>
                   <g.Icon size={18} aria-hidden="true" />
@@ -80,7 +84,7 @@ export function SettingsPage(props: Props) {
       )}
       {!phone && (
       <nav className="settings-nav" aria-label="Settings">
-        {SETTINGS_GROUPS.map((g) => (
+        {groups.map((g) => (
           <button
             key={g.id}
             type="button"
@@ -103,7 +107,7 @@ export function SettingsPage(props: Props) {
         {group === 'plan' && <BillsSettings {...props} />}
         {/* Store rules still work in the background: changing a purchase's category updates its store's rule */}
         {group === 'categories' && <CategoriesSettings householdId={props.householdId} categories={props.customCategories} onChange={props.onCustomCategoriesChange} />}
-        {group === 'emails' && <EmailSettings householdId={props.householdId} onOpenCards={() => openGroup('cards')} />}
+        {group === 'emails' && <EmailSettings householdId={props.householdId} canSetUp={canSetUp(props.role)} onOpenCards={() => openGroup('cards')} />}
         {group === 'household' && <HouseholdSettings {...props} />}
       </div>
       )}

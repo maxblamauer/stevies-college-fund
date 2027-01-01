@@ -1633,5 +1633,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
 
 /* Settings › Household › People */
 .people-you { color: var(--text-muted); font-weight: 400; }
+/* The role picker above a person's details */
+.people-role-field { margin-bottom: 16px; }
 .invite-link-box { padding: 10px 12px; border-radius: var(--radius-ctl, 8px); background: var(--bg-hover); }
 .invite-link { display: block; font-size: 13px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; user-select: all; }

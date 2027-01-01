@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { asRole, ROLE_HINT, ROLE_LABEL, type MemberRole } from '../../lib/roles';
 import { doc, getDoc, setDoc, addDoc, collection, Timestamp, writeBatch } from 'firebase/firestore';
 import { db, signOutAndForget } from '../../firebase';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
@@ -23,6 +24,7 @@ interface Invite {
   invitedByName: string;
   email: string;
   expiresAt: Date;
+  role: MemberRole;
 }
 
 export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }: Props) {
@@ -53,7 +55,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
           setInviteProblem('This invite has expired. Ask whoever sent it for a new one.');
           return;
         }
-        setInvite({ token, householdId: d.householdId, householdName: d.householdName || 'a household', invitedByName: d.invitedByName || 'Someone', email: d.email, expiresAt });
+        setInvite({ token, householdId: d.householdId, householdName: d.householdName || 'a household', invitedByName: d.invitedByName || 'Someone', email: d.email, expiresAt, role: asRole(d.role) });
       })
       .catch(() => {
         // Permission denied: it's for a different email (or was removed)
@@ -76,6 +78,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
         name: userName,
         joinedAt: Timestamp.now(),
         inviteToken: invite.token,
+        role: invite.role,
       });
       batch.delete(doc(db, 'householdInvites', invite.token));
       await batch.commit();
@@ -247,8 +250,9 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
             {mode === 'invite' && invite && (
               <>
                 <p className="login-subtitle household-subtitle">
-                  {invite.invitedByName} invited {invite.email}. You’ll see and share everything in {invite.householdName}:
-                  its cards, statements, purchases and pay.
+                  {invite.invitedByName} invited {invite.email} to join as {invite.role === 'admin' ? 'an' : 'a'} {ROLE_LABEL[invite.role]}.
+                  You’ll see everything in {invite.householdName}: its cards, statements, purchases and pay.
+                  {' '}{ROLE_HINT[invite.role]}.
                 </p>
                 <div className="household-actions household-actions--single-primary">
                   <button type="button" className="btn btn-save" onClick={() => void acceptInvite()} disabled={loading}>

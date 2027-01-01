@@ -24,10 +24,10 @@ function startAdmin(): void {
 }
 
 /** Signed in, and a member of a household approved in config/access */
-async function requireMember(uid: string | undefined): Promise<string> {
+async function requireMember(uid: string | undefined, opts: { setUp?: boolean } = {}): Promise<string> {
   // Started on first call, not at load: the deploy tool loads this file to read the function list
   startAdmin();
-  return requireApprovedMember(getFirestore(), uid);
+  return requireApprovedMember(getFirestore(), uid, opts);
 }
 
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
@@ -188,7 +188,7 @@ export const readStatement = onCall(
 export const readPaystub = onCall(
   { secrets: [anthropicKey], cors: true, maxInstances: 2, timeoutSeconds: 120 },
   async (request) => {
-    await requireMember(request.auth?.uid);
+    await requireMember(request.auth?.uid, { setUp: true });
     const { fileBase64, mediaType } = readInput(ReadPaystubInput, request.data);
     // Read and answered; the file itself isn't kept anywhere
     const file: Anthropic.ContentBlockParam = mediaType === 'application/pdf'
@@ -388,7 +388,7 @@ function previewKind(data: unknown): EmailKind {
 export const createAlertConnection = onCall(
   { cors: true, maxInstances: 1 },
   async (request) => {
-    const householdId = await requireMember(request.auth?.uid);
+    const householdId = await requireMember(request.auth?.uid, { setUp: true });
     return { key: await createAlertKey(getFirestore(), householdId, request.auth!.uid) };
   },
 );
@@ -397,7 +397,7 @@ export const createAlertConnection = onCall(
 export const removeAlertConnection = onCall(
   { cors: true, maxInstances: 1 },
   async (request) => {
-    const householdId = await requireMember(request.auth?.uid);
+    const householdId = await requireMember(request.auth?.uid, { setUp: true });
     await disconnectAlerts(getFirestore(), householdId);
     return { ok: true };
   },

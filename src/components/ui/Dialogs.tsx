@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Modal, ModalBodyPanel } from './Modal';
 import { DialogContext, type ConfirmOptions } from './dialogContext';
 
@@ -23,8 +23,11 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => setMessage(null), 2600);
   }, []);
 
+  // The same object every render: code that depends on it (App's household loading) mustn't re-run per toast
+  const value = useMemo(() => ({ confirm, notify }), [confirm, notify]);
+
   return (
-    <DialogContext.Provider value={{ confirm, notify }}>
+    <DialogContext.Provider value={value}>
       {children}
       <Modal open={ask !== null} onClose={() => close(false)} title={ask?.title}>
         <ModalBodyPanel>

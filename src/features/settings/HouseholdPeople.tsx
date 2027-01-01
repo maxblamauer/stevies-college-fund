@@ -1,26 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Timestamp, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
 import { RowActions } from '../../components/ui/RowActions';
 import { SectionHead } from '../../components/ui/SectionHead';
 import { INVITE_DAYS, inviteLink, looksLikeEmail, newInviteToken, normalEmail } from '../../lib/invites';
+import { FilterSelect } from '../../components/ui/FilterSelect';
+import { MEMBER_ROLES, ROLE_HINT, ROLE_LABEL, asRole, canManage, canRemove, roleOf, type MemberRole, type Role } from '../../lib/roles';
 import { type SettingsProps } from './shared';
 
-interface Member { id: string; name: string; email: string; joinedAt: Date | null }
-interface PendingInvite { token: string; email: string; expiresAt: Date }
+interface Member { id: string; name: string; email: string; joinedAt: Date | null; role: Role }
+interface PendingInvite { token: string; email: string; expiresAt: Date; role: MemberRole }
+
+const ROLE_OPTIONS = MEMBER_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
 const day = (d: Date) => d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
- * Settings › Household › People: who's in the household, and the invites not yet used. The owner invites
- * someone by email (a link only that Google account can use, for 7 days), removes people and can hand
- * ownership on; everyone else can leave. The security rules enforce all of it (firestore.rules).
+ * Settings › Household › People: who's in the household, their roles, and the invites not yet used.
+ * The owner and admins invite someone by email and role (a link only that Google account can use, for
+ * 7 days), change roles and remove people; only the owner hands ownership on; anyone else can leave.
+ * What each role can do is in lib/roles.ts, and the security rules enforce it (firestore.rules).
  */
-export function HouseholdPeople({ householdId, householdName, userId, userName, ownerId, onOwnerChange, onLeaveHousehold }: SettingsProps) {
+export function HouseholdPeople({ householdId, householdName, userId, userName, ownerId, role, onOwnerChange, onLeaveHousehold }: SettingsProps) {
   const dialogs = useDialogs();
-  const isOwner = ownerId === userId;
+  const isOwner = role === 'owner';
+  const manager = canManage(role);
+  const [inviteRole, setInviteRole] = useState<MemberRole>('member');
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<PendingInvite[]>([]);
   const [managing, setManaging] = useState<Member | null>(null);
@@ -39,19 +46,20 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
       name: (d.get('name') as string) || (d.get('email') as string) || 'Someone',
       email: (d.get('email') as string) || '',
       joinedAt: d.get('joinedAt')?.toDate?.() ?? null,
+      role: roleOf(d.id, ownerId, d.get('role')),
     }));
     // The owner first, then by when they joined
     list.sort((a, b) => (a.id === ownerId ? -1 : b.id === ownerId ? 1 : (a.joinedAt?.getTime() ?? 0) - (b.joinedAt?.getTime() ?? 0)));
     setMembers(list);
     const inv = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
     setInvites(inv.docs
-      .map((d) => ({ token: d.id, email: d.get('email') as string, expiresAt: d.get('expiresAt')?.toDate?.() as Date }))
+      .map((d) => ({ token: d.id, email: d.get('email') as string, expiresAt: d.get('expiresAt')?.toDate?.() as Date, role: asRole(d.get('role')) }))
       .filter((i) => i.expiresAt && i.expiresAt.getTime() > Date.now()));
   }, [householdId, ownerId]);
 
   useEffect(() => { load().catch((err) => console.error('Load people error:', err)); }, [load]);
 
-  const openInvite = () => { setEmail(''); setError(''); setMade(null); setInviting(true); };
+  const openInvite = () => { setEmail(''); setInviteRole('member'); setError(''); setMade(null); setInviting(true); };
 
   const createInvite = async () => {
     const to = normalEmail(email);
@@ -63,10 +71,10 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
       const token = newInviteToken();
       const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000 - 60_000); // a minute inside the rules' limit
       await setDoc(doc(db, 'householdInvites', token), {
-        householdId, householdName, email: to, invitedBy: userId, invitedByName: userName || 'Someone',
+        householdId, householdName, email: to, role: inviteRole, invitedBy: userId, invitedByName: userName || 'Someone',
         createdAt: Timestamp.now(), expiresAt: Timestamp.fromDate(expiresAt),
       });
-      setMade({ token, email: to, expiresAt });
+      setMade({ token, email: to, expiresAt, role: inviteRole });
       void load();
     } catch (err) {
       console.error('Invite error:', err);
@@ -121,14 +129,31 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
     }
   };
 
+  const changeRole = async (m: Member, next: MemberRole) => {
+    if (next === m.role) return;
+    try {
+      await updateDoc(doc(db, 'households', householdId, 'members', m.id), { role: next });
+      setManaging({ ...m, role: next });
+      dialogs.notify(`${m.name} is now ${next === 'admin' ? 'an' : 'a'} ${ROLE_LABEL[next]}`);
+      void load();
+    } catch (err) {
+      console.error('Change role error:', err);
+      dialogs.notify('Couldn’t change their role. Try again.');
+    }
+  };
+
   const makeOwner = async (m: Member) => {
     if (!await dialogs.confirm({
       title: `Make ${m.name} the owner?`,
-      body: `${m.name} will be the one who can invite and remove people and delete the household. You’ll stay in it, but can’t undo this yourself.`,
+      body: `${m.name} will own ${householdName}, and be the only one who can make someone else the owner. You’ll stay in it as an admin, but can’t undo this yourself.`,
       confirmLabel: 'Make owner',
     })) return;
     try {
-      await updateDoc(doc(db, 'households', householdId), { ownerId: m.id });
+      // In one step: they own it, and you stay on as an admin
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'households', householdId), { ownerId: m.id });
+      batch.update(doc(db, 'households', householdId, 'members', userId), { role: 'admin' });
+      await batch.commit();
       onOwnerChange(m.id);
       setManaging(null);
       dialogs.notify(`${m.name} is now the owner`);
@@ -141,23 +166,25 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   const leave = async () => {
     if (!await dialogs.confirm({
       title: `Leave ${householdName}?`,
-      body: 'You won’t be able to see or change anything in it. Its data stays for everyone else. To come back, ask the owner for a new invite.',
+      body: 'You won’t be able to see or change anything in it. Its data stays for everyone else. To come back, ask the owner or an admin for a new invite.',
       confirmLabel: 'Leave', destructive: true,
     })) return;
     setManaging(null);
     await onLeaveHousehold();
   };
 
-  const roleText = (m: Member) => (m.id === ownerId ? 'Owner' : m.joinedAt ? `Joined ${day(m.joinedAt)}` : 'Member');
+  const roleText = (m: Member) => ROLE_LABEL[m.role];
+  /** Whether you get a Manage button on someone: yourself to leave (not the owner), others if you manage people */
+  const canOpen = (m: Member) => (m.id === userId ? !isOwner : manager && m.role !== 'owner');
 
   return (
     <>
       <SectionHead
         title="People"
-        hint={isOwner
-          ? 'Everyone here sees and changes the same cards, statements, purchases and pay. Invite someone by their email: only that Google account can use the link.'
-          : 'Everyone here sees and changes the same cards, statements, purchases and pay. The owner invites and removes people.'}
-        action={isOwner && <button type="button" className="btn btn-sm section-head-action" onClick={openInvite}>Invite someone</button>}
+        hint={manager
+          ? 'Everyone here sees the same cards, statements, purchases and pay. Invite someone by their email: only that Google account can use the link. Their role decides what they can change.'
+          : `Everyone here sees the same cards, statements, purchases and pay. You’re a ${ROLE_LABEL[role]}. ${ROLE_HINT[role]}. The owner and admins invite and remove people.`}
+        action={manager && <button type="button" className="btn btn-sm section-head-action" onClick={openInvite}>Invite someone</button>}
       />
       <div className="table-wrapper">
         <table className="data-table people-table">
@@ -166,14 +193,14 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
           </thead>
           <tbody>
             {members.map((m) => {
-              const canManage = (isOwner && m.id !== userId) || (!isOwner && m.id === userId);
+              const open = canOpen(m);
               return (
                 <tr key={m.id}>
                   <td className="primary-cell"><strong>{m.name}</strong>{m.id === userId && <span className="people-you"> (you)</span>}</td>
                   <td className="meta-cell">{m.email}</td>
                   <td className="meta2-cell">{roleText(m)}</td>
                   <td className="actions-cell">
-                    {canManage && (
+                    {open && (
                       <RowActions title={m.name} actions={[{ label: 'Manage', onSelect: () => setManaging(m) }]}>
                         <button type="button" className="btn btn-xs" onClick={() => setManaging(m)}>Manage</button>
                       </RowActions>
@@ -186,9 +213,9 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
               <tr key={inv.token}>
                 <td className="primary-cell"><strong>{inv.email}</strong></td>
                 <td className="meta-cell">Invited</td>
-                <td className="meta2-cell">Link works until {day(inv.expiresAt)}</td>
+                <td className="meta2-cell">{ROLE_LABEL[inv.role]} · until {day(inv.expiresAt)}</td>
                 <td className="actions-cell">
-                  {isOwner && (
+                  {manager && (
                     <RowActions title={inv.email} actions={[{ label: 'Manage', onSelect: () => setManagingInvite(inv) }]}>
                       <button type="button" className="btn btn-xs" onClick={() => setManagingInvite(inv)}>Manage</button>
                     </RowActions>
@@ -206,7 +233,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
         onClose={() => setInviting(false)}
         title={made ? 'Send this link' : 'Invite someone'}
         description={made
-          ? `Only ${made.email} can use it, signed in with Google. It works once, until ${day(made.expiresAt)}.`
+          ? `Only ${made.email} can use it, signed in with Google, to join as ${made.role === 'admin' ? 'an' : 'a'} ${ROLE_LABEL[made.role]}. It works once, until ${day(made.expiresAt)}.`
           : 'They’ll get a link that only works for this email, signed in with Google, for 7 days.'}
         closeOnBackdropClick={!email}
       >
@@ -226,6 +253,11 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
                 />
                 <span className="hint">The Google account they’ll sign in with.</span>
               </label>
+              <div className="edit-card-field">
+                <span className="edit-card-field-label">Role</span>
+                <FilterSelect value={inviteRole} onChange={(v) => setInviteRole(asRole(v))} options={ROLE_OPTIONS} ariaLabel="Role" />
+                <span className="hint">{ROLE_HINT[inviteRole]}.</span>
+              </div>
             </div>
           )}
         </ModalBodyPanel>
@@ -246,10 +278,23 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
         {error && <p className="login-error edit-card-panel-error">{error}</p>}
       </Modal>
 
-      {/* A person: the owner can hand ownership on or remove them; you can leave */}
-      <Modal open={managing !== null} onClose={() => setManaging(null)} title={managing?.name ?? ''} description={managing ? roleText(managing) : ''}>
+      {/* A person: the owner and admins change their role or remove them, the owner can hand ownership on; you can leave */}
+      <Modal
+        open={managing !== null}
+        onClose={() => setManaging(null)}
+        title={managing?.name ?? ''}
+        description={managing ? `${roleText(managing)}. ${ROLE_HINT[managing.role]}.` : ''}
+      >
         {managing && (
           <ModalBodyPanel>
+            {manager && managing.id !== userId && managing.role !== 'owner' && (
+              <div className="edit-card-panel-fields people-role-field">
+                <div className="edit-card-field">
+                  <span className="edit-card-field-label">Role</span>
+                  <FilterSelect value={managing.role} onChange={(v) => void changeRole(managing, asRole(v))} options={ROLE_OPTIONS} ariaLabel="Role" />
+                </div>
+              </div>
+            )}
             <dl className="modal-facts">
               <div><dt>Email</dt><dd>{managing.email}</dd></div>
               {managing.joinedAt && <div><dt>Joined</dt><dd>{day(managing.joinedAt)}</dd></div>}
@@ -257,10 +302,10 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
           </ModalBodyPanel>
         )}
         <div className="edit-card-panel-actions">
-          {managing && isOwner && <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>}
-          {managing && !isOwner && <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>}
+          {managing && managing.id !== userId && canRemove(role, managing.role) && <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>}
+          {managing && managing.id === userId && <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>}
           <button type="button" className="btn" onClick={() => setManaging(null)}>Close</button>
-          {managing && isOwner && <button type="button" className="btn btn-save" onClick={() => void makeOwner(managing)}>Make owner</button>}
+          {managing && isOwner && managing.id !== userId && <button type="button" className="btn btn-save" onClick={() => void makeOwner(managing)}>Make owner</button>}
         </div>
       </Modal>
 
@@ -269,7 +314,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
         open={managingInvite !== null}
         onClose={() => setManagingInvite(null)}
         title={managingInvite?.email ?? ''}
-        description={managingInvite ? `Invited. The link works once, until ${day(managingInvite.expiresAt)}.` : ''}
+        description={managingInvite ? `Invited as ${managingInvite.role === 'admin' ? 'an' : 'a'} ${ROLE_LABEL[managingInvite.role]}. The link works once, until ${day(managingInvite.expiresAt)}.` : ''}
       >
         {managingInvite && (
           <ModalBodyPanel>

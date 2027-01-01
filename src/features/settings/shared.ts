@@ -1,5 +1,6 @@
 import type { MonthBasis } from '../../lib/spendingMonth';
 import type { CustomCategory } from '../../types';
+import type { Role } from '../../lib/roles';
 
 /** What every Settings group is given by App */
 export interface SettingsProps {
@@ -12,12 +13,14 @@ export interface SettingsProps {
   monthBasis: MonthBasis;
   onMonthBasisChange: (basis: MonthBasis) => Promise<void>;
   householdName: string;
-  /** You, and who owns the household (invites, removing people and deleting it are the owner's) */
+  /** You, who owns the household, and your role in it (lib/roles.ts: what each can do) */
   userId: string;
   userEmail: string;
   ownerId: string;
+  role: Role;
   onOwnerChange: (ownerId: string) => void;
   onLeaveHousehold: () => Promise<void>;
+  onDeleteHousehold: () => Promise<void>;
   customCategories: CustomCategory[];
   onCustomCategoriesChange: (next: CustomCategory[]) => void;
   onLogout: () => void;

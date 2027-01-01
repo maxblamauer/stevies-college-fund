@@ -38,10 +38,10 @@ const join = (db: Firestore, path: string, data: Record<string, unknown>, token 
 };
 const inDays = (days: number) => Timestamp.fromMillis(Date.now() + days * 86_400_000);
 const invite = (email = 'stranger@example.com', days = 7) => ({
-  householdId: HOUSEHOLD, householdName: 'Home', email, invitedBy: 'owner', invitedByName: 'Owner',
+  householdId: HOUSEHOLD, householdName: 'Home', email, role: 'member', invitedBy: 'owner', invitedByName: 'Owner',
   createdAt: Timestamp.now(), expiresAt: inDays(days),
 });
-const putInvite = (token: string, data: ReturnType<typeof invite>) =>
+const putInvite = (token: string, data: Record<string, unknown>) =>
   env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `householdInvites/${token}`), data));
 
 beforeAll(async () => {
@@ -314,8 +314,9 @@ describe('email choices', () => {
     await assertFails(setDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner', emails: { summary: false } }));
   });
 
-  it('other changes to a member still work as before', async () => {
-    await assertSucceeds(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner B' }));
+  it('your own name is yours to change, and no one else’s', async () => {
+    await assertSucceeds(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/partner`), { name: 'Partner B' }));
+    await assertFails(updateDoc(doc(partner(), `households/${HOUSEHOLD}/members/owner`), { name: 'Owner B' }));
   });
 });
 
@@ -355,5 +356,126 @@ describe('paystubs', () => {
     await assertFails(getDoc(doc(stranger(), `households/${HOUSEHOLD}/incomeSources/i1`)));
     await assertFails(getDocs(collection(stranger(), `households/${HOUSEHOLD}/incomeSources`)));
     await assertFails(updateDoc(doc(stranger(), `households/${HOUSEHOLD}/incomeSources/i1`), { paystubs: [] }));
+  });
+});
+
+describe('roles', () => {
+  const admin = () => as('admin', 'admin@example.com');
+  const user = () => as('user', 'user@example.com');
+  const M = (uid: string) => `households/${HOUSEHOLD}/members/${uid}`;
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, M('admin')), { name: 'Admin', role: 'admin' });
+      await setDoc(doc(db, M('user')), { name: 'User', role: 'user' });
+      await setDoc(doc(db, `households/${HOUSEHOLD}/cardProfiles/c1`), { cardLabel: 'Visa' });
+    });
+  });
+
+  it('an admin invites people as admin, member or user, never as owner; a user or member can’t invite', async () => {
+    for (const role of ['admin', 'member', 'user']) {
+      await assertSucceeds(setDoc(doc(admin(), `householdInvites/${TOKEN}-${role}`), { ...invite(), role, invitedBy: 'admin' }));
+    }
+    await assertFails(setDoc(doc(admin(), `householdInvites/${TOKEN}-o`), { ...invite(), role: 'owner', invitedBy: 'admin' }));
+    const { role: _none, ...noRole } = invite();
+    void _none;
+    await assertFails(setDoc(doc(admin(), `householdInvites/${TOKEN}-n`), { ...noRole, invitedBy: 'admin' }));
+    await assertFails(setDoc(doc(user(), `householdInvites/${TOKEN}`), { ...invite(), invitedBy: 'user' }));
+  });
+
+  it('joining gives the invite’s role, and no other', async () => {
+    await putInvite(TOKEN, { ...invite(), role: 'user' });
+    await assertFails(join(stranger(), M('stranger'), { role: 'admin' }));
+    await assertFails(join(stranger(), M('stranger'), {}));
+    await assertSucceeds(join(stranger(), M('stranger'), { role: 'user' }));
+  });
+
+  it('an admin changes anyone’s role but the owner’s; no one changes their own', async () => {
+    await assertFails(updateDoc(doc(user(), M('user')), { role: 'admin' }));
+    await assertFails(updateDoc(doc(user(), M('admin')), { role: 'user' }));
+    await assertSucceeds(updateDoc(doc(admin(), M('partner')), { role: 'user' }));
+    await assertSucceeds(updateDoc(doc(admin(), M('user')), { role: 'admin' }));
+    await assertFails(updateDoc(doc(admin(), M('owner')), { role: 'user' }));
+    await assertFails(updateDoc(doc(admin(), M('partner')), { role: 'owner' }));
+    await assertFails(updateDoc(doc(admin(), M('partner')), { role: 'member', name: 'Renamed' }));
+    await assertFails(updateDoc(doc(partner(), M('partner')), { role: 'admin' }));
+  });
+
+  it('a member or user can’t change anyone’s role', async () => {
+    await assertFails(updateDoc(doc(partner(), M('user')), { role: 'admin' }));
+    await assertFails(updateDoc(doc(as('partner', 'partner@example.com'), M('admin')), { role: 'user' }));
+  });
+
+  it('an admin removes members and users, not the owner or another admin; the owner removes an admin', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), M('admin2')), { role: 'admin' }));
+    await assertSucceeds(deleteDoc(doc(admin(), M('partner'))));
+    await assertSucceeds(deleteDoc(doc(admin(), M('user'))));
+    await assertFails(deleteDoc(doc(admin(), M('owner'))));
+    await assertFails(deleteDoc(doc(admin(), M('admin2'))));
+    await assertSucceeds(deleteDoc(doc(owner(), M('admin2'))));
+  });
+
+  it('an admin can delete the household and then clear everyone out; a member or user can’t', async () => {
+    await assertFails(deleteDoc(doc(partner(), `households/${HOUSEHOLD}`)));
+    await assertFails(deleteDoc(doc(user(), `households/${HOUSEHOLD}`)));
+    await assertFails(deleteDoc(doc(admin(), M('owner'))));
+    await assertSucceeds(deleteDoc(doc(admin(), `households/${HOUSEHOLD}/transactions/t1`)));
+    await assertSucceeds(deleteDoc(doc(admin(), `households/${HOUSEHOLD}`)));
+    for (const uid of ['owner', 'partner', 'user', 'admin']) await assertSucceeds(deleteDoc(doc(admin(), M(uid))));
+  });
+
+  it('an admin cancels invites; a user can’t', async () => {
+    await putInvite(TOKEN, invite());
+    await assertFails(deleteDoc(doc(user(), `householdInvites/${TOKEN}`)));
+    await assertSucceeds(deleteDoc(doc(admin(), `householdInvites/${TOKEN}`)));
+  });
+
+  it('only the owner hands ownership on, and stays on as an admin in the same step', async () => {
+    await assertFails(updateDoc(doc(admin(), `households/${HOUSEHOLD}`), { ownerId: 'admin' }));
+    const db = owner();
+    const batch = writeBatch(db);
+    batch.update(doc(db, `households/${HOUSEHOLD}`), { ownerId: 'partner' });
+    batch.update(doc(db, M('owner')), { role: 'admin' });
+    await assertSucceeds(batch.commit());
+    // Now an admin: can't take it back, and the new owner can't be removed
+    await assertFails(updateDoc(doc(owner(), `households/${HOUSEHOLD}`), { ownerId: 'owner' }));
+    await assertFails(deleteDoc(doc(owner(), M('partner'))));
+  });
+
+  it('a user uses the app: purchases, statements and merchant rules, and what an upload learns about a card', async () => {
+    const db = user();
+    await assertSucceeds(getDoc(doc(db, `households/${HOUSEHOLD}/cardProfiles/c1`)));
+    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/transactions/t2`), { amount: 12 }));
+    await assertSucceeds(updateDoc(doc(db, `households/${HOUSEHOLD}/transactions/t1`), { category: 'Groceries' }));
+    await assertSucceeds(deleteDoc(doc(db, `households/${HOUSEHOLD}/transactions/t2`)));
+    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/statements/s1`), { status: 'in-progress' }));
+    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/categoryMappings/m1`), { merchantPattern: 'costco', category: 'Groceries' }));
+    await assertSucceeds(updateDoc(doc(db, `households/${HOUSEHOLD}/cardProfiles/c1`), { totalsLabels: ['New balance'], 'alertEndings.1234': 'A' }));
+    await assertSucceeds(updateDoc(doc(db, M('user')), { emails: { weekly: true } }));
+  });
+
+  it('a user can’t change settings: cards, income, bills, budgets or the household’s', async () => {
+    const db = user();
+    const H = `households/${HOUSEHOLD}`;
+    await assertFails(updateDoc(doc(db, `${H}/cardProfiles/c1`), { cardLabel: 'Mine' }));
+    await assertFails(setDoc(doc(db, `${H}/cardProfiles/c2`), { cardLabel: 'New' }));
+    await assertFails(deleteDoc(doc(db, `${H}/cardProfiles/c1`)));
+    await assertFails(setDoc(doc(db, `${H}/incomeSources/i1`), { person: 'User', amount: 1 }));
+    await assertFails(setDoc(doc(db, `${H}/fixedExpenses/f1`), { name: 'Rent', amount: 1 }));
+    await assertFails(setDoc(doc(db, `${H}/budgetGoals/b1`), { category: 'Dining', monthlyAmount: 1 }));
+    await assertFails(updateDoc(doc(db, H), { monthBasis: 'paid' }));
+    await assertFails(updateDoc(doc(db, H), { customCategories: [] }));
+  });
+
+  it('a member and an admin change settings', async () => {
+    for (const db of [partner(), admin()]) {
+      await assertSucceeds(updateDoc(doc(db, `households/${HOUSEHOLD}/cardProfiles/c1`), { cardLabel: 'Ours' }));
+      await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/budgetGoals/b1`), { category: 'Dining', monthlyAmount: 100 }));
+      await assertSucceeds(updateDoc(doc(db, `households/${HOUSEHOLD}`), { monthBasis: 'paid' }));
+    }
+  });
+
+  it('nothing outside the known parts of a household can be written, by anyone in it', async () => {
+    await assertFails(setDoc(doc(owner(), `households/${HOUSEHOLD}/somethingElse/x`), { a: 1 }));
   });
 });

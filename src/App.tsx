@@ -16,6 +16,7 @@ import { AccountMenu } from './components/AccountMenu';
 import { PageMenu } from './components/PageMenu';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { forgetPendingInvite, pendingInvite } from './lib/invites';
+import { asRole, roleOf, type MemberRole } from './lib/roles';
 import { TransactionList } from './features/transactions/TransactionList';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { ReviewSheet } from './features/transactions/ReviewSheet';
@@ -59,6 +60,8 @@ function App() {
   const [householdName, setHouseholdName] = useState('');
   /** Who can invite, remove people and delete the household: ownerId once handed on, else the creator */
   const [ownerId, setOwnerId] = useState('');
+  /** Your role on your membership; the owner is the owner whatever it says */
+  const [myRole, setMyRole] = useState<MemberRole>('member');
   /** Shown on the welcome screen once, e.g. after the owner removed you */
   const [setupNotice, setSetupNotice] = useState('');
   const [householdLoading, setHouseholdLoading] = useState(false);
@@ -130,6 +133,7 @@ function App() {
         setHouseholdId(null);
         setHouseholdName('');
         setOwnerId('');
+        setMyRole('member');
         setSetupNotice('');
         setShowMappingOnboarding(false);
       }
@@ -169,6 +173,8 @@ function App() {
           return;
         }
         setHouseholdId(data.householdId);
+        const me = await getDoc(doc(db, 'households', data.householdId, 'members', user.uid)).catch(() => null);
+        setMyRole(asRole(me?.get('role')));
         if (pendingInvite()) {
           forgetPendingInvite();
           dialogs.notify('You’re already in a household. Leave it in Settings › Household to join another.');
@@ -331,6 +337,40 @@ function App() {
     }
   };
 
+  /** Deletes the household and everything in it (the owner or an admin). Order matters for the security
+   *  rules: invites and data while you can still manage it, then the household, then everyone's membership,
+   *  yours last */
+  const deleteHouseholdData = async (uid: string) => {
+    if (!householdId) return;
+    const invites = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
+    await deleteAll(invites.docs.map((d) => d.ref));
+    const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals', 'alertEmails'];
+    for (const sub of subcollections) {
+      const snap = await getDocs(collection(db, 'households', householdId, sub));
+      await deleteAll(snap.docs.map((d) => d.ref));
+    }
+    const members = await getDocs(collection(db, 'households', householdId, 'members'));
+    await deleteDoc(doc(db, 'households', householdId));
+    await deleteAll(members.docs.filter((d) => d.id !== uid).map((d) => d.ref));
+    await deleteDoc(doc(db, 'households', householdId, 'members', uid));
+    await deleteDoc(doc(db, 'users', uid));
+  };
+
+  const handleDeleteHousehold = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    try {
+      await deleteHouseholdData(currentUser.uid);
+      setHouseholdId(null);
+      setHouseholdName('');
+      setSetupNotice('The household has been deleted, with all its data.');
+      setActiveTab('dashboard');
+    } catch (err) {
+      console.error('Delete household error:', err);
+      dialogs.notify('Couldn’t delete the household. Try again.');
+    }
+  };
+
   const handleDeleteAccount = async () => {
     try {
       const currentUser = auth.currentUser;
@@ -340,20 +380,8 @@ function App() {
         // Not the owner: leave, so the household's data stays for everyone else
         await leaveHousehold(currentUser.uid);
       } else if (householdId) {
-        // The owner: the household goes, with everything in it. Order matters for the security rules:
-        // invites and everyone else's membership while still the owner, then the household, then yourself
-        const invites = await getDocs(query(collection(db, 'householdInvites'), where('householdId', '==', householdId)));
-        await deleteAll(invites.docs.map((d) => d.ref));
-        const subcollections = ['transactions', 'statements', 'categoryMappings', 'cardProfiles', 'fixedExpenses', 'incomeSources', 'budgetGoals'];
-        for (const sub of subcollections) {
-          const snap = await getDocs(collection(db, 'households', householdId, sub));
-          await deleteAll(snap.docs.map((d) => d.ref));
-        }
-        const members = await getDocs(collection(db, 'households', householdId, 'members'));
-        await deleteAll(members.docs.filter((d) => d.id !== currentUser.uid).map((d) => d.ref));
-        await deleteDoc(doc(db, 'households', householdId));
-        await deleteDoc(doc(db, 'households', householdId, 'members', currentUser.uid));
-        await deleteDoc(doc(db, 'users', currentUser.uid));
+        // The owner: the household goes, with everything in it
+        await deleteHouseholdData(currentUser.uid);
       }
 
       // Delete the Firebase Auth user (must be last)
@@ -611,8 +639,11 @@ function App() {
             userId={user.uid}
             userEmail={user.email || ''}
             ownerId={ownerId}
-            onOwnerChange={setOwnerId}
+            role={roleOf(user.uid, ownerId, myRole)}
+            // Only the owner hands it on, and stays on as an admin
+            onOwnerChange={(id) => { setOwnerId(id); setMyRole('admin'); }}
             onLeaveHousehold={handleLeaveHousehold}
+            onDeleteHousehold={handleDeleteHousehold}
             onLogout={handleLogout}
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}

@@ -1,6 +1,10 @@
 rules_version = '2';
 // Only people in a household can see or change anything in it.
-// Someone joins only with an invite made for their own verified email, by the household's owner.
+// Someone joins only with an invite made for their own verified email, by the owner or an admin.
+// Roles: the owner (one), then admin, member and user (members' docs hold it; no role means member).
+//   admin:  invites, removes members and users, gives and takes the admin role, can delete the household
+//   member: uses the app and changes its settings
+//   user:   uses the app (statements, purchases) but can't change settings
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -16,6 +20,16 @@ service cloud.firestore {
     function isOwner(hid) {
       return isMember(hid) && exists(householdPath(hid)) && ownerOf(householdDoc(hid).data) == request.auth.uid;
     }
+    function memberPath(hid, uid) { return /databases/$(database)/documents/households/$(hid)/members/$(uid); }
+    function roleOf(hid, uid) {
+      return ownerOf(householdDoc(hid).data) == uid ? 'owner' : get(memberPath(hid, uid)).data.get('role', 'member');
+    }
+    function myRole(hid) { return roleOf(hid, request.auth.uid); }
+    // Invites, removes people, changes roles, deletes the household
+    function isManager(hid) { return isMember(hid) && exists(householdPath(hid)) && myRole(hid) in ['owner', 'admin']; }
+    // Changes the household's settings (everyone but a user)
+    function canSetUp(hid) { return isMember(hid) && exists(householdPath(hid)) && myRole(hid) != 'user'; }
+    function inviteRole(r) { return r in ['admin', 'member', 'user']; }
     // config/access is edited only in the Firebase console. If it is missing, nobody is approved.
     function approvedToCreate() {
       return verified()
@@ -39,14 +53,15 @@ service cloud.firestore {
       allow delete: if isMember(resource.data.householdId);
     }
 
-    // An invite for one email address, made by the owner, good for up to 7 days.
+    // An invite for one email address and role, made by the owner or an admin, good for up to 7 days.
     // Only the person it's for (signed in with that verified email) or the household can read it.
     match /householdInvites/{token} {
       allow get: if (verified() && resource.data.email == myEmail()) || isMember(resource.data.householdId);
       allow list: if isMember(resource.data.householdId);
       allow create: if token.size() >= 20
-                    && isOwner(request.resource.data.householdId)
-                    && request.resource.data.keys().hasOnly(['householdId', 'householdName', 'email', 'invitedBy', 'invitedByName', 'createdAt', 'expiresAt'])
+                    && isManager(request.resource.data.householdId)
+                    && request.resource.data.keys().hasOnly(['householdId', 'householdName', 'email', 'role', 'invitedBy', 'invitedByName', 'createdAt', 'expiresAt'])
+                    && inviteRole(request.resource.data.role)
                     && request.resource.data.invitedBy == request.auth.uid
                     && request.resource.data.email is string
                     && request.resource.data.email == request.resource.data.email.lower()
@@ -55,8 +70,8 @@ service cloud.firestore {
                     && request.resource.data.expiresAt > request.time
                     && request.resource.data.expiresAt <= request.time + duration.value(7, 'd');
       allow update: if false;
-      // The owner cancels it; the person it's for clears it once they've joined
-      allow delete: if isOwner(resource.data.householdId) || (verified() && resource.data.email == myEmail());
+      // The owner or an admin cancels it; the person it's for clears it once they've joined
+      allow delete: if isManager(resource.data.householdId) || (verified() && resource.data.email == myEmail());
     }
 
     match /households/{hid} {
@@ -66,14 +81,14 @@ service cloud.firestore {
       allow create: if approvedToCreate()
                     && request.resource.data.createdBy == request.auth.uid
                     && !('ownerId' in request.resource.data);
-      // Members keep the household's settings; only the owner can hand ownership on, and only to a member
-      allow update: if isMember(hid)
+      // Everyone but a user keeps the household's settings; only the owner can hand ownership on, and only to a member
+      allow update: if canSetUp(hid)
                     && request.resource.data.createdBy == resource.data.createdBy
                     && (ownerOf(request.resource.data) == ownerOf(resource.data)
                         || (ownerOf(resource.data) == request.auth.uid
                             && exists(/databases/$(database)/documents/households/$(hid)/members/$(request.resource.data.ownerId))));
-      // Only the owner can delete the household (it removes everyone's data)
-      allow delete: if isOwner(hid)
+      // Only the owner or an admin can delete the household (it removes everyone's data)
+      allow delete: if isManager(hid)
                     || (signedIn() && !isMember(hid) && resource.data.createdBy == request.auth.uid && !('ownerId' in resource.data));
 
       match /members/{memberId} {
@@ -83,26 +98,44 @@ service cloud.firestore {
                       && ((householdDoc(hid).data.createdBy == request.auth.uid && !('ownerId' in householdDoc(hid).data))
                           || (verified()
                               && request.resource.data.inviteToken is string
+                              // The role the invite was made for
+                              && request.resource.data.get('role', 'member') == get(invitePath(request.resource.data.inviteToken)).data.get('role', 'member')
                               && exists(invitePath(request.resource.data.inviteToken))
                               && get(invitePath(request.resource.data.inviteToken)).data.householdId == hid
                               && get(invitePath(request.resource.data.inviteToken)).data.email == myEmail()
                               && get(invitePath(request.resource.data.inviteToken)).data.expiresAt > request.time
                               // Used up in the same step, so it works once
                               && !existsAfter(invitePath(request.resource.data.inviteToken))));
-        // Which emails someone gets is theirs alone to change
+        // Your own name and emails are yours to change, but not your role.
+        // The owner and admins change anyone's role but the owner's.
         allow update: if isMember(hid)
-                      && (request.auth.uid == memberId
-                          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['emails']));
-        // You can leave (the owner only once the household itself is gone); only the owner can remove someone else
+                      && ((request.auth.uid == memberId
+                           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'inviteToken']))
+                          || (isManager(hid)
+                              // After the write: the owner handing it on stays on as an admin in the same step
+                              && ownerOf(getAfter(householdPath(hid)).data) != memberId
+                              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+                              && inviteRole(request.resource.data.role)));
+        // You can leave (the owner only once the household is gone). The owner removes anyone else;
+        // an admin removes members and users. Once the household is deleted, its people can be cleared away.
         allow delete: if isMember(hid)
                       && ((request.auth.uid == memberId
                            && (!exists(householdPath(hid)) || ownerOf(householdDoc(hid).data) != memberId))
-                          || (isOwner(hid) && memberId != request.auth.uid));
+                          || !exists(householdPath(hid))
+                          || (memberId != request.auth.uid
+                              && ownerOf(householdDoc(hid).data) != memberId
+                              && (isOwner(hid) || (isManager(hid) && resource.data.get('role', 'member') != 'admin'))));
       }
 
-      // Everything else (transactions, statements, budgets, income...): members only
+      // Using the app: purchases, statements and merchant rules. Everyone in the household.
       match /{sub}/{docId} {
-        allow read, write: if sub != 'members' && isMember(hid);
+        allow read: if sub != 'members' && isMember(hid);
+        allow write: if sub in ['transactions', 'statements', 'categoryMappings', 'alertEmails'] && isMember(hid);
+        // Settings: cards, income, bills and budgets. Everyone but a user.
+        allow write: if sub in ['cardProfiles', 'incomeSources', 'fixedExpenses', 'budgetGoals'] && canSetUp(hid);
+        // A statement upload remembers the card's totals wording and cardholder endings, whoever uploads it
+        allow update: if sub == 'cardProfiles' && isMember(hid)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalsLabels', 'alertEndings']);
       }
     }
   }

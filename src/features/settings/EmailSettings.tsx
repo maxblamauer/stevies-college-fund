@@ -47,7 +47,7 @@ const firstName = (m: Member) => (m.name || 'Someone').split(' ')[0];
  * Settings › Emails: each person picks their own. You see who gets each one, and change only yours
  * (the database rules enforce that too).
  */
-export function EmailSettings({ householdId, onOpenCards }: { householdId: string; onOpenCards: () => void }) {
+export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { householdId: string; canSetUp?: boolean; onOpenCards: () => void }) {
   const me = auth.currentUser?.uid;
   const dialogs = useDialogs();
   const [test, setTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'error'; message?: string }>({ state: 'idle' });
@@ -144,6 +144,8 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
                     inputMode="numeric"
                     value={amountText}
                     onChange={(ev) => setAmountText(ev.target.value)}
+                    // The amount is the household's: a user (lib/roles.ts) can't change it
+                    readOnly={!canSetUp}
                     onBlur={saveAmount}
                     onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }}
                     aria-label="Large purchase amount"
@@ -177,7 +179,9 @@ export function EmailSettings({ householdId, onOpenCards }: { householdId: strin
           <h3 className="email-section-title">{sec.title}</h3>
           {sec.needsAlerts && !household.alertsConnected ? (
             <p className="hint email-section-off">
-              Connect card alerts in <a href="#settings/cards" onClick={(ev) => { ev.preventDefault(); onOpenCards(); }}>Cards</a> to get these.
+              {canSetUp
+                ? <>Connect card alerts in <a href="#settings/cards" onClick={(ev) => { ev.preventDefault(); onOpenCards(); }}>Cards</a> to get these.</>
+                : 'These come once card alerts are connected, in Settings › Cards. Ask an admin.'}
             </p>
           ) : (
             <div className="table-wrapper">
