@@ -14,6 +14,7 @@ import { StevieLoader } from './components/ui/StevieLoader';
 import { useTheme } from './hooks/useTheme';
 import { AccountMenu } from './components/AccountMenu';
 import { PageMenu } from './components/PageMenu';
+import { useMediaQuery } from './hooks/useMediaQuery';
 import { TransactionList } from './features/transactions/TransactionList';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { ReviewSheet } from './features/transactions/ReviewSheet';
@@ -44,6 +45,7 @@ const TABS: { id: Exclude<Tab, 'settings'>; label: string; Icon: typeof LayoutDa
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
+  const phone = useMediaQuery('(max-width: 640px)');
   const [authLoading, setAuthLoading] = useState(true);
   const [householdError, setHouseholdError] = useState(false);
   const [txnFocus, setTxnFocus] = useState<TxnFocus | null>(null);
@@ -403,30 +405,41 @@ function App() {
     );
   }
 
+  const brand = (
+    <>
+      <div className="stevie-mood-anchor">
+        <div className="stevie-mood-btn stevie-mood-btn--good">
+          <div className="stevie-logo-clip stevie-logo-clip-sm" aria-hidden>
+            <img src={stevieMoodGood} alt="" />
+          </div>
+        </div>
+      </div>
+      <h1>{householdName}</h1>
+    </>
+  );
+
   return (
     <div className="app">
       <header className="app-header">
-        {/* Stevie and the household's name: back to the Dashboard, like a site's logo */}
-        <a
-          className="app-header-brand app-home"
-          href={window.location.pathname}
-          aria-label={`${householdName}: Dashboard`}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-            e.preventDefault();
-            goToTab('dashboard');
-            window.scrollTo({ top: 0 });
-          }}
-        >
-          <div className="stevie-mood-anchor">
-            <div className="stevie-mood-btn stevie-mood-btn--good">
-              <div className="stevie-logo-clip stevie-logo-clip-sm" aria-hidden>
-                <img src={stevieMoodGood} alt="" />
-              </div>
-            </div>
-          </div>
-          <h1>{householdName}</h1>
-        </a>
+        {/* Stevie and the household's name. On phones a tap goes to the Dashboard, like a site's logo; wide
+            screens have the Dashboard tab beside it, so there it's just the name */}
+        {phone ? (
+          <a
+            className="app-header-brand app-home"
+            href={window.location.pathname}
+            aria-label={`${householdName}: Dashboard`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              goToTab('dashboard');
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            {brand}
+          </a>
+        ) : (
+          <div className="app-header-brand">{brand}</div>
+        )}
         {/* Phones: the page you're on, opening the list of pages (wide screens have the tabs below) */}
         <PageMenu
           currentId={activeTab}

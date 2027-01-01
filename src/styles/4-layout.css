@@ -459,6 +459,9 @@
 .app-home { color: inherit; text-decoration: none; border-radius: var(--radius); cursor: pointer; }
 .app-home:focus-visible { outline: 2px solid var(--primary, var(--accent)); outline-offset: 4px; }
 .app-home:hover h1 { opacity: 0.8; }
+/* Wide screens: the brand is just the name (the Dashboard tab is beside it), so nothing reacts to the pointer */
+.app-header-brand:not(.app-home) { cursor: default; }
+.app-header-brand:not(.app-home) .stevie-mood-btn:hover { transform: none; }
 
 /* ===== Transactions: day headings and "Show more" ===== */
 .txn-day-row { display: none; } /* desktop has the Date column */
