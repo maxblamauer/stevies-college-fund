@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { collection, getDoc, getDocs, deleteDoc, doc, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '../../firebase';
+import { alertEndpoint, db, functions } from '../../firebase';
 import { useDropzone } from 'react-dropzone';
 import { parseStatement, extractText } from '../../lib/parser';
 import { extractMerchantPattern } from '../../lib/categorize';
@@ -15,8 +15,6 @@ import { summaryErrorText, type SettingsProps } from './shared';
 import { RowActions } from '../../components/ui/RowActions';
 import { SectionHead } from '../../components/ui/SectionHead';
 
-/** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert) */
-const ALERT_ENDPOINT = 'https://us-central1-spending-tracker-f1ea5.cloudfunctions.net/ingestAlert';
 
 interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
 
@@ -71,7 +69,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     try {
       const call = httpsCallable<void, { key: string }>(functions, 'createAlertConnection');
       const { data } = await call();
-      const script = alertScriptTemplate.replace('__ENDPOINT__', ALERT_ENDPOINT).replace('__KEY__', data.key);
+      const script = alertScriptTemplate.replace('__ENDPOINT__', alertEndpoint).replace('__KEY__', data.key);
       setAlertSetup((a) => (a.open ? { open: true, script } : a));
       loadAlertStatus();
       dialogs.notify('Script made. Copy it into Apps Script');

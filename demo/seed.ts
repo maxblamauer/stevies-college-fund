@@ -55,21 +55,21 @@ interface Shop {
 
 // Everyday places, paid in person
 const EVERYDAY: Shop[] = [
-  { d: 'LOBLAWS #1042 TORONTO ON', cat: 'Groceries', lo: 48, hi: 210, perMonth: 3.2, amex: 0.5, pattern: 'LOBLAWS' },
+  { d: 'LOBLAWS #1042', cat: 'Groceries', lo: 48, hi: 210, perMonth: 3.2, amex: 0.5, pattern: 'LOBLAWS' },
   { d: "NOFRILLS DAVE'S #3511", cat: 'Groceries', lo: 32, hi: 125, perMonth: 2.4, pattern: 'NOFRILLS' },
-  { d: 'FARM BOY #27 TORONTO', cat: 'Groceries', lo: 22, hi: 85, perMonth: 1.5, amex: 0.5, pattern: 'FARM BOY' },
+  { d: 'FARM BOY #27', cat: 'Groceries', lo: 22, hi: 85, perMonth: 1.5, amex: 0.5, pattern: 'FARM BOY' },
   { d: 'LCBO/RAO #0217', cat: 'Alcohol & Liquor', lo: 18, hi: 72, perMonth: 1.3, pattern: 'LCBO' },
   { d: 'SHELL C02154', cat: 'Gas & Fuel', lo: 48, hi: 88, perMonth: 2.2, pattern: 'SHELL' },
   { d: 'PETRO-CANADA 74412', cat: 'Gas & Fuel', lo: 45, hi: 82, perMonth: 0.7, pattern: 'PETRO-CANADA' },
-  { d: 'PRESTO AUTOLOAD', cat: 'Rides & Transit', lo: 40, hi: 40, perMonth: 1, who: SAM, pattern: 'PRESTO' },
+  { d: 'TRANSIT PASS RELOAD', cat: 'Rides & Transit', lo: 45, hi: 45, perMonth: 1, who: SAM, pattern: 'TRANSIT PASS' },
   { d: 'UBER *TRIP', cat: 'Rides & Transit', lo: 11, hi: 38, perMonth: 1.2, amex: 0.5, pattern: 'UBER *TRIP' },
-  { d: 'GREEN P PARKING 203', cat: 'Rides & Transit', lo: 4, hi: 16, perMonth: 0.8, pattern: 'GREEN P' },
+  { d: 'IMPARK 00412', cat: 'Rides & Transit', lo: 4, hi: 16, perMonth: 0.8, pattern: 'IMPARK' },
   { d: 'UBER *EATS', cat: 'Restaurants & Dining', lo: 26, hi: 68, perMonth: 1.6, amex: 0.6, pattern: 'UBER *EATS' },
-  { d: 'PIZZERIA LIBRETTO', cat: 'Restaurants & Dining', lo: 42, hi: 118, perMonth: 0.7, amex: 0.7 },
-  { d: 'PAI NORTHERN THAI', cat: 'Restaurants & Dining', lo: 38, hi: 96, perMonth: 0.5, amex: 0.7 },
+  { d: 'BOSTON PIZZA #211', cat: 'Restaurants & Dining', lo: 42, hi: 118, perMonth: 0.7, amex: 0.7 },
+  { d: 'PHO HOA #5', cat: 'Restaurants & Dining', lo: 38, hi: 96, perMonth: 0.5, amex: 0.7 },
   { d: 'FRESHII #112', cat: 'Restaurants & Dining', lo: 13, hi: 19, perMonth: 1.4, who: SAM },
   { d: 'TIM HORTONS #2231', cat: 'Coffee shops', lo: 2.5, hi: 14, perMonth: 4.5, pattern: 'TIM HORTONS' },
-  { d: 'BALZACS COFFEE', cat: 'Coffee shops', lo: 4.5, hi: 16, perMonth: 2, amex: 0.5 },
+  { d: 'SECOND CUP #9107', cat: 'Coffee shops', lo: 4.5, hi: 16, perMonth: 2, amex: 0.5 },
   { d: '7-ELEVEN #33217', cat: 'Convenience Store', lo: 3, hi: 18, perMonth: 0.7, pattern: '7-ELEVEN' },
   { d: 'SHOPPERS DRUG MART #0812', cat: 'Health', lo: 9, hi: 68, perMonth: 1.5, pattern: 'SHOPPERS DRUG MART' },
   { d: 'REXALL #7314', cat: 'Health', lo: 8, hi: 40, perMonth: 0.4, pattern: 'REXALL' },
@@ -135,9 +135,9 @@ interface OneOff { md: string; d: string; cat: string; amount: number; card: 'bm
 const ONE_OFFS: OneOff[] = [
   { md: '03-10', d: 'PORTER AIRLINES', cat: 'Travel', amount: 348.6, card: 'amex', who: ALEX, tags: ['Work travel'], note: 'Ottawa conference. Expensed.', reimbursed: true },
   { md: '03-11', d: 'MARRIOTT OTTAWA', cat: 'Travel', amount: 412.88, card: 'amex', who: ALEX, tags: ['Work travel'], note: 'Two nights. Expensed.', reimbursed: true },
-  { md: '04-12', d: 'SP * MINI MIOCHE', cat: 'Kids & Childcare', amount: 84, card: 'bmo', who: SAM, tags: ["Stevie's birthday"] },
-  { md: '04-12', d: 'PARTY CITY #112', cat: 'Kids & Childcare', amount: 46.3, card: 'bmo', who: SAM, tags: ["Stevie's birthday"] },
-  { md: '04-13', d: 'BONJOUR BREAD BAKERY', cat: 'Kids & Childcare', amount: 58, card: 'bmo', who: ALEX, tags: ["Stevie's birthday"], note: 'The cake' },
+  { md: '04-12', d: 'SP * MINI MIOCHE', cat: 'Kids & Childcare', amount: 84, card: 'bmo', who: SAM, tags: ['Birthday party'] },
+  { md: '04-12', d: 'PARTY CITY #112', cat: 'Kids & Childcare', amount: 46.3, card: 'bmo', who: SAM, tags: ['Birthday party'] },
+  { md: '04-13', d: 'BONJOUR BREAD BAKERY', cat: 'Kids & Childcare', amount: 58, card: 'bmo', who: ALEX, tags: ['Birthday party'], note: 'The cake' },
   { md: '07-17', d: 'AIRBNB * HMQ4K2XZ', cat: 'Travel', amount: 1184.4, card: 'amex', who: ALEX, tags: ['Cottage trip'], note: 'Three nights near Huntsville' },
   { md: '07-17', d: 'FOODLAND HUNTSVILLE', cat: 'Groceries', amount: 142.67, card: 'bmo', who: SAM, tags: ['Cottage trip'] },
   { md: '07-17', d: 'LCBO/RAO #0431 HUNTSVILLE', cat: 'Alcohol & Liquor', amount: 86.15, card: 'bmo', who: ALEX, tags: ['Cottage trip'] },
@@ -202,28 +202,28 @@ export function seed(): [string, Record<string, unknown>][] {
 
   // Bills not on a card. Rent goes up each September; the car is paid off; daycare ends when school starts
   put(`${H}/fixedExpenses/rent`, {
-    label: 'Rent', amount: 2350, category: 'Housing', frequency: 'monthly', startDate: `${Y - 4}-09-01`,
-    earlier: [{ until: `${Y - 2}-08`, amount: 2180 }, { until: `${Y - 1}-08`, amount: 2250 }],
+    label: 'Rent', amount: 2285, category: 'Housing', frequency: 'monthly', startDate: `${Y - 4}-09-01`,
+    earlier: [{ until: `${Y - 2}-08`, amount: 2140 }, { until: `${Y - 1}-08`, amount: 2210 }],
   });
-  put(`${H}/fixedExpenses/tenant`, { label: 'Tenant insurance', amount: 28, category: 'Housing', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
-  put(`${H}/fixedExpenses/hydro`, { label: 'Toronto Hydro', amount: 110, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01`, earlier: [{ until: `${Y - 1}-04`, amount: 96 }] });
-  put(`${H}/fixedExpenses/enbridge`, { label: 'Enbridge Gas', amount: 85, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
-  put(`${H}/fixedExpenses/internet`, { label: 'Internet', amount: 75, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
-  put(`${H}/fixedExpenses/insurance`, { label: 'Car insurance', amount: 185, category: 'Auto & Maintenance', frequency: 'monthly', startDate: `${Y - 5}-05-01`, earlier: [{ until: mk(-1), amount: 172 }] });
-  put(`${H}/fixedExpenses/carloan`, { label: 'Car loan', amount: 415, category: 'Auto & Maintenance', frequency: 'monthly', startDate: `${Y - 5}-05-01`, endDate: lastDayOf(mk(-3)) });
-  put(`${H}/fixedExpenses/daycare`, { label: 'Daycare', amount: 460, category: 'Kids & Childcare', frequency: 'monthly', startDate: `${Y - 2}-09-01`, endDate: lastDayOf(mk(8)) });
-  put(`${H}/fixedExpenses/swim`, { label: 'Swim lessons', amount: 96, category: 'Kids & Childcare', frequency: 'monthly', startDate: `${mk(1)}-01` });
+  put(`${H}/fixedExpenses/tenant`, { label: 'Tenant insurance', amount: 31, category: 'Housing', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
+  put(`${H}/fixedExpenses/hydro`, { label: 'Hydro', amount: 104, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01`, earlier: [{ until: `${Y - 1}-04`, amount: 92 }] });
+  put(`${H}/fixedExpenses/enbridge`, { label: 'Gas heating', amount: 79, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
+  put(`${H}/fixedExpenses/internet`, { label: 'Internet', amount: 68, category: 'Utilities', frequency: 'monthly', startDate: `${Y - 4}-09-01` });
+  put(`${H}/fixedExpenses/insurance`, { label: 'Car insurance', amount: 166, category: 'Auto & Maintenance', frequency: 'monthly', startDate: `${Y - 5}-05-01`, earlier: [{ until: mk(-1), amount: 157 }] });
+  put(`${H}/fixedExpenses/carloan`, { label: 'Car loan', amount: 389, category: 'Auto & Maintenance', frequency: 'monthly', startDate: `${Y - 5}-05-01`, endDate: lastDayOf(mk(-3)) });
+  put(`${H}/fixedExpenses/daycare`, { label: 'Daycare', amount: 435, category: 'Kids & Childcare', frequency: 'monthly', startDate: `${Y - 2}-09-01`, endDate: lastDayOf(mk(8)) });
+  put(`${H}/fixedExpenses/swim`, { label: 'Swim lessons', amount: 88, category: 'Kids & Childcare', frequency: 'monthly', startDate: `${mk(1)}-01` });
 
   // Alex: paystubs, with a raise coming. Sam: typed amounts, with an earlier one before a raise.
-  const stub = demoPaystub(today, 85_000);
-  const raise: IncomeChange = { id: 'demo-raise', kind: 'raise', date: iso(addDays(new Date(`${stub.payDate}T00:00`), 14 * 5)), salary: 91_000, role: 'Operations manager', createdBy: 'demo-user' };
+  const stub = demoPaystub(today, 78_500);
+  const raise: IncomeChange = { id: 'demo-raise', kind: 'raise', date: iso(addDays(new Date(`${stub.payDate}T00:00`), 14 * 5)), salary: 83_000, role: 'Operations manager', createdBy: 'demo-user' };
   put(`${H}/incomeSources/alex`, {
-    person: ALEX, amount: 4800, job: { employer: 'Northwind Logistics', role: 'Operations lead', frequency: 'biweekly', salary: 85_000 },
+    person: ALEX, amount: 4400, job: { employer: 'Northwind Logistics', role: 'Operations lead', frequency: 'biweekly', salary: 78_500 },
     since: `${Y - 2}-01-01`, paystubs: [stub], changes: [raise],
   });
   put(`${H}/incomeSources/sam`, {
-    person: SAM, amount: 3900, since: `${Y - 2}-01-01`, job: { employer: 'Harbourfront Dental', role: 'Dental hygienist' },
-    earlier: [{ until: `${Y - 1}-05`, amount: 3650, job: { employer: 'Harbourfront Dental', role: 'Dental hygienist' } }],
+    person: SAM, amount: 4150, since: `${Y - 2}-01-01`, job: { employer: 'Harbourfront Dental', role: 'Dental hygienist' },
+    earlier: [{ until: `${Y - 1}-05`, amount: 3870, job: { employer: 'Harbourfront Dental', role: 'Dental hygienist' } }],
   });
 
   for (const [cat, amt] of [['Groceries', 900], ['Food & Dining', 300], ['Shopping', 450], ['Pets', 100], ['Kids & Childcare', 120], ['Subscriptions', 75]] as const) {

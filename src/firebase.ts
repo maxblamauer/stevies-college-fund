@@ -29,6 +29,9 @@ export const db = initializeFirestore(app, {
   ...(isSafari ? { experimentalForceLongPolling: true } : {}),
 });
 export const functions = getFunctions(app);
+/** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert). Here, not in Cards, so the
+ * demo's stand-in for this file (demo/fakeFirebase.ts) carries no address of the real project. */
+export const alertEndpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/ingestAlert`;
 
 /**
  * Sign out, and erase this device's copy of the household's data (statements, income, paystubs), so
