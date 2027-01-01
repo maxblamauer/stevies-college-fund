@@ -143,7 +143,24 @@ function applyFields(target: Data, fields: Data) {
     } else obj[last] = value;
   }
 }
+/**
+ * Sharing is off in the demo: no invites, role changes, removing or leaving, handing on or deleting the
+ * household, or deleting an account. The app says so before it gets here (src/lib/demo.ts); this refuses
+ * them anyway, as the real security rules would refuse anything not allowed.
+ */
+function sharingOff(path: string, fields: Data | null) {
+  const refused = path.startsWith('householdInvites/')
+    || (path.startsWith('users/') && fields === null)
+    || (/^households\/[^/]+$/.test(path) && (fields === null || 'ownerId' in fields))
+    || (/^households\/[^/]+\/members\/[^/]+$/.test(path) && (fields === null || 'role' in fields));
+  if (refused) throw Object.assign(new Error('demo: sharing is turned off'), { code: 'permission-denied' });
+}
+function remove(ref: DocumentReference) {
+  sharingOff(ref.path, null);
+  store.delete(ref.path);
+}
 function write(ref: DocumentReference, fields: Data, mode: 'set' | 'merge' | 'update') {
+  sharingOff(ref.path, fields);
   const existing = store.get(ref.path);
   if (mode === 'update' && !existing) throw new Error(`demo: no document at ${ref.path}`);
   const next = mode === 'set' ? {} : { ...(existing ?? {}) };
@@ -155,7 +172,7 @@ export async function setDoc(ref: DocumentReference, data: Data, opts?: { merge?
   write(ref, data, opts?.merge ? 'merge' : 'set'); changed();
 }
 export async function updateDoc(ref: DocumentReference, data: Data) { write(ref, data, 'update'); changed(); }
-export async function deleteDoc(ref: DocumentReference) { store.delete(ref.path); changed(); }
+export async function deleteDoc(ref: DocumentReference) { remove(ref); changed(); }
 export async function addDoc(col: CollectionReference, data: Data) {
   const ref = doc(col); write(ref, data, 'set'); changed(); return ref;
 }
@@ -163,10 +180,11 @@ export type WriteBatch = ReturnType<typeof writeBatch>;
 export function writeBatch(...args: [Firestore?]) {
   void args;
   const ops: (() => void)[] = [];
+  // Checked when added, so a refused batch changes nothing
   const batch = {
-    set(ref: DocumentReference, data: Data, opts?: { merge?: boolean }) { ops.push(() => write(ref, data, opts?.merge ? 'merge' : 'set')); return batch; },
-    update(ref: DocumentReference, data: Data) { ops.push(() => write(ref, data, 'update')); return batch; },
-    delete(ref: DocumentReference) { ops.push(() => store.delete(ref.path)); return batch; },
+    set(ref: DocumentReference, data: Data, opts?: { merge?: boolean }) { sharingOff(ref.path, data); ops.push(() => write(ref, data, opts?.merge ? 'merge' : 'set')); return batch; },
+    update(ref: DocumentReference, data: Data) { sharingOff(ref.path, data); ops.push(() => write(ref, data, 'update')); return batch; },
+    delete(ref: DocumentReference) { sharingOff(ref.path, null); ops.push(() => remove(ref)); return batch; },
     async commit() { ops.forEach((op) => op()); changed(); },
   };
   return batch;

@@ -1,4 +1,5 @@
 /** Demo mode only: someone already signed in, so the app opens straight onto the demo household. */
+import avatar from './avatar.svg';
 type Listener = (user: DemoUser | null) => void;
 interface DemoUser { uid: string; displayName: string; email: string; emailVerified: boolean; photoURL: string | null; delete(): Promise<void> }
 
@@ -7,8 +8,8 @@ const user: DemoUser = {
   displayName: 'Alex Morgan',
   email: 'alex@example.com',
   emailVerified: true,
-  // No Google photo, so the header shows initials (a real account shows its Google photo)
-  photoURL: null,
+  // A drawn picture in place of a Google photo (a real account shows its own)
+  photoURL: avatar,
   delete: async () => undefined,
 };
 let current: DemoUser | null = user;

@@ -11,29 +11,26 @@ const rand = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = <T>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-// [description, category, low, high, visits per month]
+// [description, category, low, high, visits per month]. Online shops, as a card statement shows them ("SP * <store>")
 const MERCHANTS: [string, string, number, number, number][] = [
-  ['LOBLAWS #1032 TORONTO ON', 'Groceries', 40, 190, 4],
-  ['METRO 512 TORONTO ON', 'Groceries', 20, 110, 3],
-  ['FARM BOY #18 TORONTO ON', 'Groceries', 15, 80, 2],
-  ['SHELL C04512 TORONTO ON', 'Gas & Fuel', 45, 85, 3],
-  ['UBER CANADA/UBERTRIP', 'Rides & Transit', 12, 38, 2],
-  ['PRESTO AUTL', 'Rides & Transit', 20, 40, 1],
-  ['TIM HORTONS #2231', 'Restaurants & Dining', 4, 14, 5],
-  ['PIZZERIA LIBRETTO', 'Restaurants & Dining', 40, 110, 1],
-  ['SUSHI KAJI ETOBICOKE', 'Restaurants & Dining', 60, 160, 0.6],
-  ['AMAZON.CA*2K4LP0', 'Shopping - Online', 18, 140, 3],
-  ['WINNERS #233', 'Shopping - Clothing', 25, 120, 0.8],
-  ['CANADIAN TIRE #145', 'Shopping - Home', 15, 160, 1],
-  ['IKEA ETOBICOKE', 'Shopping - Home', 40, 300, 0.3],
-  ['SHOPPERS DRUG MART #870', 'Health', 10, 70, 2],
-  ['LCBO/RAO #0217', 'Alcohol & Liquor', 20, 75, 2],
-  ['NETFLIX.COM', 'Subscriptions', 20.99, 20.99, 1],
-  ['SPOTIFY P1A2B3', 'Subscriptions', 12.99, 12.99, 1],
-  ['ROGERS ******4421', 'Utilities', 95, 95, 1],
-  ['PET VALU #312', 'Pets', 30, 90, 1],
-  ['CINEPLEX #9103', 'Entertainment', 25, 60, 0.5],
-  ['CIRCLE K 6621', 'Convenience Store', 4, 18, 1.5],
+  ['SP * DEATH WISH COFFEE', 'Groceries', 22, 60, 2],
+  ['SP * GRAZA', 'Groceries', 18, 45, 1.5],
+  ['SP * OLIPOP', 'Groceries', 30, 48, 1.5],
+  ['SP * FISHWIFE', 'Groceries', 24, 70, 1],
+  ['SP * OMSOM', 'Groceries', 20, 55, 1],
+  ['SP * BRIGHTLAND', 'Groceries', 38, 95, 0.6],
+  ['SP * GYMSHARK', 'Shopping - Clothing', 40, 140, 0.8],
+  ['SP * ALLBIRDS', 'Shopping - Clothing', 110, 180, 0.5],
+  ['SP * KOTN', 'Shopping - Clothing', 45, 160, 0.6],
+  ['SP * FRANK AND OAK', 'Shopping - Clothing', 60, 220, 0.5],
+  ['SP * SKIMS', 'Shopping - Clothing', 38, 120, 0.6],
+  ['SP * BOMBAS', 'Shopping - Clothing', 18, 60, 0.7],
+  ['SP * PEACE COLLECTIVE', 'Shopping - Clothing', 40, 90, 0.4],
+  ['SP * BROOKLINEN', 'Shopping - Home', 90, 320, 0.3],
+  ['SP * RUGGABLE', 'Shopping - Home', 150, 450, 0.15],
+  ['SP * RIDGE WALLET', 'Shopping - General', 95, 160, 0.15],
+  ['SP * KYLIE COSMETICS', 'Health', 25, 80, 1],
+  ['SP * WILD ONE', 'Pets', 25, 90, 0.8],
 ];
 const PEOPLE = ['Alex Morgan', 'Sam Lee'];
 
@@ -61,11 +58,11 @@ export function seed(): [string, Record<string, unknown>][] {
   put(`${H}/fixedExpenses/insurance`, { label: 'Car insurance', amount: 185, category: 'Auto & Maintenance', frequency: 'monthly', startDate: '2025-01-01' });
   put(`${H}/incomeSources/alex`, { person: 'Alex Morgan', amount: 4800, paystubs: [demoPaystub(iso(new Date()), 85_000)] });
   put(`${H}/incomeSources/sam`, { person: 'Sam Lee', amount: 3900 });
-  for (const [cat, amt] of [['Groceries', 900], ['Restaurants & Dining', 350], ['Shopping', 400], ['Gas & Fuel', 220]] as const) {
+  for (const [cat, amt] of [['Groceries', 350], ['Shopping', 600], ['Health', 60], ['Pets', 60]] as const) {
     put(`${H}/budgetGoals/${cat.replace(/\W/g, '')}`, { category: cat, monthlyAmount: amt });
   }
   for (const [d, cat] of MERCHANTS.map((m) => [m[0], m[1]])) {
-    put(`${H}/categoryMappings/${d.replace(/\W/g, '').slice(0, 20)}`, { merchantPattern: d.split(/[#*0-9]/)[0].trim(), category: cat });
+    put(`${H}/categoryMappings/${d.replace(/\W/g, '').slice(0, 20)}`, { merchantPattern: d.replace(/^SP \* /, '').split(/[#*0-9]/)[0].trim(), category: cat });
   }
 
   // BMO: statements close on the 20th; Amex on the 5th. Jan 2026 to now, then one open cycle each.
@@ -96,8 +93,8 @@ export function seed(): [string, Record<string, unknown>][] {
     }
     if (!open && rand() > 0.7) {
       put(`${H}/transactions/t${++n}`, {
-        statementId: id, transDate: iso(end), postingDate: iso(end), description: 'AMAZON.CA REFUND', amount: 42.5, isCredit: true,
-        cardholder: PEOPLE[0], category: 'Shopping - Online', cardProfileId: card, confirmed: true, source: 'pdf',
+        statementId: id, transDate: iso(end), postingDate: iso(end), description: 'SP * ALLBIRDS REFUND', amount: 142.5, isCredit: true,
+        cardholder: PEOPLE[0], category: 'Shopping - Clothing', cardProfileId: card, confirmed: true, source: 'pdf',
       });
     }
     put(`${H}/statements/${id}`, {

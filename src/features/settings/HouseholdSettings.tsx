@@ -10,6 +10,7 @@ import { HouseholdPeople } from './HouseholdPeople';
 import { type SettingsProps } from './shared';
 import { SectionHead } from '../../components/ui/SectionHead';
 import { canManage, canSetUp } from '../../lib/roles';
+import { sharingOffInDemo } from '../../lib/demo';
 
 
 
@@ -20,6 +21,7 @@ export function HouseholdSettings(props: SettingsProps) {
   const [yearBusy, setYearBusy] = useState<string | null>(null);
   /** Delete account: the owner's takes the household with it; anyone else's just takes them out of it */
   const askDeleteAccount = async () => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     const isOwner = ownerId === userId;
     let members = 0;
     try { members = householdId ? (await getDocs(collection(db, 'households', householdId, 'members'))).size : 0; } catch { /* the warning is extra; go on without it */ }
@@ -40,6 +42,7 @@ export function HouseholdSettings(props: SettingsProps) {
   };
   /** Delete household: the owner or an admin; everyone in it is taken out, and the sign-ins stay */
   const askDeleteHousehold = async () => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     const ok = await dialogs.confirm({
       title: `Delete ${householdName}`,
       body: <>Permanently deletes {householdName} with all its statements, purchases and settings, and takes everyone out of it. It can’t be undone.</>,

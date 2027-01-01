@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- Demo mode only: a made-up person's picture, drawn here (no photo of anyone) -->
+  <circle cx="48" cy="48" r="48" fill="#7fb3d5"/>
+  <path d="M14 96c2-19 16-30 34-30s32 11 34 30z" fill="#2f6f5e"/>
+  <path d="M40 58h16v12c0 4-4 7-8 7s-8-3-8-7z" fill="#e3a77f"/>
+  <ellipse cx="48" cy="42" rx="17" ry="20" fill="#f0b98f"/>
+  <path d="M30 42c-2-17 8-27 20-27 12 0 21 9 17 25-3-7-9-11-17-12-7 0-14 4-20 14z" fill="#4a2f23"/>
+  <circle cx="41" cy="44" r="2" fill="#3b2a22"/>
+  <circle cx="55" cy="44" r="2" fill="#3b2a22"/>
+  <path d="M42 53c4 3 8 3 12 0" stroke="#a5614a" stroke-width="2" fill="none" stroke-linecap="round"/>
+</svg>

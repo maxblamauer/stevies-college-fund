@@ -8,6 +8,7 @@ import { SectionHead } from '../../components/ui/SectionHead';
 import { INVITE_DAYS, inviteLink, looksLikeEmail, newInviteToken, normalEmail } from '../../lib/invites';
 import { FilterSelect } from '../../components/ui/FilterSelect';
 import { MEMBER_ROLES, ROLE_HINT, ROLE_LABEL, asRole, canManage, canRemove, roleOf, type MemberRole, type Role } from '../../lib/roles';
+import { sharingOffInDemo } from '../../lib/demo';
 import { type SettingsProps } from './shared';
 
 interface Member { id: string; name: string; email: string; joinedAt: Date | null; role: Role }
@@ -65,6 +66,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
     const to = normalEmail(email);
     if (!looksLikeEmail(to)) { setError('Enter their email address, like name@example.com'); return; }
     if (members.some((m) => normalEmail(m.email) === to)) { setError('They’re already in the household.'); return; }
+    if (sharingOffInDemo(dialogs.notify)) return;
     setBusy(true);
     setError('');
     try {
@@ -100,6 +102,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   };
 
   const cancelInvite = async (inv: PendingInvite) => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     if (!await dialogs.confirm({ title: 'Cancel invite?', body: `The link for ${inv.email} will stop working.`, confirmLabel: 'Cancel invite', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'householdInvites', inv.token));
@@ -113,6 +116,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   };
 
   const removeMember = async (m: Member) => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     if (!await dialogs.confirm({
       title: `Remove ${m.name}?`,
       body: `${m.name} won’t be able to see or change anything in ${householdName}. Nothing in the household is deleted. You can invite them again later.`,
@@ -130,7 +134,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   };
 
   const changeRole = async (m: Member, next: MemberRole) => {
-    if (next === m.role) return;
+    if (next === m.role || sharingOffInDemo(dialogs.notify)) return;
     try {
       await updateDoc(doc(db, 'households', householdId, 'members', m.id), { role: next });
       setManaging({ ...m, role: next });
@@ -143,6 +147,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   };
 
   const makeOwner = async (m: Member) => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     if (!await dialogs.confirm({
       title: `Make ${m.name} the owner?`,
       body: `${m.name} will own ${householdName}, and be the only one who can make someone else the owner. You’ll stay in it as an admin, but can’t undo this yourself.`,
@@ -164,6 +169,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
   };
 
   const leave = async () => {
+    if (sharingOffInDemo(dialogs.notify)) return;
     if (!await dialogs.confirm({
       title: `Leave ${householdName}?`,
       body: 'You won’t be able to see or change anything in it. Its data stays for everyone else. To come back, ask the owner or an admin for a new invite.',
