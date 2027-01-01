@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, getDoc, setDoc, addDoc, deleteDoc, collection, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, addDoc, collection, Timestamp, writeBatch } from 'firebase/firestore';
 import { db, signOutAndForget } from '../../firebase';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../../assets/stevie-logo-login-note-open.png';
@@ -68,16 +68,18 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
     setLoading(true);
     setError('');
     try {
-      // inviteToken is what the security rules check: an invite for this email, this household, not expired
-      await setDoc(doc(db, 'households', invite.householdId, 'members', uid), {
+      // inviteToken is what the security rules check: an invite for this email, this household, not expired,
+      // and used up in the same step so it works once
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'households', invite.householdId, 'members', uid), {
         email: userEmail,
         name: userName,
         joinedAt: Timestamp.now(),
         inviteToken: invite.token,
       });
+      batch.delete(doc(db, 'householdInvites', invite.token));
+      await batch.commit();
       await setDoc(doc(db, 'users', uid), { householdId: invite.householdId, email: userEmail, name: userName });
-      // Used: it can't be used again
-      await deleteDoc(doc(db, 'householdInvites', invite.token)).catch(() => undefined);
       forgetPendingInvite();
       onComplete();
     } catch {

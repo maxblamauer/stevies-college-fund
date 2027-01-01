@@ -10,7 +10,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch, type Firestore } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 
@@ -29,6 +29,13 @@ const newHousehold = (createdBy: string) => ({ name: 'Home', createdBy });
 
 /** An invite for someone, made by the owner: made-up token, good for `days` days */
 const TOKEN = 'T0KEN-FOR-STRANGER-0001';
+// Joining: the member doc and using up the invite, in one step (as the app does)
+const join = (db: Firestore, path: string, data: Record<string, unknown>, token = TOKEN) => {
+  const batch = writeBatch(db);
+  batch.set(doc(db, path), { ...data, inviteToken: token });
+  batch.delete(doc(db, `householdInvites/${token}`));
+  return batch.commit();
+};
 const inDays = (days: number) => Timestamp.fromMillis(Date.now() + days * 86_400_000);
 const invite = (email = 'stranger@example.com', days = 7) => ({
   householdId: HOUSEHOLD, householdName: 'Home', email, invitedBy: 'owner', invitedByName: 'Owner',
@@ -138,7 +145,7 @@ describe('a stranger', () => {
 
   it('cannot join without an invite', async () => {
     await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { joinCode: CODE }));
-    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { inviteToken: 'NO-SUCH-INVITE-000000' }));
+    await assertFails(join(stranger(), `households/${HOUSEHOLD}/members/stranger`, {}, 'NO-SUCH-INVITE-000000'));
     await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), {}));
   });
 
@@ -199,41 +206,48 @@ describe('joining with an invite', () => {
   it('works for the person it’s for, and then the household can be seen', async () => {
     const db = stranger();
     await assertSucceeds(getDoc(doc(db, `householdInvites/${TOKEN}`)));
-    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { name: 'Stranger', inviteToken: TOKEN }));
+    await assertSucceeds(join(db, `households/${HOUSEHOLD}/members/stranger`, { name: 'Stranger' }));
     await assertSucceeds(getDoc(doc(db, `households/${HOUSEHOLD}/transactions/t1`)));
-    await assertSucceeds(deleteDoc(doc(db, `householdInvites/${TOKEN}`)));
   });
 
   it('ignores upper and lower case in the signed-in email', async () => {
     const db = as('stranger', 'Stranger@Example.com');
-    await assertSucceeds(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+    await assertSucceeds(join(db, `households/${HOUSEHOLD}/members/stranger`, {}));
+  });
+
+  it('works once: it must be used up in the same step', async () => {
+    const db = stranger();
+    await assertFails(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+    await assertSucceeds(join(db, `households/${HOUSEHOLD}/members/stranger`, {}));
+    await assertSucceeds(deleteDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`)));
+    await assertFails(join(db, `households/${HOUSEHOLD}/members/stranger`, {}));
   });
 
   it('is refused for anyone else who has the link', async () => {
     const db = approved();
     await assertFails(getDoc(doc(db, `householdInvites/${TOKEN}`)));
-    await assertFails(setDoc(doc(db, `households/${HOUSEHOLD}/members/approved`), { inviteToken: TOKEN }));
+    await assertFails(join(db, `households/${HOUSEHOLD}/members/approved`, {}));
     await assertFails(deleteDoc(doc(db, `householdInvites/${TOKEN}`)));
   });
 
   it('is refused when the email isn’t verified', async () => {
     const db = as('stranger', 'stranger@example.com', false);
     await assertFails(getDoc(doc(db, `householdInvites/${TOKEN}`)));
-    await assertFails(setDoc(doc(db, `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+    await assertFails(join(db, `households/${HOUSEHOLD}/members/stranger`, {}));
   });
 
   it('is refused once the invite has expired', async () => {
     await putInvite(TOKEN, { ...invite(), expiresAt: inDays(-1) });
-    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/stranger`), { inviteToken: TOKEN }));
+    await assertFails(join(stranger(), `households/${HOUSEHOLD}/members/stranger`, {}));
   });
 
   it('is refused into a different household than the invite’s', async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'households/other'), { name: 'Other', createdBy: 'approved' }));
-    await assertFails(setDoc(doc(stranger(), 'households/other/members/stranger'), { inviteToken: TOKEN }));
+    await assertFails(join(stranger(), 'households/other/members/stranger', {}));
   });
 
   it('only adds yourself, never someone else', async () => {
-    await assertFails(setDoc(doc(stranger(), `households/${HOUSEHOLD}/members/someone`), { inviteToken: TOKEN }));
+    await assertFails(join(stranger(), `households/${HOUSEHOLD}/members/someone`, {}));
   });
 
   it('pending invites can be listed by the household, not by outsiders', async () => {

@@ -65,7 +65,11 @@ export async function householdForKey(db: Firestore, key: string): Promise<strin
   const snap = await db.doc(`alertKeys/${hashKey(key)}`).get();
   const householdId = snap.get('householdId');
   if (typeof householdId !== 'string') return null;
-  return (await approvedHouseholds(db)).includes(householdId) ? householdId : null;
+  if (!(await approvedHouseholds(db)).includes(householdId)) return null;
+  // Only while whoever made it is still in the household: removing someone stops their key
+  const by = snap.get('createdBy');
+  if (typeof by !== 'string' || !(await db.doc(`households/${householdId}/members/${by}`).get()).exists) return null;
+  return householdId;
 }
 
 /* ── One email ── */

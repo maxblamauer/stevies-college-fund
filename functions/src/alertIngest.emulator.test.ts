@@ -93,6 +93,7 @@ describe('ingestAlertEmail', () => {
 
 describe('connection keys', () => {
   it('work until replaced or disconnected, and only for approved households', async () => {
+    await db.doc(`households/${HID}/members/uid1`).set({ name: 'A' });
     const key = await createAlertKey(db, HID, 'uid1');
     expect(await householdForKey(db, key)).toBe(HID);
     const newer = await createAlertKey(db, HID, 'uid1');
@@ -103,5 +104,13 @@ describe('connection keys', () => {
     await db.doc('config/access').set({ claudeHouseholds: [HID] });
     await disconnectAlerts(db, HID);
     expect(await householdForKey(db, newer)).toBeNull();
+  });
+
+  it('stop working once whoever made them leaves or is removed', async () => {
+    await db.doc(`households/${HID}/members/uid1`).set({ name: 'A' });
+    const key = await createAlertKey(db, HID, 'uid1');
+    expect(await householdForKey(db, key)).toBe(HID);
+    await db.doc(`households/${HID}/members/uid1`).delete();
+    expect(await householdForKey(db, key)).toBeNull();
   });
 });

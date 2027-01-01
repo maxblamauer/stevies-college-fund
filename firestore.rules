@@ -86,7 +86,9 @@ service cloud.firestore {
                               && exists(invitePath(request.resource.data.inviteToken))
                               && get(invitePath(request.resource.data.inviteToken)).data.householdId == hid
                               && get(invitePath(request.resource.data.inviteToken)).data.email == myEmail()
-                              && get(invitePath(request.resource.data.inviteToken)).data.expiresAt > request.time));
+                              && get(invitePath(request.resource.data.inviteToken)).data.expiresAt > request.time
+                              // Used up in the same step, so it works once
+                              && !existsAfter(invitePath(request.resource.data.inviteToken))));
         // Which emails someone gets is theirs alone to change
         allow update: if isMember(hid)
                       && (request.auth.uid == memberId
