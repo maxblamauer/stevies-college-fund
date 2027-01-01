@@ -28,10 +28,13 @@ export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   ...(isSafari ? { experimentalForceLongPolling: true } : {}),
 });
-export const functions = getFunctions(app);
+/** Where the Cloud Functions run: Toronto, next to the database, so statements and paystubs are handled in
+ * Canada. Must match REGION in functions/src/index.ts. */
+const FUNCTIONS_REGION = 'northamerica-northeast2';
+export const functions = getFunctions(app, FUNCTIONS_REGION);
 /** Where the Gmail script sends BMO alerts (functions/src/index.ts › ingestAlert). Here, not in Cards, so the
  * demo's stand-in for this file (demo/fakeFirebase.ts) carries no address of the real project. */
-export const alertEndpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/ingestAlert`;
+export const alertEndpoint = `https://${FUNCTIONS_REGION}-${firebaseConfig.projectId}.cloudfunctions.net/ingestAlert`;
 
 /**
  * Sign out, and erase this device's copy of the household's data (statements, income, paystubs), so

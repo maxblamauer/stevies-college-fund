@@ -1,3 +1,4 @@
+import { setGlobalOptions } from 'firebase-functions/v2';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { defineSecret } from 'firebase-functions/params';
@@ -15,6 +16,11 @@ import { bearerKey } from './alerts';
 import { ReadStatementInput, statementRequest, tidyStatement } from './statementReader';
 import { PAYSTUB_PROMPT, ReadPaystubInput, paystubSchema, tidyPaystub } from './paystubReader';
 import { redactStatementText } from './redact';
+
+/** Every function runs in Toronto, next to the database (northamerica-northeast2), so statements, paystubs
+ * and alerts are handled in Canada. Must match FUNCTIONS_REGION in src/firebase.ts; the Gmail alert script's
+ * address has the region in it too. */
+setGlobalOptions({ region: 'northamerica-northeast2' });
 
 /**
  * Start the default Admin app if it isn't yet. Check for it by name: firebase-functions starts its own
