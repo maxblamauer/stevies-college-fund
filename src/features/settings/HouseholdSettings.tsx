@@ -44,7 +44,7 @@ export function HouseholdSettings(props: SettingsProps) {
   const askDeleteHousehold = async () => {
     if (sharingOffInDemo(dialogs.notify)) return;
     const ok = await dialogs.confirm({
-      title: `Delete ${householdName}`,
+      title: `Delete ${householdName}?`,
       body: <>Permanently deletes {householdName} with all its statements, purchases and settings, and takes everyone out of it. It can’t be undone.</>,
       confirmLabel: 'Delete household',
       destructive: true,

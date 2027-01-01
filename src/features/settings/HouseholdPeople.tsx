@@ -103,10 +103,11 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
 
   const cancelInvite = async (inv: PendingInvite) => {
     if (sharingOffInDemo(dialogs.notify)) return;
-    if (!await dialogs.confirm({ title: 'Cancel invite?', body: `The link for ${inv.email} will stop working.`, confirmLabel: 'Cancel invite', destructive: true })) return;
+    // The style guide's order: close this modal, then confirm (never one modal on another)
+    setManagingInvite(null);
+    if (!await dialogs.confirm({ title: `Cancel the invite for ${inv.email}?`, body: `The link for ${inv.email} will stop working. You can invite them again later.`, confirmLabel: 'Cancel invite', destructive: true })) return;
     try {
       await deleteDoc(doc(db, 'householdInvites', inv.token));
-      setManagingInvite(null);
       dialogs.notify('Invite cancelled');
       void load();
     } catch (err) {
@@ -117,6 +118,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
 
   const removeMember = async (m: Member) => {
     if (sharingOffInDemo(dialogs.notify)) return;
+    setManaging(null);
     if (!await dialogs.confirm({
       title: `Remove ${m.name}?`,
       body: `${m.name} won’t be able to see or change anything in ${householdName}. Nothing in the household is deleted. You can invite them again later.`,
@@ -124,7 +126,6 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
     })) return;
     try {
       await deleteDoc(doc(db, 'households', householdId, 'members', m.id));
-      setManaging(null);
       dialogs.notify(`${m.name} removed`);
       void load();
     } catch (err) {
@@ -148,6 +149,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
 
   const makeOwner = async (m: Member) => {
     if (sharingOffInDemo(dialogs.notify)) return;
+    setManaging(null);
     if (!await dialogs.confirm({
       title: `Make ${m.name} the owner?`,
       body: `${m.name} will own ${householdName}, and be the only one who can make someone else the owner. You’ll stay in it as an admin, but can’t undo this yourself.`,
@@ -160,7 +162,6 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
       batch.update(doc(db, 'households', householdId, 'members', userId), { role: 'admin' });
       await batch.commit();
       onOwnerChange(m.id);
-      setManaging(null);
       dialogs.notify(`${m.name} is now the owner`);
     } catch (err) {
       console.error('Make owner error:', err);
@@ -170,12 +171,12 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
 
   const leave = async () => {
     if (sharingOffInDemo(dialogs.notify)) return;
+    setManaging(null);
     if (!await dialogs.confirm({
       title: `Leave ${householdName}?`,
       body: 'You won’t be able to see or change anything in it. Its data stays for everyone else. To come back, ask the owner or an admin for a new invite.',
       confirmLabel: 'Leave', destructive: true,
     })) return;
-    setManaging(null);
     await onLeaveHousehold();
   };
 
