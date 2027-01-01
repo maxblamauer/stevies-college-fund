@@ -225,7 +225,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
             {mode === 'join' && (
               <>
                 <p className="login-subtitle household-subtitle">
-                  Ask the household’s owner to invite <strong>{userEmail}</strong> from Settings › Household. They’ll
+                  Ask the household’s owner to invite <strong>{userEmail}</strong> from Settings › People & account. They’ll
                   send you a link: open it on this device and you’ll join straight away.
                 </p>
                 <div className="household-actions household-actions--single-primary">

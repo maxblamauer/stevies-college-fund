@@ -1631,7 +1631,7 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   background: var(--bg-hover); color: var(--text); font-size: 14px; line-height: 1.45; text-align: left;
 }
 
-/* Settings › Household › People */
+/* Settings › People & account */
 .people-you { color: var(--text-muted); font-weight: 400; }
 /* The role picker above a person's details */
 .people-role-field { margin-bottom: 16px; }

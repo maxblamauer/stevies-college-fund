@@ -2543,12 +2543,12 @@ tr:hover {
   to { opacity: 0; }
 }
 
-/* Danger card (e.g. delete account) */
+/* Danger card: one per page, always last, a row for each thing you can delete (Settings › People & account) */
 .danger-card {
   border: 1px solid var(--red);
   border-radius: var(--radius);
   background: var(--bg-card);
-  padding: 20px;
+  padding: 16px 20px 4px;
   margin-top: 32px;
 }
 
@@ -2556,20 +2556,18 @@ tr:hover {
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
-  margin: 0 0 8px;
+  margin: 0 0 4px;
 }
 
-.danger-card-desc {
-  font-size: 14px;
-  color: var(--text-muted);
-  margin: 0 0 16px;
-  line-height: 1.5;
-}
+.danger-rows { list-style: none; margin: 0; padding: 0; }
+/* Like a settings row: the thing and one line on the left, its quiet button on the right */
+.danger-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
+.danger-row + .danger-row { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.danger-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.danger-row-text strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.danger-row-text span { font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+.danger-row > .btn { flex: none; }
 
-.danger-card-actions {
-  display: flex;
-  justify-content: flex-end;
-}
 
 /* Same index table chrome as Transactions (`table-wrapper` + `data-table`) */
 .data-table.cards-table .meta-cell,

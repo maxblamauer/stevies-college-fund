@@ -19,7 +19,7 @@ const ROLE_OPTIONS = MEMBER_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }
 const day = (d: Date) => d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
- * Settings › Household › People: who's in the household, their roles, and the invites not yet used.
+ * Settings › People & account › People: who's in the household, their roles, and the invites not yet used.
  * The owner and admins invite someone by email and role (a link only that Google account can use, for
  * 7 days), change roles and remove people; only the owner hands ownership on; anyone else can leave.
  * What each role can do is in lib/roles.ts, and the security rules enforce it (firestore.rules).

@@ -6,20 +6,22 @@ import { BillsSettings } from './BillsSettings';
 import { IncomeSettings } from './IncomeSettings';
 import { CategoriesSettings } from './CategoriesSettings';
 import { HouseholdSettings } from './HouseholdSettings';
-import { ChevronRight, CreditCard, House, Mail, Receipt, Tags, Wallet } from 'lucide-react';
+import { PeopleAccountSettings } from './PeopleAccountSettings';
+import { ChevronRight, CreditCard, House, Mail, Receipt, Tags, Users, Wallet } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { EmailSettings } from './EmailSettings';
 import { canSetUp } from '../../lib/roles';
 
 /**
- * Settings is split into six groups; the open one is kept in the address (#settings/household) so it can
+ * Settings is split into seven groups; the open one is kept in the address (#settings/household) so it can
  * be linked to. Bills & budget keeps the id 'plan' from when it also held income (Money plan).
  */
-export type SettingsGroup = 'household' | 'cards' | 'income' | 'plan' | 'categories' | 'emails';
+export type SettingsGroup = 'household' | 'people' | 'cards' | 'income' | 'plan' | 'categories' | 'emails';
 /** The groups that change the household's settings, which a user (lib/roles.ts) doesn't see */
 const SETUP_GROUPS: SettingsGroup[] = ['cards', 'income', 'plan', 'categories'];
 const SETTINGS_GROUPS: { id: SettingsGroup; label: string; short?: string; hint: string; Icon: typeof CreditCard }[] = [
-  { id: 'household', label: 'Household', hint: 'Appearance, preferences, year-end, account', Icon: House },
+  { id: 'household', label: 'Household', hint: 'Appearance, preferences, year-end', Icon: House },
+  { id: 'people', label: 'People & account', short: 'People', hint: 'Who’s in the household, and your sign-in', Icon: Users },
   { id: 'cards', label: 'Cards', hint: 'Your cards and purchase alerts', Icon: CreditCard },
   { id: 'income', label: 'Income', hint: 'Take-home pay and paystubs', Icon: Wallet },
   { id: 'plan', label: 'Bills & budget', short: 'Bills', hint: 'Fixed expenses and monthly limits', Icon: Receipt },
@@ -38,7 +40,7 @@ interface Props extends SettingsProps {
 }
 
 /**
- * Settings: six groups, each in its own file in this folder. Wide screens show the groups as a nav beside
+ * Settings: seven groups, each in its own file in this folder. Wide screens show the groups as a nav beside
  * the open one. Phones start on a list of the groups, like a phone's own settings, and open one at a time.
  */
 export function SettingsPage(props: Props) {
@@ -109,6 +111,7 @@ export function SettingsPage(props: Props) {
         {group === 'categories' && <CategoriesSettings householdId={props.householdId} categories={props.customCategories} onChange={props.onCustomCategoriesChange} />}
         {group === 'emails' && <EmailSettings householdId={props.householdId} canSetUp={canSetUp(props.role)} onOpenCards={() => openGroup('cards')} />}
         {group === 'household' && <HouseholdSettings {...props} />}
+        {group === 'people' && <PeopleAccountSettings {...props} />}
       </div>
       )}
     </div>

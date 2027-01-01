@@ -177,7 +177,7 @@ function App() {
         setMyRole(asRole(me?.get('role')));
         if (pendingInvite()) {
           forgetPendingInvite();
-          dialogs.notify('You’re already in a household. Leave it in Settings › Household to join another.');
+          dialogs.notify('You’re already in a household. Leave it in Settings › People & account to join another.');
         }
         if (householdDoc.exists()) {
           const hData = householdDoc.data();
