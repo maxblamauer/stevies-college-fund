@@ -379,7 +379,7 @@ export function CalendarView({ data }: { data: ViewData }) {
           <>
           <p className="vz-sub">Each square is a day, shaded by spend. Select one for its purchases.</p>
           <div className="vz-year-scroll" ref={scroller}>
-            <div className="vz-year" onKeyDown={(e) => onGridKey(e, 7, 1)} style={{ gridTemplateColumns: `28px repeat(${weeks}, minmax(12px, 1fr))` }}>
+            <div className="vz-year" onKeyDown={(e) => onGridKey(e, 7, 1)} style={{ gridTemplateColumns: `28px repeat(${weeks}, minmax(12px, 20px))` }}>
               {Array.from({ length: weeks }, (_, w) => {
                 const monthStarts = days.slice(w * 7, w * 7 + 7).find((d) => parseDay(d.iso).getDate() === 1);
                 const label = w === 0 ? MONTHS[parseDay(start).getMonth()] : monthStarts ? MONTHS[parseDay(monthStarts.iso).getMonth()] : '';
@@ -428,7 +428,7 @@ export function CalendarView({ data }: { data: ViewData }) {
             {weekdayPanel}
             <section className="chart-card vz-card">
               <h3>By day of the month</h3>
-              <p className="vz-sub">Average spend on each date, across {periods.length} months</p>
+              <p className="vz-sub">Average spend on each date, across {periods.length} month{periods.length === 1 ? '' : 's'}</p>
               <Columns labels={domAvg.map((_, i) => String(i + 1))} values={domAvg} fmt={(n) => money0(n)} describe="Average spending by day of the month" height={220} tickEvery={5} />
             </section>
           </div>

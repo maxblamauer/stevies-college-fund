@@ -513,7 +513,7 @@
   display: grid;
   grid-auto-rows: auto;
   gap: 3px;
-  min-width: 640px;
+  justify-content: start;
 }
 
 .vz-year-month,

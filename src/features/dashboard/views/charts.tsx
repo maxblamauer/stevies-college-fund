@@ -8,7 +8,7 @@ import { useBlurAmounts } from '../../../hooks/useBlurAmounts';
 import { useState, type ReactNode } from 'react';
 import { dayFill, money0, moneyClass, niceMax, useWidth } from './data';
 
-const fmtTick = (v: number) => (v >= 1000 ? `$${v / 1000}K` : `$${v}`);
+const fmtTick = (v: number): string => (v < 0 ? `−${fmtTick(-v)}` : v >= 1000 ? `$${v / 1000}K` : `$${v}`);
 
 /** Column with a rounded data end and a square baseline. Negative heights grow down. */
 function colPath(x: number, base: number, w: number, h: number, r = 4): string {
@@ -763,14 +763,21 @@ export function RunningLines({ lines, height = 240, fmt }: { lines: RunLine[]; h
   const [hover, setHover] = useState<number | null>(null);
   const days = Math.max(...lines.map((l) => l.values.length), 1);
   // Four or five gridlines, whichever leaves less empty space above the lines
-  const top = Math.max(...lines.map((l) => l.values[l.values.length - 1] ?? 0), 1);
-  const steps = niceMax(top, 5) < niceMax(top, 4) ? 5 : 4;
-  const max = niceMax(top, steps);
+  // Refunds can pull a total below $0, so the axis reaches down to the lowest point when they do
+  const all = lines.flatMap((l) => l.values);
+  const top = Math.max(...all, 1);
+  const low = Math.min(...all, 0);
+  const span = top - low;
+  const steps = niceMax(span, 5) < niceMax(span, 4) ? 5 : 4;
+  const step = niceMax(span, steps) / steps;
+  const min = low < 0 ? Math.floor(low / step) * step : 0;
+  const max = Math.max(Math.ceil(top / step) * step, min + step);
+  const ticks = Array.from({ length: Math.round((max - min) / step) + 1 }, (_, k) => min + k * step);
   const L = 52, R = 16, T = 12, B = 28;
   const pw = Math.max(width - L - R, 10);
   const ph = height - T - B;
   const x = (i: number) => L + (days > 1 ? (i / (days - 1)) * pw : 0);
-  const y = (v: number) => T + ph - (v / max) * ph;
+  const y = (v: number) => T + ph - ((v - min) / (max - min)) * ph;
   const path = (vals: number[]) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
   const tickDays = [1, ...[7, 14, 21, 28].filter((d) => d < days - 3), days];
   const at = (i: number) => {
@@ -783,10 +790,10 @@ export function RunningLines({ lines, height = 240, fmt }: { lines: RunLine[]; h
     <div className="vz-chart" ref={ref} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
       {width > 0 && (
         <svg width={width} height={height} role="img" aria-label={lines.map((l) => `${l.name}: ${fmt(l.values[l.values.length - 1] ?? 0)}`).join(', ')}>
-          {Array.from({ length: steps + 1 }, (_, k) => k / steps).map((f) => (
-            <g key={f}>
-              <line x1={L} x2={width - R} y1={y(max * f)} y2={y(max * f)} className={f === 0 ? 'vz-axis' : 'vz-grid'} />
-              <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="vz-tick vz-tick--money">{fmtTick(max * f)}</text>
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} className={Math.abs(v) < 0.005 ? 'vz-axis' : 'vz-grid'} />
+              <text x={L - 8} y={y(v) + 4} textAnchor="end" className="vz-tick vz-tick--money">{fmtTick(v)}</text>
             </g>
           ))}
           {tickDays.map((d) => (

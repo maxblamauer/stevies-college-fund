@@ -28,6 +28,7 @@ import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
 import { GettingStarted } from './GettingStarted';
 import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { useClaudeAccess } from '../../lib/claudeAccess';
+import { isPayment } from '../../lib/payments';
 // The extra views load when first picked; Classic is built in
 const TrendsView = lazyScreen(() => import('./views/TrendsView').then((m) => m.TrendsView));
 const CashFlowView = lazyScreen(() => import('./views/CashFlowView').then((m) => m.CashFlowView));
@@ -237,7 +238,7 @@ export function Dashboard({
       // Only purchases of a statement the dashboard can place in a month: one without dates, or left from a
       // deleted statement, would add to the totals with no month to show them in
       const placed = new Set(stmts.map((s) => s.id));
-      setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc).filter((t) => placed.has(t.statementId)));
+      setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc).filter((t) => placed.has(t.statementId) && !isPayment(t)));
       setCardProfiles(cpSnap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
       setFixedExpenses(feSnap ? feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)) : []);
       setIncomeSources(incSnap ? incSnap.docs.map((d) => ({ id: d.id, ...d.data() } as IncomeSource)) : []);
