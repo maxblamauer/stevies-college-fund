@@ -526,7 +526,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                         <polyline points="9 6 15 12 9 18" />
                       </svg>
                     </span>
-                    <span className="card-group-label">Other Statements</span>
+                    <span className="card-group-label">Other statements</span>
                     <span className="card-group-count">{ungrouped.length} statement{ungrouped.length !== 1 ? 's' : ''}</span>
                   </button>
                   {!collapsedGroups.has('__general__') && (

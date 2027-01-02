@@ -472,7 +472,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
                     await updateDoc(doc(db, 'households', householdId), { onboardingComplete: true });
                     onComplete();
                   }}>
-                    Get Started
+                    Get started
                   </button>
                 </div>
               </>
