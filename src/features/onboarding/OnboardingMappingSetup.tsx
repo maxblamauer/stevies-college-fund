@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { customCategories } from '../../lib/categoryGroups';
 import { useDropzone } from 'react-dropzone';
-import { collection, addDoc, writeBatch, doc, Timestamp, query, where, getDocs, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, writeBatch, doc, Timestamp, getDocs, getDoc, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { cardName } from '../../lib/cardName';
 import { useClaudeAccess } from '../../lib/claudeAccess';
 import { db, functions, signOutAndForget } from '../../firebase';
 import { parseStatement, extractText } from '../../lib/parser';
 import { hasStatementDates, readStatement } from '../../lib/readStatement';
+import { isPayment } from '../../lib/payments';
 import { extractMerchantPattern } from '../../lib/categorize';
 import type { CardProfile } from '../../types';
 import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
@@ -49,6 +50,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
   const [logoRedBadge, setLogoRedBadge] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
   const [savedBank, setSavedBank] = useState('');
+  const [datesMissing, setDatesMissing] = useState(false);
   /** After a successful Firestore write, revisiting upload must not duplicate docs. */
   const hasPersistedMappingRef = useRef(false);
 
@@ -166,7 +168,6 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
       // but with Claude's category assignments
       const mappingsCol = collection(db, 'households', householdId, 'categoryMappings');
       const seen = new Set<string>();
-      let count = 0;
 
       for (const [pattern, desc] of merchantMap) {
         if (seen.has(pattern)) continue;
@@ -194,7 +195,6 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
         if (category === 'Other') continue;
 
         await addDoc(mappingsCol, { merchantPattern: pattern, category, cardProfileId: cardProfileRef.id });
-        count++;
       }
 
       // Now re-parse the statement with the new mappings + profile so transactions get correct categories
@@ -203,21 +203,17 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
 
       // Re-parse with new mappings for correct categories; fall back to initial parse if profile-aware parse finds nothing
       // Read the way an upload in Statements is read, so any bank's statement works the same from here
-      const reParsed = (await readStatement(new Uint8Array(fileBytes), savedMappings, profile as CardProfile)).parsed;
+      const read = (await readStatement(new Uint8Array(fileBytes), savedMappings, profile as CardProfile)).parsed;
+      // Payments to the card aren't purchases: left out, as an upload in Statements does
+      const reParsed = { ...read, transactions: read.transactions.filter((t) => !isPayment(t)) };
 
-      // Check for duplicate statement
-      const existingSnap = reParsed.statementDate
-        ? await getDocs(
-            query(
-              collection(db, 'households', householdId, 'statements'),
-              where('statementDate', '==', reParsed.statementDate)
-            )
-          )
-        : null;
+      // The card is new, so none of its statements can be here yet: a statement with the same closing date is
+      // another card's, and doesn't stop this one
 
       // A statement is only kept with its dates: without them it can't go in any month. The card is set up
       // either way, and the statement can be uploaded again in Statements
-      if ((!existingSnap || existingSnap.empty) && reParsed.transactions.length > 0 && hasStatementDates(reParsed)) {
+      const keep = reParsed.transactions.length > 0 && hasStatementDates(reParsed);
+      if (keep) {
         // Save statement
         const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
           filename: 'onboarding-statement.pdf',
@@ -255,7 +251,9 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
       }
 
       hasPersistedMappingRef.current = true;
-      setSavedCount(count);
+      // What the last screen says: the purchases added, or none (and why)
+      setSavedCount(keep ? reParsed.transactions.length : 0);
+      setDatesMissing(reParsed.transactions.length > 0 && !hasStatementDates(reParsed));
       setSavedBank(profile.bankName);
       setStep('done');
     } catch (err) {
@@ -463,8 +461,11 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               <>
                 <div className="onboarding-done">
                   <p>
-                    {savedBank} card set up with {savedCount} merchant mappings.
-                    You can adjust these anytime in the Mappings tab.
+                    {savedCount > 0
+                      ? `${savedBank} card set up, with ${savedCount} purchase${savedCount === 1 ? '' : 's'} from its statement.`
+                      : datesMissing
+                        ? `${savedBank} card set up. Its statement’s dates couldn’t be found, so its purchases weren’t added: upload the statement in Statements.`
+                        : `${savedBank} card set up. No purchases were found on its statement.`}
                   </p>
                 </div>
                 <div className="household-actions">

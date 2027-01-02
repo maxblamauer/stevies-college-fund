@@ -6,6 +6,7 @@ import { alertEndpoint, db, functions } from '../../firebase';
 import { useDropzone } from 'react-dropzone';
 import { parseStatement, extractText } from '../../lib/parser';
 import { hasStatementDates, readStatement } from '../../lib/readStatement';
+import { isPayment } from '../../lib/payments';
 import { extractMerchantPattern } from '../../lib/categorize';
 import { FilterSelect } from '../../components/ui/FilterSelect';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
@@ -268,7 +269,6 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       const existingSnap = await getDocs(collection(db, 'households', householdId, 'categoryMappings'));
       const existingPatterns = new Set(existingSnap.docs.map((d) => String(d.get('merchantPattern'))));
       const mappingsCol = collection(db, 'households', householdId, 'categoryMappings');
-      let count = 0;
 
       for (const [pattern, desc] of merchantMap) {
         if (existingPatterns.has(pattern)) continue;
@@ -294,7 +294,6 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         if (category === 'Other') continue;
 
         await addDoc(mappingsCol, { merchantPattern: pattern, category, cardProfileId: cardProfileRef.id });
-        count++;
       }
 
       // Re-parse with new profile + all mappings, then save statement & transactions
@@ -305,22 +304,17 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
       const fileBytes = new Uint8Array(buffer.slice(0));
       // Read the way an upload in Statements is read (the app's own reading, then Claude's for a statement
       // the app can't check), so any bank's statement works the same from here
-      const reParsed = (await readStatement(new Uint8Array(fileBytes), allMappings, profile as CardProfile)).parsed;
+      const read = (await readStatement(new Uint8Array(fileBytes), allMappings, profile as CardProfile)).parsed;
+      // Payments to the card aren't purchases: left out, as an upload in Statements does
+      const reParsed = { ...read, transactions: read.transactions.filter((t) => !isPayment(t)) };
 
       let txnCount = 0;
-      // Check for duplicate statement
-      const existingStmtSnap = reParsed.statementDate
-        ? await getDocs(
-            query(
-              collection(db, 'households', householdId, 'statements'),
-              where('statementDate', '==', reParsed.statementDate)
-            )
-          )
-        : null;
+      // The card is new, so none of its statements can be here yet: a statement with the same closing date is
+      // another card's, and doesn't stop this one
 
       // A statement is only kept with its dates: without them it can't go in any month
       const datesFound = hasStatementDates(reParsed);
-      if ((!existingStmtSnap || existingStmtSnap.empty) && reParsed.transactions.length > 0 && datesFound) {
+      if (reParsed.transactions.length > 0 && datesFound) {
         const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
           filename: files[0].name,
           statementDate: reParsed.statementDate,
@@ -356,9 +350,12 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         txnCount = reParsed.transactions.length;
       }
 
-      const txnMsg = txnCount > 0 ? ` and ${txnCount} transactions imported`
-        : !datesFound && reParsed.transactions.length > 0 ? '. Its statement’s dates couldn’t be found, so it wasn’t added: upload it in Statements' : '';
-      setAddCardResult(`${profile.bankName} card added with ${count} new mappings${txnMsg}.`);
+      // What happened, in words: the purchases added, or why none were
+      setAddCardResult(txnCount > 0
+        ? `${profile.cardLabel} added, with ${txnCount} purchase${txnCount === 1 ? '' : 's'} from its statement.`
+        : !datesFound && reParsed.transactions.length > 0
+          ? `${profile.cardLabel} added. Its statement’s dates couldn’t be found, so its purchases weren’t added: upload the statement in Statements.`
+          : `${profile.cardLabel} added. No purchases were found on its statement.`);
       setAddCardStep('done');
       dialogs.notify('Card added');
       fetchCardProfiles();

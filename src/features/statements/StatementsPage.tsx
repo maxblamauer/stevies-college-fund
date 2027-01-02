@@ -133,14 +133,16 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
           return;
         }
 
-        // Check for duplicate finalized statement
+        // Check for duplicate finalized statement. Same card only: two cards can close on the same day, and
+        // another card's statement (or its open cycle) is never this one's to refuse or replace
         const existingSnap = await getDocs(
           query(collection(db, 'households', householdId, 'statements'), where('statementDate', '==', parsed.statementDate))
         );
+        const sameCard = existingSnap.docs.filter((d) => (d.data().cardProfileId ?? '') === (selectedProfileId ?? ''));
         // A month closed from purchase alerts alone isn't a statement yet: this PDF replaces it
         const replaceable = (data: { status?: string; closedWithoutStatement?: boolean }) =>
           data.status === 'in-progress' || data.closedWithoutStatement === true;
-        const existingFinalized = existingSnap.docs.filter((d) => !replaceable(d.data()));
+        const existingFinalized = sameCard.filter((d) => !replaceable(d.data()));
         if (existingFinalized.length > 0) {
           setStatus('error');
           setMessage('Statement already uploaded');
@@ -165,7 +167,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
         let reconciledCount = 0;
         let live: LivePurchase[] = [];
         const inProgressIds = new Set([
-          ...existingSnap.docs.filter((d) => replaceable(d.data())).map((d) => d.id),
+          ...sameCard.filter((d) => replaceable(d.data())).map((d) => d.id),
           ...overlapping.map((d) => d.id),
         ]);
 
