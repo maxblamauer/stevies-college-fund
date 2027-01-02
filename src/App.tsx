@@ -66,7 +66,9 @@ function App() {
   const [myRole, setMyRole] = useState<MemberRole>('member');
   /** Shown on the welcome screen once, e.g. after the owner removed you */
   const [setupNotice, setSetupNotice] = useState('');
-  const [householdLoading, setHouseholdLoading] = useState(false);
+  // Loading until the signed-in person's household has been looked up, so the welcome screen (no household)
+  // never shows for a moment to someone who has one
+  const [householdLoading, setHouseholdLoading] = useState(true);
   // A link to #settings/<group> opens that part of Settings
   const dialogs = useDialogs();
   const [activeTab, setActiveTab] = useState<Tab>(() => (window.location.hash.startsWith('#settings') ? 'settings' : 'dashboard'));
@@ -132,6 +134,8 @@ function App() {
         authUidRef.current = uid;
       }
       setUser(firebaseUser);
+      // Set together with the user, so there's no screen between signing in and looking up the household
+      if (firebaseUser) setHouseholdLoading(true);
       setAuthLoading(false);
       if (!firebaseUser) {
         setHouseholdId(null);

@@ -260,7 +260,8 @@ export function Dashboard({
       let shown = false;
       try {
         const cached = await fetchAll(true);
-        if (cached[0].size > 0) { apply(cached); shown = true; }
+        // Only a full copy: statements saved on this device without their purchases would show Get started for a moment
+        if (cached[0].size > 0 && cached[1].size > 0) { apply(cached); shown = true; }
       } catch { /* nothing on this device yet */ }
       try {
         apply(await withTimeout(fetchAll(false)));
