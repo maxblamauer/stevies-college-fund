@@ -36,6 +36,8 @@ function privateDemo(): Plugin {
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: blob:",
+        // The PDF reader runs in a worker it may start from a same-page blob; still nothing from elsewhere
+        "worker-src 'self' blob:",
         "frame-src 'none'",
         "form-action 'none'",
       ].join('; ');
