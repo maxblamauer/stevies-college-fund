@@ -38,6 +38,8 @@ function groupFromHash(groups: typeof SETTINGS_GROUPS): SettingsGroup | null {
 interface Props extends SettingsProps {
   /** Phones: the Back button above the groups, to the dashboard */
   onBack?: () => void;
+  /** A card is set up but there's no income yet: a dot on Income */
+  needsIncome?: boolean;
 }
 
 /**
@@ -79,7 +81,7 @@ export function SettingsPage(props: Props) {
                 <button type="button" className="settings-index-item" onClick={() => openGroup(g.id)}>
                   <g.Icon size={18} aria-hidden="true" />
                   <span className="settings-index-text">
-                    <strong>{g.label}</strong>
+                    <strong>{g.label}{g.id === 'income' && props.needsIncome && <span className="nudge-dot nudge-dot--inline" aria-label=", not added yet" />}</strong>
                     <span>{g.hint}</span>
                   </span>
                   <ChevronRight size={16} aria-hidden="true" />
@@ -102,6 +104,7 @@ export function SettingsPage(props: Props) {
             <g.Icon size={16} aria-hidden="true" />
             <span className="settings-nav-long">{g.label}</span>
             <span className="settings-nav-short">{g.short ?? g.label}</span>
+            {g.id === 'income' && props.needsIncome && <span className="nudge-dot nudge-dot--inline" aria-label=", not added yet" />}
           </button>
         ))}
       </nav>

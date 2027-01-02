@@ -380,11 +380,15 @@ export function CalendarView({ data }: { data: ViewData }) {
           <p className="vz-sub">Each square is a day, shaded by spend. Select one for its purchases.</p>
           <div className="vz-year-scroll" ref={scroller}>
             <div className="vz-year" onKeyDown={(e) => onGridKey(e, 7, 1)} style={{ gridTemplateColumns: `28px repeat(${weeks}, minmax(12px, 20px))` }}>
-              {Array.from({ length: weeks }, (_, w) => {
-                const monthStarts = days.slice(w * 7, w * 7 + 7).find((d) => parseDay(d.iso).getDate() === 1);
-                const label = w === 0 ? MONTHS[parseDay(start).getMonth()] : monthStarts ? MONTHS[parseDay(monthStarts.iso).getMonth()] : '';
-                return label ? <span key={`m${w}`} className="vz-year-month" style={{ gridColumn: w + 2, gridRow: 1 }}>{label}</span> : null;
-              })}
+              {(() => {
+                const labels = Array.from({ length: weeks }, (_, w) => {
+                  const monthStarts = days.slice(w * 7, w * 7 + 7).find((d) => parseDay(d.iso).getDate() === 1);
+                  return w === 0 ? MONTHS[parseDay(start).getMonth()] : monthStarts ? MONTHS[parseDay(monthStarts.iso).getMonth()] : '';
+                });
+                // The first week's month only when the next month isn't right behind it, so the two don't run together
+                if (labels.slice(1, 3).some(Boolean)) labels[0] = '';
+                return labels.map((label, w) => (label ? <span key={`m${w}`} className="vz-year-month" style={{ gridColumn: w + 2, gridRow: 1 }}>{label}</span> : null));
+              })()}
               {['Mon', 'Wed', 'Fri'].map((w, j) => (
                 <span key={w} className="vz-year-wd" style={{ gridColumn: 1, gridRow: 3 + j * 2 }}>{w}</span>
               ))}

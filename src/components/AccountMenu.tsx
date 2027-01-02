@@ -13,6 +13,8 @@ interface Props {
   onSignOut: () => void;
   /** Google profile photo, when the account has one */
   photoURL?: string | null;
+  /** Something in Settings still to do (income not added yet): a small dot on the photo and on Settings */
+  nudge?: string;
 }
 
 /** "Alex Morgan" → "AM"; "Cher" → "C" */
@@ -35,7 +37,7 @@ function Avatar({ name, photoURL, size = 'md' }: { name: string; photoURL?: stri
 }
 
 /** The header's control on the right: your photo (or initials), opening Dark mode, Hide amounts, Settings and Sign out */
-export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSettings, onSettings, onSignOut, photoURL }: Props) {
+export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSettings, onSettings, onSignOut, photoURL, nudge }: Props) {
   const { open, setOpen, wrapRef, buttonRef, menuRef, onMenuKey, pick } = usePopupMenu();
   const { theme, toggleTheme } = useTheme();
   const dark = theme === 'dark';
@@ -48,12 +50,13 @@ export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSetting
         className={`account-menu-button${inSettings ? ' is-on' : ''}${blurAmounts ? ' is-blurred' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account: ${name}${blurAmounts ? ', amounts hidden' : ''}`}
+        aria-label={`Account: ${name}${blurAmounts ? ', amounts hidden' : ''}${nudge ? `, ${nudge}` : ''}`}
         onClick={() => setOpen((v) => !v)}
       >
         <Avatar name={name} photoURL={photoURL} />
         {/* Amounts hidden: a closed eye on the button, so it's clear why numbers are blurred */}
         {blurAmounts && <span className="account-menu-hidden" aria-hidden><EyeOff size={10} strokeWidth={2.5} /></span>}
+        {nudge && <span className="nudge-dot nudge-dot--avatar" aria-hidden />}
       </button>
       {open && (
         <div className="account-menu-panel" role="menu" aria-label="Account" ref={menuRef} onKeyDown={onMenuKey}>
@@ -92,6 +95,7 @@ export function AccountMenu({ name, email, blurAmounts, onBlurAmounts, inSetting
             className={`account-menu-item${inSettings ? ' is-current' : ''}`} onClick={pick(onSettings)}>
             <Settings size={16} aria-hidden />
             <span>Settings</span>
+            {nudge && <span className="account-menu-nudge">{nudge}<span className="nudge-dot" aria-hidden /></span>}
           </button>
           <div className="account-menu-sep" role="separator" />
           <button type="button" role="menuitem" className="account-menu-item" onClick={pick(onSignOut)}>

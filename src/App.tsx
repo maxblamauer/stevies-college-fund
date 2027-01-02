@@ -16,12 +16,14 @@ import { AccountMenu } from './components/AccountMenu';
 import { PageMenu } from './components/PageMenu';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { forgetPendingInvite, pendingInvite } from './lib/invites';
-import { asRole, roleOf, type MemberRole } from './lib/roles';
+import { asRole, canSetUp, roleOf, type MemberRole } from './lib/roles';
 import { TransactionList } from './features/transactions/TransactionList';
 import { Dashboard } from './features/dashboard/Dashboard';
 import { ReviewSheet } from './features/transactions/ReviewSheet';
 import { AddPurchase } from './features/transactions/AddPurchase';
 import { useToReview } from './hooks/useToReview';
+import { useIncomeReminder } from './hooks/useIncomeReminder';
+
 import { Login } from './features/onboarding/Login';
 import { HouseholdSetup } from './features/onboarding/HouseholdSetup';
 import { asMonthBasis, availableStatementYears, spendingYear, type MonthBasis, type StatementDates } from './lib/spendingMonth';
@@ -87,6 +89,8 @@ function App() {
   // Purchases to confirm: a count on the Transactions tab, and the one-at-a-time review window
   const toReview = useToReview(householdId, closedYears, monthBasis, refreshKey);
   const [reviewing, setReviewing] = useState<{ statementId?: string } | null>(null);
+  // A card but no pay yet: a quiet dot on the avatar, Settings and Income until it's added
+  const needsIncome = useIncomeReminder(householdId, !!user && canSetUp(roleOf(user.uid, ownerId, myRole)));
   const [adding, setAdding] = useState(false);
 
   const availableYears = useMemo(
@@ -539,6 +543,7 @@ function App() {
             onSettings={() => goToTab('settings')}
             onSignOut={handleLogout}
             photoURL={user.photoURL}
+            nudge={needsIncome ? 'Add your pay' : undefined}
           />
         </div>
       </header>
@@ -656,6 +661,7 @@ function App() {
             onDeleteAccount={handleDeleteAccount}
             userName={user.displayName || 'User'}
             onBack={() => goToTab('dashboard')}
+            needsIncome={needsIncome}
           />
         )}
         </Suspense>
