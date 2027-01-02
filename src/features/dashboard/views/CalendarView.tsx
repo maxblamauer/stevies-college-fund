@@ -5,11 +5,12 @@
  */
 import { useBlurAmounts } from '../../../hooks/useBlurAmounts';
 import { useEffect, useRef, useState } from 'react';
+import { NeedsMore } from '../../../components/ui/Locked';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import type React from 'react';
 import { categoryColor } from '../../../lib/appearance';
 import { CardRows, Columns, HeatLegend, Legend, RankBars, RunningLines, type RunLine } from './charts';
-import { MONTHS, moneyClass, dayFill, dayLevel, dayThresholds, keptPurchases, merchantTotals, runningTotal, shortDate, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn, merchantFocus } from './data';
+import { MONTHS, moneyClass, dayFill, dayLevel, dayThresholds, keptPurchases, merchantTotals, runningTotal, shortDate, TRENDS_NOTE, sizeBuckets, WEEKDAYS, groupOf, isoDay, longDate, money0, parseDay, type ViewData, type ViewTxn, merchantFocus } from './data';
 import { merchantNamer } from '../../../lib/merchantNames';
 
 interface Day {
@@ -433,7 +434,13 @@ export function CalendarView({ data }: { data: ViewData }) {
             <section className="chart-card vz-card">
               <h3>By day of the month</h3>
               <p className="vz-sub">Average spend on each date, across {periods.length} month{periods.length === 1 ? '' : 's'}</p>
-              <Columns labels={domAvg.map((_, i) => String(i + 1))} values={domAvg} fmt={(n) => money0(n)} describe="Average spending by day of the month" height={220} tickEvery={5} />
+              {periods.length < 2 ? (
+                <NeedsMore note={TRENDS_NOTE}>
+                  <Columns labels={domAvg.map((_, i) => String(i + 1))} values={domAvg} fmt={(n) => money0(n)} describe="Average spending by day of the month" height={220} tickEvery={5} />
+                </NeedsMore>
+              ) : (
+                <Columns labels={domAvg.map((_, i) => String(i + 1))} values={domAvg} fmt={(n) => money0(n)} describe="Average spending by day of the month" height={220} tickEvery={5} />
+              )}
             </section>
           </div>
           <CardRows cards={[runPanel, sizePanel]} />

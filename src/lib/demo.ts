@@ -5,7 +5,7 @@
  */
 export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
 
-const SHARING_OFF = 'Sharing is turned off in the demo: no inviting, removing or deleting.';
+export const SHARING_OFF = 'Sharing is turned off in the demo: no inviting, removing or deleting.';
 
 /** In the demo, says sharing is off and returns true, so the caller stops */
 export function sharingOffInDemo(notify: (text: string) => void): boolean {

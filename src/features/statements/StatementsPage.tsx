@@ -1,3 +1,5 @@
+import { LockedButton } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { isPayment } from '../../lib/payments';
 import type { ReactNode } from 'react';
@@ -484,6 +486,9 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                       <span className="card-group-label">{profile.cardLabel} ({profile.bankName})</span>
                       <span className="card-group-count">{stmts.length} statement{stmts.length !== 1 ? 's' : ''}</span>
                     </button>
+                    {DEMO_LOCK ? (
+                      <LockedButton reason={DEMO_LOCK.reading} className="btn btn-sm card-group-action">Upload</LockedButton>
+                    ) : (
                     <button
                       type="button"
                       className="btn btn-sm card-group-action"
@@ -491,6 +496,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                     >
                       Upload
                     </button>
+                    )}
                     </div>
                     {isExpanded && (
                       <table className="statements-table">
@@ -569,9 +575,11 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                 </button>
               )}
               <button type="button" className="btn" onClick={() => setManaging(null)}>Cancel</button>
-              {canRecheck && (
+              {canRecheck && (DEMO_LOCK ? (
+                <LockedButton reason={DEMO_LOCK.reading} className="btn">Re-check</LockedButton>
+              ) : (
                 <button type="button" className="btn btn-save" onClick={() => { setManaging(null); setRecheckTarget(m); }}>Re-check</button>
-              )}
+              ))}
             </div>
           </Modal>
         );

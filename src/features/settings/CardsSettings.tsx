@@ -1,3 +1,5 @@
+import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { collection, getDoc, getDocs, deleteDoc, doc, query, addDoc, updateDoc, deleteField, writeBatch, where, Timestamp } from 'firebase/firestore';
@@ -458,7 +460,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           <SectionHead
             title="Credit cards"
             hint="How each card's statements are read."
-            action={claude && (
+            action={claude && (DEMO_LOCK ? (
+              <LockedButton reason={DEMO_LOCK.cards} className="btn btn-sm section-head-action">Add card</LockedButton>
+            ) : (
               <button
                 type="button"
                 className="btn btn-sm section-head-action"
@@ -467,7 +471,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               >
                 Add card
               </button>
-            )}
+            ))}
           />
 
           <div className="table-wrapper">
@@ -496,11 +500,17 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                     <td className="meta-cell">{p.bankName}</td>
                     <td className="meta2-cell">{p.cardholders.join(', ') || '—'}</td>
                     <td className="actions-cell">
-                      <RowActions title={p.cardLabel} actions={[{ label: 'Edit', onSelect: () => startEditCard(p) }]}>
-                        <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
-                          Edit
-                        </button>
-                      </RowActions>
+                      {DEMO_LOCK ? (
+                        <RowActions title={p.cardLabel} actions={[{ label: 'Edit', locked: true, onSelect: () => dialogs.notify(DEMO_LOCK?.cards ?? '') }]}>
+                          <LockedButton reason={DEMO_LOCK.cards} className="btn btn-xs">Edit</LockedButton>
+                        </RowActions>
+                      ) : (
+                        <RowActions title={p.cardLabel} actions={[{ label: 'Edit', onSelect: () => startEditCard(p) }]}>
+                          <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
+                            Edit
+                          </button>
+                        </RowActions>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -536,7 +546,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                       : alertStatus.off
                         ? 'Off. New alerts are ignored.'
                       : alertStatus.lastReceivedAt
-                        ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt)}.`
+                        ? `Connected. Last purchase added ${whenText(alertStatus.lastReceivedAt).replace(/\.$/, '')}.`
                         : `Connected ${whenText(alertStatus.connectedAt)}. Waiting for the first alert.`}
                     {alertsQuietDays(alertStatus) !== null && (
                       <span className="alerts-quiet-note">
@@ -546,7 +556,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                   </td>
                   <td className="actions-cell">
                     <div className="summary-email-actions">
-                      {alertStatus?.connectedAt ? (
+                      {DEMO_LOCK && (alertStatus?.connectedAt || alertsPossible) ? (
+                        <LockedButton reason={DEMO_LOCK.alerts} className="btn btn-xs">{alertStatus?.connectedAt ? 'Manage' : 'Set up'}</LockedButton>
+                      ) : alertStatus?.connectedAt ? (
                         <button type="button" className="btn btn-xs" onClick={() => openManageAlerts()}>Manage</button>
                       ) : alertsPossible ? (
                         <button type="button" className="btn btn-xs" onClick={openAlertSetup}>Set up</button>
@@ -562,18 +574,18 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                       <td className="primary-cell">Card ending {ending}</td>
                       <td className="meta-cell">{owner ? `${owner.alertEndings![ending] || 'No one'} on ${owner.cardLabel}` : 'Whose card is this?'}</td>
                       <td className="actions-cell">
-                        <FilterSelect
-                          compact
-                          value={value}
-                          onChange={(v) => assignCardEnding(ending, v)}
-                          options={[
+                        {(() => {
+                          const options = [
                             { value: '', label: 'Not assigned' },
                             ...cardProfiles.flatMap((p) => p.cardholders.map((name) => ({
                               value: `${p.id}|${name}`,
                               label: cardProfiles.length > 1 ? `${name.split(' ')[0] || name} · ${p.cardLabel}` : name,
                             }))),
-                          ]}
-                        />
+                          ];
+                          return DEMO_LOCK
+                            ? <LockedValue reason={DEMO_LOCK.cards}>{options.find((o) => o.value === value)?.label ?? 'Not assigned'}</LockedValue>
+                            : <FilterSelect compact value={value} onChange={(v) => assignCardEnding(ending, v)} options={options} />;
+                        })()}
                       </td>
                     </tr>
                   );

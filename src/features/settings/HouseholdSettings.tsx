@@ -1,3 +1,5 @@
+import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { ROLE_LOCK } from '../../lib/locks';
 import { useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { asMonthBasis } from '../../lib/spendingMonth';
@@ -45,7 +47,7 @@ export function HouseholdSettings(props: SettingsProps) {
                   <td className="primary-cell"><strong>Statement month</strong></td>
                   <td className="meta-cell">The month a statement counts toward. Dec 4 – Jan 3 is December if spent, January if paid.</td>
                   <td className="actions-cell">
-                    {!setUp ? <span className="meta-cell">{monthBasis === 'paid' ? 'Month paid' : 'Month spent'}</span> : (
+                    {!setUp ? <LockedValue reason={ROLE_LOCK}>{monthBasis === 'paid' ? 'Month paid' : 'Month spent'}</LockedValue> : (
                     <FilterSelect
                       compact
                       value={monthBasis}
@@ -88,6 +90,7 @@ export function HouseholdSettings(props: SettingsProps) {
                           <td className="primary-cell"><strong>{year}</strong></td>
                           <td className="meta-cell">{closed ? 'Closed' : 'Open'}</td>
                           <td className="actions-cell">
+                            {!setUp && <LockedButton reason={ROLE_LOCK} className="btn btn-xs">{closed ? 'Reopen' : 'Close year'}</LockedButton>}
                             {setUp && <button
                               type="button"
                               className="btn btn-xs"

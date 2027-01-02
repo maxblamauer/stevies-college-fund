@@ -594,6 +594,9 @@
   .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; position: static; transform: none; }
   /* An empty table's row has no buttons, so no room is kept for them: its text sits in the middle */
   .settings-page .data-table tbody tr:has(> td.empty-state) { padding-right: 16px; }
+  /* A locked button is wider by its lock, and a locked value is text: room is kept so nothing runs under them */
+  .settings-page .data-table tbody tr:not(:has(.row-actions-more)):has(td.actions-cell .is-locked) { padding-right: 112px; }
+  .settings-page .data-table tbody tr:not(:has(.row-actions-more)):has(td.actions-cell .locked-value) { padding-right: 180px; }
   /* Details read as one line: "BMO · Alex Morgan, Sam Lee", "Northwind · Controller" */
   .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
   .settings-page .data-table tbody td.meta2-cell:not(:empty):not(:has(> .income-job-none:only-child)) ~ td.meta3-cell:not(:empty)::before { content: '·'; display: inline; margin-right: 8px; color: var(--text-muted); }

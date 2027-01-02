@@ -26,6 +26,9 @@ import { daysBetween, todayIso } from '../../lib/cycle';
 import { MONTHS, MONTHS_LONG } from './views/data';
 import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
 import { GettingStarted } from './GettingStarted';
+import { NeedsMore } from '../../components/ui/Locked';
+import { Lock } from 'lucide-react';
+import { TRENDS_NOTE } from './views/data';
 import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { useClaudeAccess } from '../../lib/claudeAccess';
 import { isPayment } from '../../lib/payments';
@@ -710,6 +713,8 @@ export function Dashboard({
     onEditPlan,
   };
   const themeView = themeId === 'classic' || periods.length === 0 ? null : themeId;
+  // Trends compares months, so with one month there's nothing to compare yet
+  const trendsLocked = periods.length === 1;
 
   // The open statement is this month, not history: Overview shows it first, above the totals
   const showSoFar = !loading && !loadError && !selectedStatement && !themeView && soFar.length > 0;
@@ -764,9 +769,10 @@ export function Dashboard({
               role="radio"
               aria-checked={themeId === t.id}
               className={themeId === t.id ? 'is-on' : undefined}
-              title={t.question}
+              title={t.id === 'trends' && trendsLocked ? TRENDS_NOTE : t.question}
               onClick={() => setThemeId(t.id)}
             >
+              {t.id === 'trends' && trendsLocked && <Lock size={12} strokeWidth={2.25} className="view-lock" aria-label="Locked:" />}
               {t.name}
             </button>
           ))}
@@ -845,7 +851,9 @@ export function Dashboard({
       ) : themeView ? (
         <div key={`${themeView}-${selectedStatement}`}>
           <Suspense fallback={<div className="auth-loading"><StevieLoader /></div>}>
-            {themeView === 'trends' && <TrendsView data={viewData} />}
+            {themeView === 'trends' && (trendsLocked
+              ? <NeedsMore whole note={TRENDS_NOTE}><TrendsView data={viewData} /></NeedsMore>
+              : <TrendsView data={viewData} />)}
             {themeView === 'cashflow' && <CashFlowView data={viewData} />}
             {themeView === 'calendar' && <CalendarView data={viewData} />}
           </Suspense>
@@ -1029,9 +1037,7 @@ export function Dashboard({
             {!selectedStatement && (!showCardFilter || selectedCard) && stmtTotals.length < 2 && (
               <div className="chart-card">
                 <h3>Spending trend</h3>
-                <div className="chart-placeholder">
-                  <p>Upload more statements to see your spending trend over time.</p>
-                </div>
+                <NeedsMore note={TRENDS_NOTE}><div className="chart-placeholder chart-placeholder--locked" /></NeedsMore>
               </div>
             )}
 

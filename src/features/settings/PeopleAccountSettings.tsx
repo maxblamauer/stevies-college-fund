@@ -1,3 +1,5 @@
+import { LockedButton } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useDialogs } from '../../components/ui/dialogContext';
@@ -92,7 +94,7 @@ export function PeopleAccountSettings(props: SettingsProps) {
                 <strong>Delete {householdName}</strong>
                 <span>Everything in it, for everyone. Can’t be undone.</span>
               </div>
-              <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteHousehold()}>Delete</button>
+              {DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn btn-xs btn-remove">Delete</LockedButton> : <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteHousehold()}>Delete</button>}
             </li>
           )}
           <li className="danger-row">
@@ -100,7 +102,7 @@ export function PeopleAccountSettings(props: SettingsProps) {
               <strong>Delete your account</strong>
               <span>{isOwner ? `Your sign-in. You own ${householdName}, so it goes too.` : `Your sign-in. ${householdName} stays for the others.`}</span>
             </div>
-            <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteAccount()}>Delete</button>
+            {DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn btn-xs btn-remove">Delete</LockedButton> : <button type="button" className="btn btn-xs btn-remove" onClick={() => void askDeleteAccount()}>Delete</button>}
           </li>
         </ul>
       </section>

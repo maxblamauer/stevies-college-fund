@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, MoreHorizontal } from 'lucide-react';
+import { ChevronRight, Lock, MoreHorizontal } from 'lucide-react';
 import { Modal } from './Modal';
 
 export interface RowAction {
@@ -7,6 +7,8 @@ export interface RowAction {
   /** One line under the label: what the action does */
   hint?: string;
   destructive?: boolean;
+  /** Can't be done here (the demo, or your role): a lock in place of the arrow, and onSelect says why */
+  locked?: boolean;
   onSelect: () => void;
 }
 
@@ -22,7 +24,7 @@ export function RowActions({ title, actions, children }: { title: string; action
       <span className="row-actions-inline">{children}</span>
       {actions.length === 1 ? (
         <button type="button" className="row-actions-more row-actions-one" aria-label={`${actions[0].label} ${title}`} onClick={actions[0].onSelect}>
-          <ChevronRight size={18} aria-hidden />
+          {actions[0].locked ? <Lock size={15} aria-hidden /> : <ChevronRight size={18} aria-hidden />}
         </button>
       ) : actions.length > 1 && (
         <button type="button" className="row-actions-more" aria-label={`More for ${title}`} onClick={() => setOpen(true)}>

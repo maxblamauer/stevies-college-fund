@@ -1,3 +1,5 @@
+import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { DEMO_LOCK, ROLE_LOCK } from '../../lib/locks';
 import { useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { Modal } from '../../components/ui/Modal';
@@ -80,7 +82,6 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
   const [members, setMembers] = useState<Member[]>([]);
   const [household, setHousehold] = useState<{ summaryEmail?: unknown; cycleReminder?: unknown; largePurchaseAmount?: unknown; alertsConnected?: boolean }>({});
   const [amountText, setAmountText] = useState('');
-  const [error, setError] = useState('');
 
   useEffect(() => {
     const off1 = onSnapshot(collection(db, 'households', householdId, 'members'), (snap) => {
@@ -101,14 +102,13 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
   const mine = members.find((m) => m.id === me);
   const setMine = async (kind: EmailKind, on: boolean) => {
     if (!me) return;
-    setError('');
     try {
       await updateDoc(doc(db, 'households', householdId, 'members', me), { [`emails.${kind}`]: on });
       const name = SECTIONS.flatMap((x) => x.rows).find((r) => r.kind === kind)?.name ?? 'Email';
       dialogs.notify(`${name} ${on ? 'on' : 'off'} for you`);
     } catch (err) {
       console.error('Failed to save email choice:', err);
-      setError('Couldn’t save that. Try again.');
+      dialogs.notify('Couldn’t save that. Try again.');
     }
   };
   const saveAmount = async () => {
@@ -120,7 +120,7 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
       dialogs.notify(`Large purchase emails over $${n.toLocaleString('en-CA')}`);
     } catch (err) {
       console.error('Failed to save large purchase amount:', err);
-      setError('Couldn’t save that. Try again.');
+      dialogs.notify('Couldn’t save that. Try again.');
       setAmountText(String(threshold));
     }
   };
@@ -138,6 +138,7 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
             {e.kind === 'largePurchase' ? (
               <span className="email-amount">
                 {e.what}{' '}
+                {!canSetUp && <LockedValue reason={ROLE_LOCK}><span className="sr-only">Set by an admin</span></LockedValue>}
                 <span className="email-amount-field">
                   $<input
                     className="money"
@@ -157,7 +158,9 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
           </span>
           <span className="email-also">
             {others.length > 0 && <>{alsoOn.length ? `Also on for ${alsoOn.join(', ')}` : `Off for ${others.map(firstName).join(', ')}`}<span aria-hidden="true"> · </span></>}
-            <button type="button" className="pay-link email-preview-link" onClick={() => void openPreview(e)}>Preview</button>
+            {DEMO_LOCK
+              ? <LockedButton reason={DEMO_LOCK.emails} className="pay-link email-preview-link">Preview</LockedButton>
+              : <button type="button" className="pay-link email-preview-link" onClick={() => void openPreview(e)}>Preview</button>}
           </span>
         </td>
         <td className="actions-cell">
@@ -174,7 +177,7 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
 
   return (
     <>
-      <SectionHead title="Emails" hint={<>Each person picks their own. Your switch is on the right.{error && <span className="email-settings-error"> {error}</span>}</>} />
+      <SectionHead title="Emails" hint="Each person picks their own. Your switch is on the right." />
       {SECTIONS.map((sec) => (
         <section key={sec.title} className="email-section">
           <h3 className="email-section-title">{sec.title}</h3>

@@ -1,3 +1,5 @@
+import { LockedButton } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -263,11 +265,13 @@ export function IncomeSettings({ householdId }: SettingsProps) {
               : 'Take-home income per person, for the surplus on the dashboard.'}
             action={
               <div className="section-head-action income-head-actions">
-                {claude && (
+                {claude && (DEMO_LOCK ? (
+                  <LockedButton reason={DEMO_LOCK.reading}>Upload paystub</LockedButton>
+                ) : (
                   <button type="button" className="btn btn-sm" onClick={() => setPaystubFor(null)}>
                     Upload paystub
                   </button>
-                )}
+                ))}
                 <button type="button" className="btn btn-sm" onClick={openAddIncome}>
                   Add income
                 </button>
@@ -497,7 +501,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
         <PayPanel
           inc={incomeSources.find((s) => s.id === panelFor)!}
           onClose={() => setPanelFor(null)}
-          onUploadPaystub={claude ? () => setPaystubFor(panelFor) : undefined}
+          onUploadPaystub={claude ? () => (DEMO_LOCK ? dialogs.notify(DEMO_LOCK.reading) : setPaystubFor(panelFor)) : undefined}
           onEditStub={(shown) => {
             // The panel's copy has the job start moved to the employer's first paystub; edit the one as saved
             const inc = incomeSources.find((x) => x.id === panelFor)!;

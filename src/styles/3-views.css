@@ -1596,7 +1596,6 @@ button.vz-purchase { flex: 1; min-width: 0; padding: 0; border: 0; background: n
   background: var(--bg-card); color: var(--text); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums;
 }
 .email-amount-field input:focus { outline: none; border-color: var(--accent); }
-.email-settings-error { color: var(--red); }
 
 /* Transactions: paid for someone, waiting to be paid back */
 .awaiting-badge {

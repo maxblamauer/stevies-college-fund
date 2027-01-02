@@ -1,3 +1,5 @@
+import { LockedButton } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { Timestamp, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -287,7 +289,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
           ) : (
             <>
               <button type="button" className="btn" onClick={() => setInviting(false)}>Cancel</button>
-              <button type="button" className="btn btn-save" onClick={() => void createInvite()} disabled={busy}>{busy ? 'Making…' : 'Make invite link'}</button>
+              {DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn">Make invite link</LockedButton> : <button type="button" className="btn btn-save" onClick={() => void createInvite()} disabled={busy}>{busy ? 'Making…' : 'Make invite link'}</button>}
             </>
           )}
         </div>
@@ -325,12 +327,12 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
         )}
         {/* A form: Remove · Cancel · Save. Your own row (to leave) has nothing to save: Leave household · Close */}
         <div className="edit-card-panel-actions">
-          {managing && managing.id !== userId && canRemove(role, managing.role) && <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>}
-          {managing && managing.id === userId && <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>}
+          {managing && managing.id !== userId && canRemove(role, managing.role) && (DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn btn-remove">Remove</LockedButton> : <button type="button" className="btn btn-remove" onClick={() => void removeMember(managing)}>Remove</button>)}
+          {managing && managing.id === userId && (DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn btn-remove">Leave household</LockedButton> : <button type="button" className="btn btn-remove" onClick={() => void leave()}>Leave household</button>)}
           {managing && editable(managing) ? (
             <>
               <button type="button" className="btn" onClick={() => setManaging(null)}>Cancel</button>
-              <button type="button" className="btn btn-save" onClick={() => void saveRole(managing)}>Save</button>
+              {DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn">Save</LockedButton> : <button type="button" className="btn btn-save" onClick={() => void saveRole(managing)}>Save</button>}
             </>
           ) : (
             <button type="button" className="btn" onClick={() => setManaging(null)}>Close</button>
@@ -351,7 +353,7 @@ export function HouseholdPeople({ householdId, householdName, userId, userName, 
           </ModalBodyPanel>
         )}
         <div className="edit-card-panel-actions">
-          {managingInvite && <button type="button" className="btn btn-remove" onClick={() => void cancelInvite(managingInvite)}>Cancel invite</button>}
+          {managingInvite && (DEMO_LOCK ? <LockedButton reason={DEMO_LOCK.sharing} className="btn btn-remove">Cancel invite</LockedButton> : <button type="button" className="btn btn-remove" onClick={() => void cancelInvite(managingInvite)}>Cancel invite</button>)}
           {managingInvite && <button type="button" className="btn" onClick={() => void copyLink(managingInvite)}>Copy link</button>}
           {managingInvite && <button type="button" className="btn btn-save" onClick={() => void shareLink(managingInvite)}>Share</button>}
         </div>

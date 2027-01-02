@@ -3,6 +3,7 @@
  * Income − fixed bills − card spending = left over, drawn as one flow, then month by month.
  */
 import { useState } from 'react';
+import { NeedsMore } from '../../../components/ui/Locked';
 import { categoryColor } from '../../../lib/appearance';
 import stevieMark from '../../../assets/stevie-logo-mark-sm.png';
 import { CardRows, FlowList, Sankey, SignedColumns, type FlowLink, type FlowNode } from './charts';
@@ -240,18 +241,33 @@ export function CashFlowView({ data }: { data: ViewData }) {
       ]} />
 
       <section className="chart-card vz-card">
-        <h3>{income > 0 ? 'Left over each month' : 'Fixed bills and card spending each month'}</h3>
-        <p className="vz-sub">
-          {income > 0 ? 'Income minus fixed bills and card spending. Select a month to see its flow above, or select it again for the year.' : 'Add income under Settings to see what was left. Select a month to see it above.'}
-        </p>
-        <SignedColumns
-          labels={periods.map((p) => p.label)}
-          values={income > 0 ? leftByMonth : periods.map((p) => p.total + fixedOf(p.key).reduce((s, e) => s + e.amount, 0))}
-          selected={yearly ? -1 : focusIndex}
-          fmt={(n) => money0(n)}
-          height={260}
-          onSelect={(i) => data.onPick(!yearly && i === focusIndex ? null : i)}
-        />
+        <h3>Left over each month</h3>
+        <p className="vz-sub">Income minus fixed bills and card spending.{income > 0 ? ' Select a month to see its flow above, or select it again for the year.' : ''}</p>
+        {income > 0 ? (
+          <SignedColumns
+            labels={periods.map((p) => p.label)}
+            values={leftByMonth}
+            selected={yearly ? -1 : focusIndex}
+            fmt={(n) => money0(n)}
+            height={260}
+            onSelect={(i) => data.onPick(!yearly && i === focusIndex ? null : i)}
+          />
+        ) : (
+          // Without pay there's nothing to be left over from: the bills and card spending stand in, greyed
+          <NeedsMore
+            note="Add your pay to see what’s left each month"
+            action={data.onEditPlan && <button type="button" className="btn btn-sm btn-save" onClick={data.onEditPlan}>Add your pay</button>}
+          >
+            <SignedColumns
+              labels={periods.map((p) => p.label)}
+              values={periods.map((p) => p.total + fixedOf(p.key).reduce((s, e) => s + e.amount, 0))}
+              selected={-1}
+              fmt={(n) => money0(n)}
+              height={260}
+              onSelect={() => {}}
+            />
+          </NeedsMore>
+        )}
       </section>
     </div>
   );

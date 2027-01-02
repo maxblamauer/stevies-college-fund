@@ -113,6 +113,9 @@ export function groupTotals(txns: ViewTxn[], statementIds: Set<string> | null): 
     .sort((a, b) => b.total - a.total);
 }
 
+/** What a chart that compares months says while there's only one */
+export const TRENDS_NOTE = 'Needs 2 months of statements';
+
 /** Round up to a clean axis maximum with `ticks` steps. */
 export function niceMax(v: number, ticks = 4): number {
   if (v <= 0) return ticks;
