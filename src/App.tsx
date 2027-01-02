@@ -270,6 +270,11 @@ function App() {
     goToTab('settings');
   };
 
+  const openCardSettings = () => {
+    window.history.replaceState(null, '', '#settings/cards');
+    goToTab('settings');
+  };
+
   const goToTab = (tab: Tab) => {
     setActiveTab(tab);
     setTxnFocus(null);
@@ -549,6 +554,7 @@ function App() {
             onUploadStatement={() => goToTab('upload')}
             onReview={(statementId) => setReviewing({ statementId })}
             onEditPlan={openIncomeSettings}
+            onSetUpCard={openCardSettings}
             theme={theme}
             householdId={householdId}
             selectedStatement={selectedStatement}

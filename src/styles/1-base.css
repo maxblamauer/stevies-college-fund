@@ -918,6 +918,43 @@ tr:hover {
   color: var(--text-muted);
 }
 
+/* Get started: the dashboard before the first statement (GettingStarted.tsx) */
+.getting-started {
+  max-width: 560px;
+  margin: 24px auto;
+  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.getting-started-title { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--text); }
+.getting-started-lead { margin: 0 0 16px; font-size: 14px; color: var(--text-muted); }
+.getting-started-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.getting-started-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.getting-started-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+.getting-started-step--done .getting-started-icon { background: var(--green); color: var(--bg-card); }
+.getting-started-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.getting-started-text strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.getting-started-text > span { font-size: 13px; color: var(--text-muted); }
+.getting-started-step--done .getting-started-text strong { color: var(--text-muted); }
+.getting-started-optional { font-weight: 400; color: var(--text-muted); }
+.getting-started-step .btn { flex: none; }
+
 .transactions-toolbar {
   display: flex;
   flex-direction: column;

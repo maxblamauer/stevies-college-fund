@@ -25,6 +25,7 @@ import type { Period, ViewData, ViewTxn } from './views/data';
 import { daysBetween, todayIso } from '../../lib/cycle';
 import { MONTHS, MONTHS_LONG } from './views/data';
 import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
+import { GettingStarted } from './GettingStarted';
 // The extra views load when first picked; Classic is built in
 const TrendsView = lazyScreen(() => import('./views/TrendsView').then((m) => m.TrendsView));
 const CashFlowView = lazyScreen(() => import('./views/CashFlowView').then((m) => m.CashFlowView));
@@ -104,6 +105,8 @@ interface Props {
   onReview?: (statementId: string) => void;
   /** Open Settings › Income (from Cash flow’s income links) */
   onEditPlan?: () => void;
+  /** Open Settings › Cards (from Get started, before there's a statement) */
+  onSetUpCard?: () => void;
   /** Coming back from Transactions: scroll to where the dashboard was */
   restoreScroll?: number | null;
   onScrollRestored?: () => void;
@@ -147,6 +150,7 @@ export function Dashboard({
   onUploadStatement,
   onReview,
   onEditPlan,
+  onSetUpCard,
   restoreScroll,
   onScrollRestored,
   theme,
@@ -803,9 +807,13 @@ export function Dashboard({
           </div>
         </div>
       ) : byCategory.length === 0 ? (
-        <div className="empty-state">
-          <p>No data yet. Upload a statement to see your spending dashboard.</p>
-        </div>
+        <GettingStarted
+          hasCard={cardProfiles.length > 0}
+          hasPay={incomeSources.length > 0}
+          onSetUpCard={onSetUpCard}
+          onUpload={onUploadStatement}
+          onAddPay={onEditPlan}
+        />
       ) : themeView ? (
         <div key={`${themeView}-${selectedStatement}`}>
           <Suspense fallback={<div className="auth-loading"><StevieLoader /></div>}>
