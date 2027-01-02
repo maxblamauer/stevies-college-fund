@@ -26,7 +26,7 @@ import { daysBetween, todayIso } from '../../lib/cycle';
 import { MONTHS, MONTHS_LONG } from './views/data';
 import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
 import { GettingStarted } from './GettingStarted';
-import { NeedsMore } from '../../components/ui/Locked';
+import { DemoLock, NeedsMore } from '../../components/ui/Locked';
 import { Lock } from 'lucide-react';
 import { TRENDS_NOTE } from './views/data';
 import { useSlowLoading } from '../../hooks/useSlowLoading';
@@ -1544,7 +1544,7 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
           <>
             {onUpload && <button type="button" className="btn btn-sm" onClick={onUpload}>Upload statement</button>}
             {/* One primary at a time: Review leads until nothing is left, then Close takes over */}
-            <button
+            <DemoLock><button
               type="button"
               className={`btn btn-sm${toReview > 0 ? '' : ' btn-save'}`}
               disabled={toReview > 0 || closing}
@@ -1552,7 +1552,7 @@ function SoFarCard({ total, typical, txns, budgets, periodStart, periodEnd, card
               onClick={close}
             >
               {closing ? 'Closing…' : 'Close statement'}
-            </button>
+            </button></DemoLock>
           </>
         )}
       </div>

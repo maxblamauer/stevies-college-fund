@@ -1,4 +1,4 @@
-import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { DemoLock, LockedValue } from '../../components/ui/Locked';
 import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
@@ -460,9 +460,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           <SectionHead
             title="Credit cards"
             hint="How each card's statements are read."
-            action={claude && (DEMO_LOCK ? (
-              <LockedButton reason={DEMO_LOCK.cards} className="btn btn-sm section-head-action">Add card</LockedButton>
-            ) : (
+            action={claude && ((
               <button
                 type="button"
                 className="btn btn-sm section-head-action"
@@ -500,17 +498,11 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                     <td className="meta-cell">{p.bankName}</td>
                     <td className="meta2-cell">{p.cardholders.join(', ') || '—'}</td>
                     <td className="actions-cell">
-                      {DEMO_LOCK ? (
-                        <RowActions title={p.cardLabel} actions={[{ label: 'Edit', locked: true, onSelect: () => dialogs.notify(DEMO_LOCK?.cards ?? '') }]}>
-                          <LockedButton reason={DEMO_LOCK.cards} className="btn btn-xs">Edit</LockedButton>
-                        </RowActions>
-                      ) : (
                         <RowActions title={p.cardLabel} actions={[{ label: 'Edit', onSelect: () => startEditCard(p) }]}>
                           <button type="button" className="btn btn-xs" onClick={() => startEditCard(p)}>
                             Edit
                           </button>
                         </RowActions>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -556,9 +548,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                   </td>
                   <td className="actions-cell">
                     <div className="summary-email-actions">
-                      {DEMO_LOCK && (alertStatus?.connectedAt || alertsPossible) ? (
-                        <LockedButton reason={DEMO_LOCK.alerts} className="btn btn-xs">{alertStatus?.connectedAt ? 'Manage' : 'Set up'}</LockedButton>
-                      ) : alertStatus?.connectedAt ? (
+                      {alertStatus?.connectedAt ? (
                         <button type="button" className="btn btn-xs" onClick={() => openManageAlerts()}>Manage</button>
                       ) : alertsPossible ? (
                         <button type="button" className="btn btn-xs" onClick={openAlertSetup}>Set up</button>
@@ -623,11 +613,11 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           <p className="modal-note">To use another Gmail or start over, disconnect, then set it up again. The old script stops working right away.</p>
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
-          <button type="button" className="btn btn-remove" disabled={alertBusy} onClick={async () => { setManagingAlerts(false); await disconnectAlerts(); }}>
+          <DemoLock reason={DEMO_LOCK?.alerts}><button type="button" className="btn btn-remove" disabled={alertBusy} onClick={async () => { setManagingAlerts(false); await disconnectAlerts(); }}>
             Disconnect
-          </button>
+          </button></DemoLock>
           <button type="button" className="btn" onClick={() => setManagingAlerts(false)}>Cancel</button>
-          <button type="button" className="btn btn-save" onClick={() => { setManagingAlerts(false); if (alertsOnDraft === Boolean(alertStatus?.off)) void setAlertsOn(alertsOnDraft); }}>Save</button>
+          <DemoLock reason={DEMO_LOCK?.alerts}><button type="button" className="btn btn-save" onClick={() => { setManagingAlerts(false); if (alertsOnDraft === Boolean(alertStatus?.off)) void setAlertsOn(alertsOnDraft); }}>Save</button></DemoLock>
         </div>
       </Modal>
 
@@ -654,7 +644,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           ) : (
             <div className="alert-setup-make">
               {alertSetup.error && <p className="summary-preview-message summary-preview-message--error">{alertSetup.error}</p>}
-              <button type="button" className="btn btn-save" onClick={makeAlertScript}>Make my script</button>
+              <DemoLock reason={DEMO_LOCK?.alerts}><button type="button" className="btn btn-save" onClick={makeAlertScript}>Make my script</button></DemoLock>
             </div>
           )}
         </ModalBodyPanel>
@@ -721,7 +711,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               <button type="button" className="btn" onClick={cancelAddCard}>
                 Cancel
               </button>
-              <button
+              <DemoLock reason={DEMO_LOCK?.reading}><button
                 type="button"
                 className="btn btn-save"
                 onClick={() => {
@@ -730,7 +720,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 }}
               >
                 Next
-              </button>
+              </button></DemoLock>
             </div>
             {addCardError && <p className="login-error household-inline-error edit-card-panel-error">{addCardError}</p>}
           </>
@@ -836,16 +826,16 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editingCardId && (
-            <button type="button" className="btn btn-remove" onClick={() => { const id = editingCardId; cancelEditCard(); void removeCard(id); }}>
+            <DemoLock reason={DEMO_LOCK?.cards}><button type="button" className="btn btn-remove" onClick={() => { const id = editingCardId; cancelEditCard(); void removeCard(id); }}>
               Remove
-            </button>
+            </button></DemoLock>
           )}
           <button type="button" className="btn" onClick={cancelEditCard}>
             Cancel
           </button>
-          <button type="button" className="btn btn-save" onClick={() => void saveEditCard()}>
+          <DemoLock reason={DEMO_LOCK?.cards}><button type="button" className="btn btn-save" onClick={() => void saveEditCard()}>
             Save
-          </button>
+          </button></DemoLock>
         </div>
         {editCardError && (
           <p className="login-error household-inline-error edit-card-panel-error">{editCardError}</p>

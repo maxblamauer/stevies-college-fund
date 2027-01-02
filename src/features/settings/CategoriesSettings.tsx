@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -168,14 +169,14 @@ export function CategoriesSettings({
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editing !== null && editing !== 'new' && (
-            <button type="button" className="btn btn-remove" onClick={() => { const c = editing; setEditing(null); void remove(c); }}>
+            <DemoLock><button type="button" className="btn btn-remove" onClick={() => { const c = editing; setEditing(null); void remove(c); }}>
               Remove
-            </button>
+            </button></DemoLock>
           )}
           <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-          <button type="button" className="btn btn-save" disabled={saving} onClick={() => void submit()}>
+          <DemoLock><button type="button" className="btn btn-save" disabled={saving} onClick={() => void submit()}>
             {editing === 'new' ? 'Add category' : 'Save'}
-          </button>
+          </button></DemoLock>
         </div>
         {error && <p className="login-error household-inline-error edit-card-panel-error">{error}</p>}
       </Modal>

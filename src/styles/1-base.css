@@ -2589,7 +2589,7 @@ tr:hover {
   border-radius: 8px;
   font-size: 14px;
   font-weight: 500;
-  z-index: 300;
+  z-index: 3000; /* above modals (2000), so a message about one shows over it */
   animation: toastIn 0.2s ease-out, toastOut 0.3s ease-in 2s forwards;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);

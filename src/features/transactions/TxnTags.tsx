@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 /**
  * Notes and tags on purchases, for Transactions: the editor for one purchase, and the Tags window
  * with each tag's total across categories.
@@ -76,7 +77,7 @@ export function TxnNoteEditor({ open, title, amount, note, tags, suggestions, on
       </ModalBodyPanel>
       <div className="edit-card-panel-actions">
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn btn-save" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <DemoLock><button type="button" className="btn btn-save" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button></DemoLock>
       </div>
     </Modal>
   );

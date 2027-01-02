@@ -1,4 +1,4 @@
-import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { DemoLock, DemoLockField, LockedButton, LockedValue } from '../../components/ui/Locked';
 import { ROLE_LOCK } from '../../lib/locks';
 import { useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
@@ -48,7 +48,7 @@ export function HouseholdSettings(props: SettingsProps) {
                   <td className="meta-cell">The month a statement counts toward. Dec 4 – Jan 3 is December if spent, January if paid.</td>
                   <td className="actions-cell">
                     {!setUp ? <LockedValue reason={ROLE_LOCK}>{monthBasis === 'paid' ? 'Month paid' : 'Month spent'}</LockedValue> : (
-                    <FilterSelect
+                    <DemoLockField><FilterSelect
                       compact
                       value={monthBasis}
                       onChange={(v) => {
@@ -61,7 +61,7 @@ export function HouseholdSettings(props: SettingsProps) {
                         { value: 'spent', label: 'Month spent' },
                         { value: 'paid', label: 'Month paid' },
                       ]}
-                    />
+                    /></DemoLockField>
                     )}
                   </td>
                 </tr>
@@ -91,7 +91,7 @@ export function HouseholdSettings(props: SettingsProps) {
                           <td className="meta-cell">{closed ? 'Closed' : 'Open'}</td>
                           <td className="actions-cell">
                             {!setUp && <LockedButton reason={ROLE_LOCK} className="btn btn-xs">{closed ? 'Reopen' : 'Close year'}</LockedButton>}
-                            {setUp && <button
+                            {setUp && <DemoLock><button
                               type="button"
                               className="btn btn-xs"
                               disabled={yearBusy === year}
@@ -109,7 +109,7 @@ export function HouseholdSettings(props: SettingsProps) {
                               }}
                             >
                               {closed ? 'Reopen' : 'Close year'}
-                            </button>}
+                            </button></DemoLock>}
                           </td>
                         </tr>
                       );

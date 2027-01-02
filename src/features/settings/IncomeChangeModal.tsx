@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useMemo, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../../firebase';
@@ -498,9 +499,9 @@ export function IncomeChangeModal({ householdId, source: full, initial, initialK
       </ModalBodyPanel>
       <div className="edit-card-panel-actions">
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-        <button type="button" className="btn btn-save" onClick={() => void save()} disabled={busy || !valid}>
+        <DemoLock><button type="button" className="btn btn-save" onClick={() => void save()} disabled={busy || !valid}>
           {busy ? 'Saving…' : initial ? 'Save' : 'Add to history'}
-        </button>
+        </button></DemoLock>
       </div>
       {(error || (kind && typeof draft === 'string')) && (
         <p className="login-error household-inline-error edit-card-panel-error">{error || (draft as string)}</p>

@@ -1,3 +1,5 @@
+import { DEMO_LOCK } from '../../lib/locks';
+import { DemoLock } from '../../components/ui/Locked';
 import { Check, Lock, StickyNote, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { allCategories } from '../../lib/categoryGroups';
@@ -47,8 +49,10 @@ export function PurchaseSheet(p: PurchaseSheetProps) {
         <p className="purchase-sheet-meta">{p.meta}</p>
       </div>
 
-      {p.locked && (
+      {p.locked ? (
         <p className="purchase-sheet-locked"><Lock size={14} aria-hidden /> This year is closed, so this purchase is read-only.</p>
+      ) : DEMO_LOCK && (
+        <p className="purchase-sheet-locked"><Lock size={14} aria-hidden /> {DEMO_LOCK.saving}</p>
       )}
 
       <label className="purchase-sheet-field">
@@ -56,7 +60,7 @@ export function PurchaseSheet(p: PurchaseSheetProps) {
         <select
           className="purchase-sheet-select"
           value={p.category}
-          disabled={p.locked}
+          disabled={p.locked || !!DEMO_LOCK}
           onChange={(e) => p.onCategory(e.target.value)}
         >
           {!allCategories().includes(p.category) && <option value={p.category}>{p.category}</option>}
@@ -66,7 +70,7 @@ export function PurchaseSheet(p: PurchaseSheetProps) {
         </select>
       </label>
 
-      <fieldset className="purchase-sheet-field purchase-sheet-status" disabled={p.locked}>
+      <fieldset className="purchase-sheet-field purchase-sheet-status" disabled={p.locked || !!DEMO_LOCK}>
         <legend>Status</legend>
         <div className="purchase-sheet-choices">
           {STATUS_CHOICES.map((c) => {
@@ -96,10 +100,10 @@ export function PurchaseSheet(p: PurchaseSheetProps) {
             <StickyNote size={16} aria-hidden />
             <span>{p.note || p.tags?.length ? 'Edit note and tags' : 'Add a note or tag'}</span>
           </button>
-          <button type="button" className="btn btn-remove purchase-sheet-action" onClick={p.onRemove}>
+          <DemoLock><button type="button" className="btn btn-remove purchase-sheet-action" onClick={p.onRemove}>
             <Trash2 size={16} aria-hidden />
             <span>Remove purchase</span>
-          </button>
+          </button></DemoLock>
         </div>
       )}
     </Modal>

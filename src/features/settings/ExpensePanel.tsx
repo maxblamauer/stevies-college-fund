@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { Modal } from '../../components/ui/Modal';
 import type { FixedExpense } from '../../types';
 import { expenseAmounts, expenseStatus, prevMonth } from '../../lib/fixedExpenses';
@@ -82,7 +83,7 @@ export function ExpensePanel({ e, onClose, onEdit, onRemove }: Props) {
       </div>
 
       <div className="pay-panel-foot">
-        <button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {e.label}</button>
+        <DemoLock><button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {e.label}</button></DemoLock>
       </div>
     </Modal>
   );

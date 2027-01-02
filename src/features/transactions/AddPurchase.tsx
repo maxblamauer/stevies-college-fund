@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useEffect, useMemo, useState } from 'react';
 import { Timestamp, addDoc, collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -318,12 +319,12 @@ export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }
       <div className="add-actions">
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         {mode === 'type' && (
-          <button type="button" className="btn btn-save" onClick={() => void addTyped()} disabled={busy || !card}>Add purchase</button>
+          <DemoLock><button type="button" className="btn btn-save" onClick={() => void addTyped()} disabled={busy || !card}>Add purchase</button></DemoLock>
         )}
         {mode === 'screenshot' && read && read.transactions.length > 0 && (
-          <button type="button" className="btn btn-save" onClick={() => void addRead()} disabled={busy || ticked === 0 || !card}>
+          <DemoLock><button type="button" className="btn btn-save" onClick={() => void addRead()} disabled={busy || ticked === 0 || !card}>
             Add {ticked}
-          </button>
+          </button></DemoLock>
         )}
       </div>
     </Modal>

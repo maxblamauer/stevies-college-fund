@@ -1,4 +1,4 @@
-import { LockedButton } from '../../components/ui/Locked';
+import { DemoLock, LockedButton } from '../../components/ui/Locked';
 import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField } from 'firebase/firestore';
@@ -448,9 +448,9 @@ export function IncomeSettings({ householdId }: SettingsProps) {
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           <button type="button" className="btn" onClick={closeIncomeModal}>Cancel</button>
-          <button type="button" className="btn btn-save" onClick={() => void saveIncome()}>
+          <DemoLock><button type="button" className="btn btn-save" onClick={() => void saveIncome()}>
             {editingIncomeId ? 'Save' : 'Add income'}
-          </button>
+          </button></DemoLock>
         </div>
         {incomeError && (
           <p className="login-error household-inline-error edit-card-panel-error">{incomeError}</p>
@@ -492,7 +492,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
           </ModalBodyPanel>
           <div className="edit-card-panel-actions">
             <button type="button" className="btn" onClick={() => setStubEdit(null)}>Cancel</button>
-            <button type="button" className="btn btn-save" onClick={() => void saveStubEdit()}>Save</button>
+            <DemoLock><button type="button" className="btn btn-save" onClick={() => void saveStubEdit()}>Save</button></DemoLock>
           </div>
           {stubEdit.error && <p className="login-error household-inline-error edit-card-panel-error">{stubEdit.error}</p>}
         </Modal>

@@ -1162,3 +1162,9 @@ table tbody td.empty-state,
 .needs-more--whole .needs-more-note { justify-content: flex-start; padding-top: 180px; }
 .needs-more--whole .needs-more-note > * { position: sticky; top: 40vh; }
 .needs-more--whole .needs-more-text { font-size: 14px; padding: 10px 18px; }
+/* The demo: a switch or dropdown that would save, kept as it is with a lock before it */
+.locked-field { display: inline-flex; align-items: center; gap: 6px; cursor: not-allowed; color: var(--text-muted); }
+.locked-field-control { opacity: 0.55; pointer-events: none; display: inline-flex; }
+/* The demo: a purchase's remove, as a lock that says why */
+.txn-locked-btn { padding: 4px; border: 0; background: none; cursor: not-allowed; }
+.txn-locked-btn:hover { opacity: 0.9; }

@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { collection, getDocs, deleteDoc, doc, orderBy, query, addDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -397,9 +398,9 @@ export function BillsSettings({ householdId }: SettingsProps) {
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           <button type="button" className="btn" onClick={closeExpenseModal}>Cancel</button>
-          <button type="button" className="btn btn-save" onClick={() => void saveExpense()}>
+          <DemoLock><button type="button" className="btn btn-save" onClick={() => void saveExpense()}>
             {editingExpenseId ? 'Save' : 'Add expense'}
-          </button>
+          </button></DemoLock>
         </div>
         {expenseError && (
           <p className="login-error household-inline-error edit-card-panel-error">{expenseError}</p>
@@ -456,16 +457,16 @@ export function BillsSettings({ householdId }: SettingsProps) {
         </ModalBodyPanel>
         <div className="edit-card-panel-actions">
           {editingBudgetId && (
-            <button type="button" className="btn btn-remove" onClick={() => { const id = editingBudgetId; setEditingBudgetId(null); void removeBudget(id); }}>
+            <DemoLock><button type="button" className="btn btn-remove" onClick={() => { const id = editingBudgetId; setEditingBudgetId(null); void removeBudget(id); }}>
               Remove
-            </button>
+            </button></DemoLock>
           )}
           <button type="button" className="btn" onClick={() => { setAddingBudget(false); setEditingBudgetId(null); }}>
             Cancel
           </button>
-          <button type="button" className="btn btn-save" onClick={() => void saveBudget()}>
+          <DemoLock><button type="button" className="btn btn-save" onClick={() => void saveBudget()}>
             {editingBudgetId ? 'Save' : 'Add budget'}
-          </button>
+          </button></DemoLock>
         </div>
         {budgetError && (
           <p className="login-error household-inline-error edit-card-panel-error">{budgetError}</p>

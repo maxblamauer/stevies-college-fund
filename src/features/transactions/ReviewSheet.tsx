@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useEffect, useMemo, useState } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Check } from 'lucide-react';
@@ -143,9 +144,9 @@ export function ReviewSheet({ open, onClose, householdId, items, cardLabels, isL
           {error && <p className="review-error" role="alert">{error}</p>}
           <div className="review-actions">
             <button type="button" className="btn" onClick={next} disabled={busy}>Skip</button>
-            <button type="button" className="btn btn-save" onClick={() => void confirm()} disabled={busy}>
+            <DemoLock><button type="button" className="btn btn-save" onClick={() => void confirm()} disabled={busy}>
               <Check size={16} aria-hidden="true" /> Confirm
-            </button>
+            </button></DemoLock>
           </div>
           <p className="review-keys" aria-hidden="true">Enter to confirm · → to skip · {left} left</p>
         </div>

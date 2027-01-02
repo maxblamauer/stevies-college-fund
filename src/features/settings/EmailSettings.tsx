@@ -1,4 +1,4 @@
-import { LockedButton, LockedValue } from '../../components/ui/Locked';
+import { DemoLockField, LockedButton, LockedValue } from '../../components/ui/Locked';
 import { DEMO_LOCK, ROLE_LOCK } from '../../lib/locks';
 import { useEffect, useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
@@ -138,7 +138,7 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
             {e.kind === 'largePurchase' ? (
               <span className="email-amount">
                 {e.what}{' '}
-                {!canSetUp && <LockedValue reason={ROLE_LOCK}><span className="sr-only">Set by an admin</span></LockedValue>}
+                {(!canSetUp || DEMO_LOCK) && <LockedValue reason={!canSetUp ? ROLE_LOCK : DEMO_LOCK!.saving}><span className="sr-only">Set by an admin</span></LockedValue>}
                 <span className="email-amount-field">
                   $<input
                     className="money"
@@ -147,7 +147,7 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
                     value={amountText}
                     onChange={(ev) => setAmountText(ev.target.value)}
                     // The amount is the household's: a user (lib/roles.ts) can't change it
-                    readOnly={!canSetUp}
+                    readOnly={!canSetUp || !!DEMO_LOCK}
                     onBlur={saveAmount}
                     onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }}
                     aria-label="Large purchase amount"
@@ -165,10 +165,10 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
         </td>
         <td className="actions-cell">
           <div className="summary-email-actions">
-            <label className="fixed-expense-toggle" title={on ? 'On for you' : 'Off for you'}>
+            <DemoLockField><label className="fixed-expense-toggle" title={on ? 'On for you' : 'Off for you'}>
               <input type="checkbox" aria-label={`${e.name} email for you`} checked={on} disabled={!mine} onChange={(ev) => setMine(e.kind, ev.target.checked)} />
               <span className="fixed-expense-toggle-track" />
-            </label>
+            </label></DemoLockField>
           </div>
         </td>
       </tr>

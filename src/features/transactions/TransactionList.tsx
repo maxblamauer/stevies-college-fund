@@ -1,3 +1,5 @@
+import { DemoLock, DemoLockField } from '../../components/ui/Locked';
+import { DEMO_LOCK } from '../../lib/locks';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { StatCard } from '../../components/ui/StatCard';
@@ -451,6 +453,8 @@ export function TransactionList({
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable.map((t) => t.id)));
   const [bulkBusy, setBulkBusy] = useState(false);
   const dialogs = useDialogs();
+  // The demo doesn't save: a purchase's category, status and remove say so instead
+  const demoSays = () => { if (DEMO_LOCK) dialogs.notify(DEMO_LOCK.saving); };
   /** Each store's rule, once per store */
   const saveRulesFor = async (rows: Transaction[], category?: string) => {
     const seen = new Set<string>();
@@ -956,7 +960,8 @@ export function TransactionList({
                     <span className={`category-badge clickable-badge cat-${txn.category.toLowerCase().replace(/[^a-z]/g, '-')}`}>
                       {txn.category}
                     </span>
-                    {!locked && <select
+                    {!locked && DEMO_LOCK && <button type="button" className="category-overlay-select" aria-label={`Category: ${txn.category}. ${DEMO_LOCK.saving}`} onClick={demoSays} />}
+                    {!locked && !DEMO_LOCK && <select
                       className="category-overlay-select"
                       value=""
                       onChange={(e) => {
@@ -995,7 +1000,7 @@ export function TransactionList({
                   {(() => {
                     const status = getStatusValue(txn);
                     // Unconfirmed: the badge's own ✓ confirms; the rest of the badge opens the status menu
-                    const quick = !locked && status === 'unconfirmed';
+                    const quick = !locked && !DEMO_LOCK && status === 'unconfirmed';
                     return (
                       <span className={`status-group${quick ? ' status-group--split' : ''}`}>
                         <span className="status-cell-wrapper">
@@ -1004,7 +1009,8 @@ export function TransactionList({
                               ? <>Partial <span className="money">${txn.partialPayAmount!.toFixed(2)}</span></>
                               : getStatusLabel(txn)}
                           </span>
-                          {!locked && <select
+                          {!locked && DEMO_LOCK && <button type="button" className="status-overlay-select" aria-label={`Status: ${getStatusLabel(txn)}. ${DEMO_LOCK.saving}`} onClick={demoSays} />}
+                          {!locked && !DEMO_LOCK && <select
                             className="status-overlay-select"
                             value=""
                             aria-label={`Status of ${nameOf(txn.description, txn.description)}: ${getStatusLabel(txn)}`}
@@ -1039,6 +1045,8 @@ export function TransactionList({
                 <td className="txn-delete-cell">
                   {locked ? (
                     <span className="txn-locked-icon" title="Closed year (read-only)"><Lock size={13} /></span>
+                  ) : DEMO_LOCK ? (
+                    <button type="button" className="txn-locked-icon txn-locked-btn" title={DEMO_LOCK.saving} aria-label={`Remove ${nameOf(txn.description, txn.description)}. ${DEMO_LOCK.saving}`} onClick={demoSays}><Lock size={13} /></button>
                   ) : (
                   <button
                     type="button"
@@ -1083,7 +1091,7 @@ export function TransactionList({
       {selectedRows.length > 0 && (
         <div className="txn-bulk-bar" role="region" aria-label="Selected transactions">
           <span className="txn-bulk-count"><strong>{selectedRows.length}</strong> selected</span>
-          <select
+          <DemoLockField><select
             className="filter-pill txn-bulk-category is-placeholder"
             value=""
             disabled={bulkBusy}
@@ -1094,10 +1102,10 @@ export function TransactionList({
             {allCategories().sort((a, b) => a.localeCompare(b)).map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
-          <button type="button" className="btn btn-sm btn-save" disabled={bulkBusy} onClick={() => bulkUpdate({ confirmed: true })}>
+          </select></DemoLockField>
+          <DemoLock><button type="button" className="btn btn-sm btn-save" disabled={bulkBusy} onClick={() => bulkUpdate({ confirmed: true })}>
             {bulkBusy ? 'Saving…' : 'Confirm'}
-          </button>
+          </button></DemoLock>
           <button type="button" className="btn btn-sm txn-bulk-clear" disabled={bulkBusy} onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}
@@ -1143,7 +1151,7 @@ export function TransactionList({
             </ModalBodyPanel>
             <div className="edit-card-panel-actions">
               <button className="btn" onClick={() => setEditingPartialPay(null)}>Cancel</button>
-              <button className="btn btn-save" onClick={() => savePartialPay(editingPartialPay!)}>Save</button>
+              <DemoLock><button className="btn btn-save" onClick={() => savePartialPay(editingPartialPay!)}>Save</button></DemoLock>
             </div>
           </Modal>
         );

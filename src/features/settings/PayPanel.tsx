@@ -1,3 +1,4 @@
+import { DemoLock } from '../../components/ui/Locked';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
@@ -94,7 +95,7 @@ export function PayPanel({ inc, onClose, onUploadPaystub, onEditStub, onChange, 
       </div>
 
       <div className="pay-panel-foot">
-        <button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {inc.person}’s income</button>
+        <DemoLock><button type="button" className="btn btn-xs btn-remove" onClick={onRemove}>Remove {inc.person}’s income</button></DemoLock>
       </div>
     </Modal>
   );

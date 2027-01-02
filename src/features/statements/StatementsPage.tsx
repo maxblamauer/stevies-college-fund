@@ -1,4 +1,4 @@
-import { LockedButton } from '../../components/ui/Locked';
+import { DemoLock, LockedButton } from '../../components/ui/Locked';
 import { DEMO_LOCK } from '../../lib/locks';
 import { useCallback, useEffect, useState } from 'react';
 import { isPayment } from '../../lib/payments';
@@ -570,9 +570,9 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
             )}
             <div className="edit-card-panel-actions">
               {m && (
-                <button type="button" className="btn btn-remove" onClick={() => { setManaging(null); void removeStatement(m.id); }}>
+                <DemoLock><button type="button" className="btn btn-remove" onClick={() => { setManaging(null); void removeStatement(m.id); }}>
                   Remove
-                </button>
+                </button></DemoLock>
               )}
               <button type="button" className="btn" onClick={() => setManaging(null)}>Cancel</button>
               {canRecheck && (DEMO_LOCK ? (
