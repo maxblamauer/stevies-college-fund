@@ -29,7 +29,7 @@ interface Invite {
 }
 
 export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }: Props) {
-  const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'invite'>(() => (pendingInvite() ? 'invite' : 'choose'));
+  const [mode, setMode] = useState<'choose' | 'create' | 'invite'>(() => (pendingInvite() ? 'invite' : 'choose'));
   const [invite, setInvite] = useState<Invite | null>(null);
   /** Why an invite link can't be used, in words */
   const [inviteProblem, setInviteProblem] = useState('');
@@ -201,11 +201,12 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
                     <strong>Create household</strong>
                     <span>{canCreate === false ? 'Needs this email approved first' : 'Start fresh and invite others to join'}</span>
                   </button>
-                  <button type="button" className="household-option" onClick={() => { setError(''); setMode('join'); }}>
-                    <strong>Join household</strong>
-                    <span>With an invite from its owner</span>
-                  </button>
                 </div>
+                {/* Joining is by invite link, which opens straight on "Join <household>", so there's nothing to pick here */}
+                <p className="household-join-note">
+                  Joining someone’s household? Ask its owner or an admin to invite <strong>{userEmail || 'you'}</strong> from
+                  Settings › People & account, then open the link they send.
+                </p>
               </>
             )}
 
@@ -240,18 +241,6 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
                   >
                     {loading ? 'Creating...' : 'Create'}
                   </button>
-                </div>
-              </>
-            )}
-
-            {mode === 'join' && (
-              <>
-                <p className="login-subtitle household-subtitle">
-                  Ask the household’s owner to invite <strong>{userEmail}</strong> from Settings › People & account. They’ll
-                  send you a link: open it on this device and you’ll join straight away.
-                </p>
-                <div className="household-actions household-actions--single-primary">
-                  <button type="button" className="btn" onClick={() => setMode('choose')}>Back</button>
                 </div>
               </>
             )}

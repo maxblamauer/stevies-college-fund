@@ -602,6 +602,7 @@ function App() {
             reloadSignal={refreshKey}
             onAdd={() => setAdding(true)}
             onOpenStatements={() => goToTab('upload')}
+            onSetUpCard={canSetUp(roleOf(user.uid, ownerId, myRole)) ? openCardSettings : undefined}
             toReviewCount={toReview.items.length}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
@@ -613,7 +614,7 @@ function App() {
         <Suspense fallback={screenLoading}>
         {activeTab === 'upload' && (
           <StatementsPage
-            onSetUpCard={openCardSettings}
+            onSetUpCard={canSetUp(roleOf(user.uid, ownerId, myRole)) ? openCardSettings : undefined}
             onUploaded={async (newStatementId) => {
               refresh();
               if (newStatementId) {

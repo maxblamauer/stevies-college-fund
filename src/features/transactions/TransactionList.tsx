@@ -21,6 +21,7 @@ import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../../lib/spendingMonth';
 import { Check, Download, Lock, Plus, Receipt, Search, Tag, X } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { CLAUDE_OFF, useClaudeAccess } from '../../lib/claudeAccess';
 import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { knownTags } from '../../lib/tags';
 import { TagTotalsWindow, TxnNoteEditor } from './TxnTags';
@@ -97,6 +98,8 @@ interface Props {
   onAdd?: () => void;
   /** Go to Statements, from the empty page before there are any purchases */
   onOpenStatements?: () => void;
+  /** No card yet: the empty page's button opens card setup (only for those who can set one up) */
+  onSetUpCard?: () => void;
   /** Purchases to review across the household (the tab's count), which the review row opens */
   toReviewCount?: number;
   householdId: string;
@@ -154,6 +157,7 @@ export function TransactionList({
   onBack,
   phoneOnlyBack,
   onOpenStatements,
+  onSetUpCard,
   selectedYear,
   closedYears,
   availableYears,
@@ -453,6 +457,7 @@ export function TransactionList({
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectable.map((t) => t.id)));
   const [bulkBusy, setBulkBusy] = useState(false);
   const dialogs = useDialogs();
+  const claude = useClaudeAccess(householdId);
   // The demo doesn't save: a purchase's category, status and remove say so instead
   const demoSays = () => { if (DEMO_LOCK) dialogs.notify(DEMO_LOCK.saving); };
   /** Each store's rule, once per store */
@@ -624,11 +629,14 @@ export function TransactionList({
         <EmptyState
           Icon={Receipt}
           title="No purchases yet"
-          action={onOpenStatements ? { label: cardProfiles.length ? 'Upload a statement' : 'Go to Statements', onClick: onOpenStatements } : undefined}
+          action={cardProfiles.length
+            ? (onOpenStatements && claude ? { label: 'Upload a statement', onClick: onOpenStatements } : undefined)
+            : (onSetUpCard && claude ? { label: 'Set up a card', onClick: onSetUpCard } : undefined)}
         >
           {cardProfiles.length
             ? 'Purchases come from your statements. Upload one, and its purchases show up here.'
             : 'Purchases come from your card’s statements. Set up a card first, then upload a statement.'}
+          {!claude && <> Reading them {CLAUDE_OFF.charAt(0).toLowerCase() + CLAUDE_OFF.slice(1)}</>}
         </EmptyState>
       </div>
     );

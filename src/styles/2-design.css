@@ -1168,3 +1168,8 @@ table tbody td.empty-state,
 /* The demo: a purchase's remove, as a lock that says why */
 .txn-locked-btn { padding: 4px; border: 0; background: none; cursor: not-allowed; }
 .txn-locked-btn:hover { opacity: 0.9; }
+/* Welcome: how to join someone else's household (by their invite link), under Create household */
+.household-join-note {
+  margin: 20px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); text-align: center;
+}
+.household-join-note strong { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
