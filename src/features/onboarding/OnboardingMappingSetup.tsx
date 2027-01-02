@@ -326,7 +326,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
                 </div>
               </button>
               <h1 className="household-title">
-                {step === 'done' ? 'All Set!' : 'Set Up Your Card'}
+                {step === 'done' ? 'All set' : 'Set up your card'}
               </h1>
             </div>
 
@@ -480,13 +480,23 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               (step === 'processing' || step === 'saving' || step === 'done') && (
                 <p className="login-error household-inline-error">{error}</p>
               )}
+
+            {/* Any step can wait: the quiet way out, under the step's own choices. The dashboard's
+                Get started list offers card setup again */}
+            {asking && !blocked && (
+              <button
+                type="button"
+                className="household-setup-account-back onboarding-skip"
+                onClick={onComplete}
+                title="You can set up a card later in Settings › Cards"
+              >
+                Skip for now
+              </button>
+            )}
           </div>
 
           {asking && (
-            <div className="household-card-footer onboarding-footer">
-              {/* Any step can wait: a card can be set up later in Settings › Cards */}
-              {!blocked && <button type="button" className="btn" onClick={onComplete}>Skip for now</button>}
-              <span className="household-privacy">You can set up a card later in Settings › Cards.</span>
+            <div className="household-card-footer">
               <button type="button" className="household-setup-account-back" onClick={() => void switchGoogleAccount()}>
                 Use a different Google account
               </button>

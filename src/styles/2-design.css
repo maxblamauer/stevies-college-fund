@@ -1107,19 +1107,13 @@ table tbody td.empty-state,
   .household-logo-wrap { width: 112px; height: 112px; }
 }
 
-/* Card setup's footer: Skip for now, where to do it later, and the account switch */
-.onboarding-footer {
+/* Card setup's Skip for now: a quiet link under the step, not a button competing with its choices */
+.onboarding-skip {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-.onboarding-footer .btn {
-  min-width: min(200px, 100%);
+  margin: 12px auto 0;
+  /* A finger-sized target around small text */
   min-height: 44px;
-}
-.onboarding-footer .household-privacy {
-  margin: 0 0 4px;
+  padding: 0 12px;
 }
 
 .edit-card-field-optional {
