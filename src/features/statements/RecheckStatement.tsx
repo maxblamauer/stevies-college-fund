@@ -11,6 +11,7 @@ import { transactionsOfStatements } from '../../lib/batchWrites';
 import type { CardProfile } from '../../types';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 interface Props {
   householdId: string;
@@ -154,8 +155,7 @@ export function RecheckStatement({ householdId, statement, profile, onClose, onC
         )}
         {(state.step === 'reading' || state.step === 'saving') && (
           <div className="dropzone-content">
-            <div className="upload-spinner" />
-            <p>{state.step === 'reading' ? 'Reading the statement…' : 'Saving…'}</p>
+            <StevieLoader size="sm" label={state.step === 'reading' ? 'Reading the statement…' : 'Saving…'} />
           </div>
         )}
         {review && (

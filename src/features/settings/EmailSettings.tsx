@@ -7,6 +7,7 @@ import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db, functions } from '../../firebase';
 import { DEFAULT_LARGE_PURCHASE, wantsEmail, type EmailKind } from '../../lib/emailPrefs';
 import { SectionHead } from '../../components/ui/SectionHead';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 interface Member { id: string; name: string; emails?: Record<string, boolean> }
 
@@ -205,10 +206,10 @@ export function EmailSettings({ householdId, canSetUp = true, onOpenCards }: { h
         <div className="summary-preview-frame">
           {preview.data ? (
             <iframe title={`${preview.row?.name ?? 'Email'} preview`} sandbox="" srcDoc={preview.data.html} />
+          ) : preview.error ? (
+            <p className="summary-preview-message summary-preview-message--error">{preview.error}</p>
           ) : (
-            <p className={`summary-preview-message${preview.error ? ' summary-preview-message--error' : ''}`}>
-              {preview.error ?? 'Making the preview…'}
-            </p>
+            <div className="summary-preview-message"><StevieLoader size="sm" label="Making the preview…" /></div>
           )}
         </div>
         <div className="summary-preview-footer">

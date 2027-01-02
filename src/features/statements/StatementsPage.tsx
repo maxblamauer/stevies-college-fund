@@ -20,6 +20,8 @@ import { RowActions } from '../../components/ui/RowActions';
 import { RecheckStatement } from './RecheckStatement';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { BackButton } from '../../components/ui/BackButton';
+import { StevieLoader } from '../../components/ui/StevieLoader';
+import { useSlowLoading } from '../../hooks/useSlowLoading';
 
 interface Props {
   /** Whether statements count in the month money was spent or the month the bill is paid */
@@ -78,6 +80,9 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
   const [fileName, setFileName] = useState('');
   const [statements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfile[]>([]);
+  // Until the first reads come back, "no statements" isn't known: nothing (or Stevie, if slow) shows
+  const [loaded, setLoaded] = useState(false);
+  const slow = useSlowLoading(!loaded);
   const [selectedProfileId, setSelectedProfileId] = useState('');
   // Re-check: read an uploaded statement's PDF again with today's parser
   const [recheckTarget, setRecheckTarget] = useState<StatementInfo | null>(null);
@@ -106,8 +111,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
   useEffect(() => {
     // Loading from Firestore: the state is set once the reads come back, not during the effect
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchStatements();
-    fetchCardProfiles();
+    void Promise.all([fetchStatements(), fetchCardProfiles()]).finally(() => setLoaded(true));
   }, [fetchStatements, fetchCardProfiles]);
 
   const onDrop = useCallback(
@@ -348,7 +352,9 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
       {/* No page heading, like Dashboard and Transactions: the tab says where you are */}
       <h2 className="sr-only">Statements</h2>
 
-      {cardProfiles.length === 0 && statements.length === 0 ? (
+      {!loaded ? (
+        slow ? <div className="auth-loading"><StevieLoader /></div> : null
+      ) : cardProfiles.length === 0 && statements.length === 0 ? (
         <EmptyState
           Icon={FileText}
           title="No statements yet"
@@ -599,9 +605,8 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
             )}
             {status === 'uploading' && (
               <div className="dropzone-content">
-                <div className="upload-spinner" />
+                <StevieLoader size="sm" label="Reading the statement…" />
                 <p className="upload-filename">{fileName}</p>
-                <p>Parsing and categorizing transactions...</p>
               </div>
             )}
             {status === 'success' && (

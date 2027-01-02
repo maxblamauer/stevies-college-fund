@@ -19,6 +19,7 @@ import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../../lib/spendingMonth';
 import { Check, Download, Lock, Plus, Receipt, Search, Tag, X } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { knownTags } from '../../lib/tags';
 import { TagTotalsWindow, TxnNoteEditor } from './TxnTags';
 import { PurchaseSheet } from './PurchaseSheet';
@@ -183,6 +184,8 @@ export function TransactionList({
   const [rawStatements, setStatements] = useState<StatementInfo[]>([]);
   const [cardProfiles, setCardProfiles] = useState<CardProfileInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  // Placeholder rows only for a wait long enough to notice: a quick load goes straight to the rows
+  const slowLoading = useSlowLoading(loading);
 
   // Scope to the globally selected year (the year of each statement’s spending month)
   const yearByStatement = useMemo(
@@ -855,7 +858,7 @@ export function TransactionList({
       )}
 
       {loading ? (
-        <div className="table-wrapper">
+        slowLoading && <div className="table-wrapper">
           <div className="table-skeleton">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => (
               <div key={i} className="table-skeleton-row">

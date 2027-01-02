@@ -75,6 +75,8 @@ export function IncomeSettings({ householdId }: SettingsProps) {
   const [changeInitial, setChangeInitial] = useState<IncomeChange | undefined>(undefined);
   // The person whose pay timeline is open; it hides while one of its forms is open, then comes back
   const [panelFor, setPanelFor] = useState<string | null>(null);
+  // The empty row waits for the first read, so it doesn't flash before the rows arrive
+  const [incomeLoaded, setIncomeLoaded] = useState(false);
   const fetchIncomeSources = useCallback(async () => {
     try {
       const snap = await getDocs(
@@ -83,6 +85,8 @@ export function IncomeSettings({ householdId }: SettingsProps) {
       setIncomeSources(snap.docs.map((d) => ({ id: d.id, ...d.data() } as IncomeSource & { id: string })));
     } catch {
       setIncomeSources([]);
+    } finally {
+      setIncomeLoaded(true);
     }
   }, [householdId]);
 
@@ -97,7 +101,6 @@ export function IncomeSettings({ householdId }: SettingsProps) {
   }, [householdId]);
   useEffect(() => {
     // Loading from Firestore: the state is set once the reads come back, not during the effect
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchIncomeSources();
     fetchMemberNames();
   }, [fetchIncomeSources, fetchMemberNames]);
@@ -299,7 +302,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
                     </td>
                   </tr>
                 ))}
-                {incomeSources.length === 0 && (
+                {incomeLoaded && incomeSources.length === 0 && (
                   <tr>
                     <td colSpan={5} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
                       No income sources yet.

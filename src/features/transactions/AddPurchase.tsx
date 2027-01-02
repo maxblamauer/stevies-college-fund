@@ -11,6 +11,7 @@ import { categorizeTransaction, type CategoryMapping } from '../../lib/categoriz
 import { cycleFor, openStatementId } from '../../lib/openCycle';
 import { useDialogs } from '../../components/ui/dialogContext';
 import { todayIso } from '../../lib/cycle';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 interface Props {
   open: boolean;
@@ -299,13 +300,17 @@ export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }
           )}
         </div>
       ) : (
-        <label className={`add-drop${busy ? ' is-busy' : ''}`}>
+        busy ? (
+          <div className="add-drop is-busy"><StevieLoader size="sm" label="Reading the screenshot…" /></div>
+        ) : (
+        <label className="add-drop">
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void readScreenshot(f); }} />
           <ImageUp size={22} aria-hidden="true" />
-          <strong>{busy ? 'Reading it…' : 'Choose a screenshot'}</strong>
+          <strong>Choose a screenshot</strong>
           <span>Of the card’s recent activity in your bank’s app. Purchases already here are left out.</span>
         </label>
+        )
       )}
 
       {error && <p className="add-error" role="alert">{error}</p>}

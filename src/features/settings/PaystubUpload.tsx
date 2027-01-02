@@ -10,6 +10,7 @@ import {
   FREQUENCY_LABELS, PAY_PERIODS, payChanges, paychequesInYear, sortStubs, type PayFrequency,
 } from '../../../functions/src/payroll';
 import { checkStub, formFromRead, payDay, payMoney, stubFromForm, type PaystubForm } from '../../lib/paystub';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 const MAX_BYTES = 7 * 1024 * 1024;
 const TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] as const;
@@ -197,7 +198,11 @@ export function PaystubUpload({ open, onClose, householdId, incomeSources, sourc
       panelClassName="paystub-upload"
       closeOnBackdropClick={!busy}
     >
-      {step === 'pick' ? (
+      {step === 'pick' && busy ? (
+        <ModalBodyPanel>
+          <StevieLoader size="sm" label="Reading the paystub. This can take a minute." />
+        </ModalBodyPanel>
+      ) : step === 'pick' ? (
         <ModalBodyPanel>
           <div className="edit-card-panel-fields">
             <label className="edit-card-field">

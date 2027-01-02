@@ -26,6 +26,7 @@ import { daysBetween, todayIso } from '../../lib/cycle';
 import { MONTHS, MONTHS_LONG } from './views/data';
 import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
 import { GettingStarted } from './GettingStarted';
+import { useSlowLoading } from '../../hooks/useSlowLoading';
 import { useClaudeAccess } from '../../lib/claudeAccess';
 // The extra views load when first picked; Classic is built in
 const TrendsView = lazyScreen(() => import('./views/TrendsView').then((m) => m.TrendsView));
@@ -131,6 +132,9 @@ interface Props {
   onIncludeReimbursed?: () => void;
 }
 
+/** Whether each household had nothing yet when the dashboard last loaded (kept while the app is open) */
+const knownEmpty = new Map<string, boolean>();
+
 function fmtMoney(n: number): string {
   return n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
 }
@@ -213,8 +217,17 @@ export function Dashboard({
       ]);
     };
 
-    const apply = ([stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap, houseSnap]: Awaited<ReturnType<typeof fetchAll>>) => {
+    // The device's copy shows first, then the server's. When the server's is the same, nothing is set
+    // again, so the charts don't redraw for no change
+    let shownSig = '';
+    const signature = (snaps: Awaited<ReturnType<typeof fetchAll>>) => JSON.stringify(snaps.map((snap) =>
+      !snap ? null : 'docs' in snap ? snap.docs.map((d) => [d.id, d.data()]) : snap.data() ?? null));
+    const apply = (snaps: Awaited<ReturnType<typeof fetchAll>>) => {
       if (!alive) return;
+      const sig = signature(snaps);
+      if (sig === shownSig) { setLoading(false); return; }
+      shownSig = sig;
+      const [stmtSnap, txnSnap, cpSnap, feSnap, incSnap, bgSnap, houseSnap] = snaps;
       const stmts = stmtSnap.docs
         .map((d) => ({ id: d.id, ...d.data() } as StatementInfo))
         .filter((s) => s.periodStart && s.periodEnd);
@@ -732,7 +745,12 @@ export function Dashboard({
 
   // Nothing yet: no statement and no cycle open. Views and filters would have nothing to switch between
   const claude = useClaudeAccess(householdId);
-  const nothingYet = !loading && !loadError && rawStatements.length === 0 && liveStatements.length === 0;
+  // While loading, go by what the last visit found, so the views and filters don't flash in and out
+  const nothingYet = loading
+    ? knownEmpty.get(householdId) === true
+    : !loadError && rawStatements.length === 0 && liveStatements.length === 0;
+  if (!loading && !loadError) knownEmpty.set(householdId, nothingYet);
+  const slowLoading = useSlowLoading(loading);
 
   return (
     <div className="dashboard">
@@ -787,7 +805,7 @@ export function Dashboard({
           <button type="button" className="btn btn-save" onClick={() => setLoadAttempt((n) => n + 1)}>Try again</button>
         </div>
       ) : loading ? (
-        <div className="dashboard-skeleton">
+        slowLoading && <div className="dashboard-skeleton">
           <div className="stats-summary">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="spark-card skeleton-card">

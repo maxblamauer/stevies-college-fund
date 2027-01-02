@@ -15,6 +15,7 @@ import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../../assets/stevie-logo-login-note-open.png';
 import { redactStatementText } from '../../../functions/src/redact';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 interface Props {
   householdId: string;
@@ -444,16 +445,14 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
 
             {step === 'processing' && (
               <div className="onboarding-processing">
-                <div className="upload-spinner" />
-                <p>Analyzing your statement...</p>
-                <p className="hint">Setting up card format and merchant categories. This only happens once per card.</p>
+                <StevieLoader size="sm" label="Reading your statement…" />
+                <p className="hint">Learning the card’s layout and your stores’ categories. This only happens once per card.</p>
               </div>
             )}
 
             {step === 'saving' && (
               <div className="onboarding-processing">
-                <div className="upload-spinner" />
-                <p>Saving your card profile and mappings...</p>
+                <StevieLoader size="sm" label="Saving your card…" />
               </div>
             )}
 

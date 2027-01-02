@@ -12,6 +12,7 @@ import { FilterSelect } from '../../components/ui/FilterSelect';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
 import type { CardProfile } from '../../types';
 import alertScriptTemplate from '../../../scripts/gmail-alerts.gs?raw';
+import { StevieLoader } from '../../components/ui/StevieLoader';
 
 import { summaryErrorText, type SettingsProps } from './shared';
 import { RowActions } from '../../components/ui/RowActions';
@@ -169,9 +170,15 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
   const [editHasSections, setEditHasSections] = useState(false);
   const [editCardError, setEditCardError] = useState('');
 
+  // The empty row waits for the first read, so it doesn't flash before the cards arrive
+  const [cardsLoaded, setCardsLoaded] = useState(false);
   const fetchCardProfiles = useCallback(async () => {
-    const snap = await getDocs(collection(db, 'households', householdId, 'cardProfiles'));
-    setCardProfiles(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfile & { id: string })));
+    try {
+      const snap = await getDocs(collection(db, 'households', householdId, 'cardProfiles'));
+      setCardProfiles(snap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfile & { id: string })));
+    } finally {
+      setCardsLoaded(true);
+    }
   }, [householdId]);
   useEffect(() => { fetchCardProfiles(); }, [fetchCardProfiles]);
   const deleteCardDoc = async (id: string) => {
@@ -474,7 +481,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 </tr>
               </thead>
               <tbody>
-                {cardProfiles.length === 0 && (
+                {cardsLoaded && cardProfiles.length === 0 && (
                   <tr>
                     <td colSpan={4} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
                       {claude ? 'No cards yet. Add one to start uploading statements.' : `No cards yet. Setting one up ${CLAUDE_OFF.charAt(0).toLowerCase()}${CLAUDE_OFF.slice(1)}`}
@@ -740,8 +747,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         {addCardStep === 'processing' && (
           <ModalBodyPanel>
             <div className="onboarding-processing">
-              <div className="upload-spinner" />
-              <p>This may take a moment.</p>
+              <StevieLoader size="sm" label="Reading the statement. This can take a minute." />
             </div>
           </ModalBodyPanel>
         )}

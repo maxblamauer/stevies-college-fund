@@ -53,6 +53,9 @@ export function BillsSettings({ householdId }: SettingsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [catVersion],
   );
+  // Empty rows wait for the first reads, so they don't flash before the rows arrive
+  const [expensesLoaded, setExpensesLoaded] = useState(false);
+  const [goalsLoaded, setGoalsLoaded] = useState(false);
   const fetchFixedExpenses = useCallback(async () => {
     try {
       const snap = await getDocs(
@@ -61,6 +64,8 @@ export function BillsSettings({ householdId }: SettingsProps) {
       setFixedExpenses(snap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense & { id: string })));
     } catch {
       setFixedExpenses([]);
+    } finally {
+      setExpensesLoaded(true);
     }
   }, [householdId]);
 
@@ -74,6 +79,8 @@ export function BillsSettings({ householdId }: SettingsProps) {
       );
     } catch {
       setBudgetGoals([]);
+    } finally {
+      setGoalsLoaded(true);
     }
   }, [householdId]);
   useEffect(() => {
@@ -238,7 +245,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
                     </td>
                   </tr>
                 ))}
-                {fixedExpenses.length === 0 && (
+                {expensesLoaded && fixedExpenses.length === 0 && (
                   <tr>
                     <td colSpan={4} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
                       No fixed expenses yet.
@@ -293,7 +300,7 @@ export function BillsSettings({ householdId }: SettingsProps) {
                     </tr>
                   );
                 })}
-                {budgetGoals.length === 0 && (
+                {goalsLoaded && budgetGoals.length === 0 && (
                   <tr>
                     <td colSpan={3} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
                       No budget limits set.
