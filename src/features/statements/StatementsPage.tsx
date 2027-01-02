@@ -5,7 +5,7 @@ import { useDropzone } from 'react-dropzone';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, where, writeBatch, Timestamp, orderBy, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import type { TotalsCheck } from '../../lib/parser';
-import { readStatement } from '../../lib/readStatement';
+import { hasStatementDates, readStatement } from '../../lib/readStatement';
 import type { CategoryMapping } from '../../lib/categorize';
 import { reconcileBillingPeriod } from '../../lib/statementPeriod';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
@@ -127,6 +127,11 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
         // The app's own reading, or Claude's if the app's doesn't add up to the statement's totals
         const read = await readStatement(data, mappings, selectedProfile);
         const parsed = read.parsed;
+        if (!hasStatementDates(parsed)) {
+          setStatus('error');
+          setMessage('Couldn’t find this statement’s dates (its closing date and billing period), so it wasn’t added. Check it’s the statement PDF from your bank.');
+          return;
+        }
 
         // Check for duplicate finalized statement
         const existingSnap = await getDocs(
@@ -341,7 +346,7 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
       {/* No page heading, like Dashboard and Transactions: the tab says where you are */}
       <h2 className="sr-only">Statements</h2>
 
-      {cardProfiles.length === 0 ? (
+      {cardProfiles.length === 0 && statements.length === 0 ? (
         <EmptyState
           Icon={FileText}
           title="No statements yet"
@@ -354,8 +359,10 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
         (() => {
           const byCard = new Map<string, StatementInfo[]>();
           const ungrouped: StatementInfo[] = [];
+          // A statement whose card was removed goes under Other statements, where it can still be managed
+          const cardIds = new Set(cardProfiles.map((p) => p.id));
           for (const s of statements) {
-            if (s.cardProfileId) {
+            if (s.cardProfileId && cardIds.has(s.cardProfileId)) {
               if (!byCard.has(s.cardProfileId)) byCard.set(s.cardProfileId, []);
               byCard.get(s.cardProfileId)!.push(s);
             } else {

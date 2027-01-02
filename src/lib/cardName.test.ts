@@ -9,3 +9,13 @@ describe('cardName', () => {
     expect(cardName(' ', undefined)).toBe('My card');
   });
 });
+
+import { hasStatementDates } from './readStatement';
+
+describe('hasStatementDates', () => {
+  it('needs the closing date and both ends of the billing period', () => {
+    expect(hasStatementDates({ statementDate: '2026-12-05', periodStart: '2026-11-06', periodEnd: '2026-12-05' })).toBe(true);
+    expect(hasStatementDates({ statementDate: '2026-12-05', periodStart: '', periodEnd: '' })).toBe(false);
+    expect(hasStatementDates({ statementDate: '', periodStart: '2026-11-06', periodEnd: '2026-12-05' })).toBe(false);
+  });
+});

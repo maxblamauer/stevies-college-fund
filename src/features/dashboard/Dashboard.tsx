@@ -221,7 +221,10 @@ export function Dashboard({
       setStatements(stmts.filter((s) => s.status !== 'in-progress'));
       setLiveStatements(stmts.filter((s) => s.status === 'in-progress'));
       setAlertsOff(houseSnap?.get('alerts.off') === true);
-      setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc));
+      // Only purchases of a statement the dashboard can place in a month: one without dates, or left from a
+      // deleted statement, would add to the totals with no month to show them in
+      const placed = new Set(stmts.map((s) => s.id));
+      setAllTransactions(txnSnap.docs.map((d) => d.data() as TransactionDoc).filter((t) => placed.has(t.statementId)));
       setCardProfiles(cpSnap.docs.map((d) => ({ id: d.id, ...d.data() } as CardProfileInfo)));
       setFixedExpenses(feSnap ? feSnap.docs.map((d) => ({ id: d.id, ...d.data() } as FixedExpense)) : []);
       setIncomeSources(incSnap ? incSnap.docs.map((d) => ({ id: d.id, ...d.data() } as IncomeSource)) : []);

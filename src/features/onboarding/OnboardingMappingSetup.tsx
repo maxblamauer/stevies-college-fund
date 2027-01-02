@@ -7,6 +7,7 @@ import { cardName } from '../../lib/cardName';
 import { useClaudeAccess } from '../../lib/claudeAccess';
 import { db, functions, signOutAndForget } from '../../firebase';
 import { parseStatement, extractText } from '../../lib/parser';
+import { hasStatementDates, readStatement } from '../../lib/readStatement';
 import { extractMerchantPattern } from '../../lib/categorize';
 import type { CardProfile } from '../../types';
 import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
@@ -201,10 +202,8 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
       const savedMappings = savedMappingsSnap.docs.map((d) => d.data() as { merchantPattern: string; category: string });
 
       // Re-parse with new mappings for correct categories; fall back to initial parse if profile-aware parse finds nothing
-      let reParsed = await parseStatement(new Uint8Array(fileBytes), savedMappings, profile as CardProfile);
-      if (reParsed.transactions.length === 0) {
-        reParsed = await parseStatement(new Uint8Array(fileBytes), savedMappings);
-      }
+      // Read the way an upload in Statements is read, so any bank's statement works the same from here
+      const reParsed = (await readStatement(new Uint8Array(fileBytes), savedMappings, profile as CardProfile)).parsed;
 
       // Check for duplicate statement
       const existingSnap = reParsed.statementDate
@@ -216,7 +215,9 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
           )
         : null;
 
-      if ((!existingSnap || existingSnap.empty) && reParsed.transactions.length > 0) {
+      // A statement is only kept with its dates: without them it can't go in any month. The card is set up
+      // either way, and the statement can be uploaded again in Statements
+      if ((!existingSnap || existingSnap.empty) && reParsed.transactions.length > 0 && hasStatementDates(reParsed)) {
         // Save statement
         const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
           filename: 'onboarding-statement.pdf',
@@ -225,6 +226,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
           periodEnd: reParsed.periodEnd,
           totalBalance: reParsed.totalBalance,
           uploadedAt: Timestamp.now(),
+          status: 'finalized',
           cardProfileId: cardProfileRef.id,
         });
 

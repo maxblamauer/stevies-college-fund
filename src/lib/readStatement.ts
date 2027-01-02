@@ -115,3 +115,11 @@ export async function readStatement(data: Uint8Array, mappings: CategoryMapping[
     ? { parsed: byClaude, check: claudeCheck, readBy: 'claude', learnedLabels, ...unchecked }
     : { parsed: { ...parsed, totals }, check: appCheck, readBy: 'app', learnedLabels, ...unchecked };
 }
+
+/**
+ * Whether a reading found the statement's dates: the closing date and the billing period. A statement
+ * without them can't go in any month, so it isn't saved (the dashboard would count its purchases nowhere).
+ */
+export function hasStatementDates(p: { statementDate?: string; periodStart?: string; periodEnd?: string }): boolean {
+  return Boolean(p.statementDate && p.periodStart && p.periodEnd);
+}

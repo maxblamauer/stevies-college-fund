@@ -5,6 +5,7 @@ import { httpsCallable } from 'firebase/functions';
 import { alertEndpoint, db, functions } from '../../firebase';
 import { useDropzone } from 'react-dropzone';
 import { parseStatement, extractText } from '../../lib/parser';
+import { hasStatementDates, readStatement } from '../../lib/readStatement';
 import { extractMerchantPattern } from '../../lib/categorize';
 import { FilterSelect } from '../../components/ui/FilterSelect';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
@@ -16,6 +17,7 @@ import { RowActions } from '../../components/ui/RowActions';
 import { SectionHead } from '../../components/ui/SectionHead';
 import { redactStatementText } from '../../../functions/src/redact';
 import { cardName } from '../../lib/cardName';
+import { deleteAll, transactionsOfStatements } from '../../lib/batchWrites';
 import { CLAUDE_OFF, useClaudeAccess } from '../../lib/claudeAccess';
 
 
@@ -176,11 +178,32 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
     fetchCardProfiles();
   };
 
+  // A card goes with its statements and their purchases: left behind, they'd count on the dashboard
+  // under a card that no longer exists
   const removeCard = async (id: string) => {
     const p = cardProfiles.find((c) => c.id === id);
-    const body = p ? `“${p.cardLabel}” (${p.bankName}) will be removed.` : 'This card will be removed.';
+    let stmtIds: string[] = [];
+    try {
+      const snap = await getDocs(query(collection(db, 'households', householdId, 'statements'), where('cardProfileId', '==', id)));
+      stmtIds = snap.docs.map((d) => d.id);
+    } catch (err) {
+      console.error('Count statements error:', err);
+      dialogs.notify('Couldn’t check this card’s statements. Try again.');
+      return;
+    }
+    const name = p ? `“${p.cardLabel}” (${p.bankName})` : 'This card';
+    const body = stmtIds.length
+      ? `${name} will be removed, with its ${stmtIds.length === 1 ? 'statement' : `${stmtIds.length} statements`} and their purchases.`
+      : `${name} will be removed.`;
     if (!await dialogs.confirm({ title: 'Remove card?', body, confirmLabel: 'Remove', destructive: true })) return;
     try {
+      if (stmtIds.length) {
+        const txns = await transactionsOfStatements(db, householdId, stmtIds);
+        await deleteAll(db, [
+          ...txns.map((d) => d.ref),
+          ...stmtIds.map((sid) => doc(db, 'households', householdId, 'statements', sid)),
+        ]);
+      }
       await deleteCardDoc(id);
       dialogs.notify('Card removed');
     } catch (err) {
@@ -280,10 +303,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
 
       // Keep a copy of bytes for re-parse (pdfjs detaches ArrayBuffer)
       const fileBytes = new Uint8Array(buffer.slice(0));
-      let reParsed = await parseStatement(new Uint8Array(fileBytes), allMappings, profile as CardProfile);
-      if (reParsed.transactions.length === 0) {
-        reParsed = await parseStatement(new Uint8Array(fileBytes), allMappings);
-      }
+      // Read the way an upload in Statements is read (the app's own reading, then Claude's for a statement
+      // the app can't check), so any bank's statement works the same from here
+      const reParsed = (await readStatement(new Uint8Array(fileBytes), allMappings, profile as CardProfile)).parsed;
 
       let txnCount = 0;
       // Check for duplicate statement
@@ -296,7 +318,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           )
         : null;
 
-      if ((!existingStmtSnap || existingStmtSnap.empty) && reParsed.transactions.length > 0) {
+      // A statement is only kept with its dates: without them it can't go in any month
+      const datesFound = hasStatementDates(reParsed);
+      if ((!existingStmtSnap || existingStmtSnap.empty) && reParsed.transactions.length > 0 && datesFound) {
         const stmtRef = await addDoc(collection(db, 'households', householdId, 'statements'), {
           filename: files[0].name,
           statementDate: reParsed.statementDate,
@@ -304,6 +328,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           periodEnd: reParsed.periodEnd,
           totalBalance: reParsed.totalBalance,
           uploadedAt: Timestamp.now(),
+          status: 'finalized',
           cardProfileId: cardProfileRef.id,
         });
 
@@ -331,7 +356,8 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         txnCount = reParsed.transactions.length;
       }
 
-      const txnMsg = txnCount > 0 ? ` and ${txnCount} transactions imported` : '';
+      const txnMsg = txnCount > 0 ? ` and ${txnCount} transactions imported`
+        : !datesFound && reParsed.transactions.length > 0 ? '. Its statement’s dates couldn’t be found, so it wasn’t added: upload it in Statements' : '';
       setAddCardResult(`${profile.bankName} card added with ${count} new mappings${txnMsg}.`);
       setAddCardStep('done');
       dialogs.notify('Card added');
