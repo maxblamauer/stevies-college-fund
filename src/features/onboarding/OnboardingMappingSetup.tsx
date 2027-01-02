@@ -423,6 +423,11 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
                   </div>
                 </div>
                 {error && <p className="login-error household-inline-error">{error}</p>}
+                {/* Card setup reads the statement with Claude, which a new household may not have turned on yet */}
+                <div className="household-actions household-actions--single-primary">
+                  <button type="button" className="btn" onClick={onComplete}>Skip for now</button>
+                </div>
+                <p className="household-privacy">You can set up a card later in Settings › Cards.</p>
               </>
             )}
 

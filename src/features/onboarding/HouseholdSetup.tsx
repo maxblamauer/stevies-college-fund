@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { asRole, ROLE_HINT, ROLE_LABEL, type MemberRole } from '../../lib/roles';
 import { doc, getDoc, setDoc, addDoc, collection, Timestamp, writeBatch } from 'firebase/firestore';
-import { db, signOutAndForget } from '../../firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions, signOutAndForget } from '../../firebase';
 import stevieLogoWithText from '../../assets/stevie-logo-with-text.png';
 import stevieLogoRedBadge from '../../assets/stevie-logo-login-note-open.png';
 import { ThemeToggleButton } from '../../components/ui/ThemeToggleButton';
@@ -36,6 +37,19 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [logoRedBadge, setLogoRedBadge] = useState(false);
+  /** Whether this email may create a household (config/access, asked of the server); null until known */
+  const [canCreate, setCanCreate] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    httpsCallable<void, { canCreate: boolean }>(functions, 'householdAccess')()
+      .then((r) => { if (!cancelled) setCanCreate(r.data.canCreate); })
+      // Couldn't ask: let them try, and Create says so if they can't
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [uid]);
+
+  const notApproved = `${userEmail || 'This account'} can’t create a household yet. Ask whoever runs the app to approve this email, or ask a household’s owner to invite you.`;
 
   // Opened from an invite link: look it up. Only the person it's for can read it (see firestore.rules)
   useEffect(() => {
@@ -122,7 +136,7 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
     } catch (err) {
       if ((err as { code?: string } | null)?.code === 'permission-denied') {
         // Only approved accounts may create a household (config/access in Firestore)
-        setError(`${userEmail || 'This account'} can’t create a household. To join one, ask its owner to invite this email.`);
+        setError(notApproved);
       } else {
         setError(err instanceof Error ? err.message : 'Failed to create household');
       }
@@ -179,9 +193,13 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
               <>
                 <p className="login-subtitle household-subtitle">Set up your household to get started</p>
                 <div className="household-options">
-                  <button type="button" className="household-option" onClick={() => { setError(''); setMode('create'); }}>
+                  <button
+                    type="button"
+                    className="household-option"
+                    onClick={() => { if (canCreate === false) { setError(notApproved); return; } setError(''); setMode('create'); }}
+                  >
                     <strong>Create household</strong>
-                    <span>Start fresh and invite others to join</span>
+                    <span>{canCreate === false ? 'Needs this email approved first' : 'Start fresh and invite others to join'}</span>
                   </button>
                   <button type="button" className="household-option" onClick={() => { setError(''); setMode('join'); }}>
                     <strong>Join household</strong>
@@ -209,6 +227,10 @@ export function HouseholdSetup({ uid, userName, userEmail, onComplete, notice }:
                   }}
                   autoFocus
                 />
+                <p className="household-privacy">
+                  Your data is kept in a secure database that only your household can see. Uploads are read by
+                  Claude to fill in your purchases, and the files aren’t kept.
+                </p>
                 <div className="household-actions household-actions--single-primary">
                   <button
                     type="button"

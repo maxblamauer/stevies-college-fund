@@ -80,7 +80,7 @@ export function Login() {
                   )}
                 </div>
               </div>
-              <p className="login-subtitle">Log in to contribute to Stevies College Fund.</p>
+              <p className="login-subtitle">Log in to track your household’s spending.</p>
             </div>
 
             <div className="login-actions">
@@ -107,7 +107,7 @@ export function Login() {
           </div>
 
           <div className="login-card-footer">
-            <p className="login-note">Secure sign-in with Google. Your data stays in your household.</p>
+            <p className="login-note">Secure sign-in with Google. Only people you invite can see your household.</p>
           </div>
         </div>
       </div>

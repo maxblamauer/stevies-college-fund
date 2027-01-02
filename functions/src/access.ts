@@ -17,7 +17,7 @@ export async function requireApprovedMember(db: Firestore, uid: string | undefin
   const access = await db.doc('config/access').get();
   const allowed = access.get('claudeHouseholds');
   if (!Array.isArray(allowed) || !allowed.includes(householdId)) {
-    throw new HttpsError('permission-denied', 'This household can’t use Claude');
+    throw new HttpsError('permission-denied', 'Reading with Claude isn’t turned on for this household yet. Ask whoever runs the app to turn it on.');
   }
 
   // users/{uid} is written by the user, so check the household really has them. Membership only: a creator
@@ -32,6 +32,17 @@ export async function requireApprovedMember(db: Firestore, uid: string | undefin
     if (owner !== uid) throw new HttpsError('permission-denied', 'Only the owner, admins and members can change settings. Ask one of them.');
   }
   return householdId;
+}
+
+/**
+ * Whether this person may create a household: a verified Google email listed in
+ * config/access.householdCreators, the same test as the security rules' approvedToCreate. Only ever
+ * answers for the caller's own email, so the list itself stays private.
+ */
+export async function mayCreateHousehold(db: Firestore, email: unknown, verified: boolean): Promise<boolean> {
+  if (!verified || typeof email !== 'string' || !email) return false;
+  const creators = (await db.doc('config/access').get()).get('householdCreators');
+  return Array.isArray(creators) && creators.includes(email);
 }
 
 /**

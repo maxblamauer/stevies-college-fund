@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { BUILT_IN_CATEGORIES } from './categories';
-import { requireApprovedMember, useClaude } from './access';
+import { mayCreateHousehold, requireApprovedMember, useClaude } from './access';
 import { PREVIEW_KINDS, previewEmail, previewSummary, sendCycleReminders, sendDailyNotices, sendDueSummaries, sendLargePurchase, sendTestEmail, sendTestSummary, sendYearReviews } from './mail';
 import type { EmailKind } from './notices';
 import { createAlertKey, disconnectAlerts, householdForKey, ingestAlertEmail, readAlertEmail, type ReadAlert } from './alertIngest';
@@ -307,6 +307,17 @@ export const monthlySummaries = onSchedule(
     if (reviews.length) console.log(`Sent year in review: ${reviews.join(', ')}`);
     const notices = await sendDailyNotices(getFirestore(), { user: mailUser.value(), appPassword: mailAppPassword.value() });
     if (notices.length) console.log(`Sent notices: ${notices.join(', ')}`);
+  },
+);
+
+/** Welcome screen: whether the signed-in person may create a household, so they know before they try */
+export const householdAccess = onCall(
+  { cors: true, maxInstances: 2 },
+  async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in');
+    startAdmin();
+    const token = request.auth.token;
+    return { canCreate: await mayCreateHousehold(getFirestore(), token.email, token.email_verified === true) };
   },
 );
 

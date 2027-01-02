@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Firestore } from 'firebase-admin/firestore';
-import { requireApprovedMember } from './access';
+import { mayCreateHousehold, requireApprovedMember } from './access';
 
 /** A pretend Firestore holding just these documents (path -> fields) */
 function fakeDb(docs: Record<string, Record<string, unknown>>): Firestore {
@@ -69,5 +69,18 @@ describe('requireApprovedMember', () => {
     await expect(requireApprovedMember(fakeDb(withoutAccess), 'me')).rejects.toMatchObject({ code: 'permission-denied' });
     const bad = fakeDb({ ...base, 'config/access': { claudeHouseholds: 'home1' } });
     await expect(requireApprovedMember(bad, 'me')).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+});
+
+describe('mayCreateHousehold', () => {
+  const db = fakeDb({ 'config/access': { householdCreators: ['friend@example.com'] } });
+  it('says yes only for a verified email on the list', async () => {
+    await expect(mayCreateHousehold(db, 'friend@example.com', true)).resolves.toBe(true);
+    await expect(mayCreateHousehold(db, 'friend@example.com', false)).resolves.toBe(false);
+    await expect(mayCreateHousehold(db, 'stranger@example.com', true)).resolves.toBe(false);
+    await expect(mayCreateHousehold(db, undefined, true)).resolves.toBe(false);
+  });
+  it('says no to everyone when the list is missing', async () => {
+    await expect(mayCreateHousehold(fakeDb({}), 'friend@example.com', true)).resolves.toBe(false);
   });
 });

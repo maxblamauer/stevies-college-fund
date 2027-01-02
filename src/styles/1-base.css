@@ -3170,6 +3170,19 @@ tr:hover {
   margin-top: 16px;
 }
 
+/* The privacy note above Create: small and quiet, read before anything is saved */
+.household-privacy {
+  max-width: 44ch;
+  margin: 14px auto 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.household-privacy + .household-actions { margin-top: 18px; }
+.household-actions + .household-privacy { margin-top: 12px; }
+.onboarding-dropzone ~ .household-actions { margin-top: 16px; }
+
 .household-setup-account-back {
   display: inline-flex;
   align-items: center;
