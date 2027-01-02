@@ -1,5 +1,6 @@
 import { Check, CreditCard, FileText, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { CLAUDE_OFF } from '../../lib/claudeAccess';
 
 interface Step {
   Icon: LucideIcon;
@@ -15,8 +16,10 @@ interface Step {
  * The dashboard before there's anything to show: the steps to get there, each ticked off once done,
  * so a new household knows what comes next instead of facing an empty page.
  */
-export function GettingStarted({ hasCard, hasPay, onSetUpCard, onUpload, onAddPay }: {
+export function GettingStarted({ hasCard, hasPay, claude, onSetUpCard, onUpload, onAddPay }: {
   hasCard: boolean;
+  /** Card setup reads a statement with Claude: without it, step one says so instead of offering a button */
+  claude: boolean;
   hasPay: boolean;
   onSetUpCard?: () => void;
   onUpload?: () => void;
@@ -26,10 +29,10 @@ export function GettingStarted({ hasCard, hasPay, onSetUpCard, onUpload, onAddPa
     {
       Icon: CreditCard,
       title: 'Set up a card',
-      hint: 'Name it and upload one statement, so the app learns its layout.',
+      hint: claude ? 'Name it and upload one statement, so the app learns its layout.' : CLAUDE_OFF,
       action: 'Set up',
       done: hasCard,
-      onClick: onSetUpCard,
+      onClick: claude ? onSetUpCard : undefined,
     },
     {
       Icon: FileText,

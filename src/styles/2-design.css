@@ -1077,3 +1077,51 @@ body:not(.blur-amounts) .income-table .money.is-shown { filter: none; }
 .blur-amounts .amount-cell:has(.expense-amount) { filter: none; user-select: auto; }
 .blur-amounts .expense-amount > .money { filter: blur(8px); user-select: none; }
 
+
+/* An empty table's one row ("No income sources yet.") is centred, whatever the last column's alignment */
+table tbody td.empty-state,
+.data-table tbody td.empty-state:last-child,
+.card-group > .statements-table tbody td.empty-state:last-child {
+  text-align: center;
+}
+
+/* Setting up a household and its first card: a wider card with a smaller logo, so the steps, not the logo,
+   fill the screen. Phones keep the full width less a margin. */
+.household-layout {
+  width: min(520px, calc(100% - 32px));
+}
+.household-logo-wrap {
+  width: min(132px, 40vw);
+  height: min(132px, 40vw);
+  margin-bottom: 16px;
+}
+.household-subtitle {
+  max-width: 44ch;
+}
+.household-card .text-input {
+  min-height: 48px;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .household-layout { width: calc(100% - 24px); }
+  .household-logo-wrap { width: 112px; height: 112px; }
+}
+
+/* Card setup's footer: Skip for now, where to do it later, and the account switch */
+.onboarding-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.onboarding-footer .btn {
+  min-width: min(200px, 100%);
+  min-height: 44px;
+}
+.onboarding-footer .household-privacy {
+  margin: 0 0 4px;
+}
+
+.edit-card-field-optional {
+  font-weight: 400;
+}

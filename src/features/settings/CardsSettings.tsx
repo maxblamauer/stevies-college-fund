@@ -15,6 +15,8 @@ import { summaryErrorText, type SettingsProps } from './shared';
 import { RowActions } from '../../components/ui/RowActions';
 import { SectionHead } from '../../components/ui/SectionHead';
 import { redactStatementText } from '../../../functions/src/redact';
+import { cardName } from '../../lib/cardName';
+import { CLAUDE_OFF, useClaudeAccess } from '../../lib/claudeAccess';
 
 
 interface AlertStatus { connectedAt?: Timestamp; lastReceivedAt?: Timestamp; endingsSeen?: string[]; off?: boolean }
@@ -148,6 +150,8 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
   };
   const [cardProfiles, setCardProfiles] = useState<(CardProfile & { id: string })[]>([]);
   /** Alerts only read BMO's emails (functions/src/alerts.ts › isBmoSender), so they need a BMO card */
+  // Card setup, statement reading and purchase alerts all use Claude
+  const claude = useClaudeAccess(householdId);
   const alertsPossible = cardProfiles.some((p) => /bmo|montreal/i.test(`${p.bankName} ${p.cardLabel}`));
   const [addCardStep, setAddCardStep] = useState<AddCardStep>('idle');
   const [newCardLabel, setNewCardLabel] = useState('');
@@ -219,7 +223,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
 
       // Save card profile
       const profile: Omit<CardProfile, 'id'> = {
-        cardLabel: newCardLabel.trim(),
+        cardLabel: cardName(newCardLabel, result.data.profile.bankName),
         bankName: result.data.profile.bankName || 'Unknown',
         cardholders: result.data.profile.cardholders || [],
         cardholderPatterns: result.data.profile.cardholderPatterns || [],
@@ -424,7 +428,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
           <SectionHead
             title="Credit cards"
             hint="How each card's statements are read."
-            action={
+            action={claude && (
               <button
                 type="button"
                 className="btn btn-sm section-head-action"
@@ -433,7 +437,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               >
                 Add card
               </button>
-            }
+            )}
           />
 
           <div className="table-wrapper">
@@ -447,6 +451,13 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 </tr>
               </thead>
               <tbody>
+                {cardProfiles.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="empty-state" style={{ padding: '20px 14px', borderBottom: 'none' }}>
+                      {claude ? 'No cards yet. Add one to start uploading statements.' : `No cards yet. Setting one up ${CLAUDE_OFF.charAt(0).toLowerCase()}${CLAUDE_OFF.slice(1)}`}
+                    </td>
+                  </tr>
+                )}
                 {cardProfiles.map((p) => (
                   <tr key={p.id} className="income-row">
                     <td className="primary-cell">
@@ -467,6 +478,8 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             </table>
           </div>
 
+          {/* Automatic purchases Section: alerts are read by Claude, so it's left out without it. */}
+          {claude && <>
           {/* Automatic purchases Section. Alerts are BMO's only for now: a household without a BMO card is told
               what to do instead, rather than shown BMO's setup */}
           <SectionHead
@@ -538,6 +551,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
               </tbody>
             </table>
           </div>
+          </>}
       <Modal
         open={managingAlerts}
         onClose={() => setManagingAlerts(false)}
@@ -628,9 +642,9 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
         }
         description={
           addCardStep === 'label'
-            ? 'Name this card, then upload a sample statement so we can learn its format.'
+            ? 'Name this card, or leave it blank to name it after the bank. Then upload a statement so the app learns its layout.'
             : addCardStep === 'upload'
-              ? `PDF for “${newCardLabel}”.`
+              ? newCardLabel.trim() ? `PDF for “${newCardLabel.trim()}”.` : 'A statement PDF from this card.'
               : addCardStep === 'processing'
                 ? 'Analyzing statement format and merchants…'
                 : undefined
@@ -644,7 +658,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
             <ModalBodyPanel>
               <div className="edit-card-panel-fields">
                 <label className="edit-card-field">
-                  <span className="edit-card-field-label">Card name</span>
+                  <span className="edit-card-field-label">Card name <span className="edit-card-field-optional">(optional)</span></span>
                   <input
                     type="text"
                     className="text-input"
@@ -652,7 +666,7 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                     value={newCardLabel}
                     onChange={(e) => setNewCardLabel(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && newCardLabel.trim()) {
+                      if (e.key === 'Enter') {
                         setAddCardError('');
                         setAddCardStep('upload');
                       }
@@ -669,10 +683,6 @@ export function CardsSettings({ householdId, customCategories }: SettingsProps) 
                 type="button"
                 className="btn btn-save"
                 onClick={() => {
-                  if (!newCardLabel.trim()) {
-                    setAddCardError('Give your card a name');
-                    return;
-                  }
                   setAddCardError('');
                   setAddCardStep('upload');
                 }}

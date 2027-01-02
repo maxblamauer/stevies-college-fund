@@ -13,7 +13,8 @@ type ChangeKind = IncomeChange['kind'];
 interface Props {
   inc: IncomeSource & { id: string };
   onClose: () => void;
-  onUploadPaystub: () => void;
+  /** Left out when the household can't use Claude, which reads paystubs: then no paystub options show */
+  onUploadPaystub?: () => void;
   /** Add the role or job start date to a paystub already saved */
   onEditStub: (stub: Paystub) => void;
   /** Record a new change of this kind, or edit one */
@@ -52,7 +53,7 @@ export function PayPanel({ inc, onClose, onUploadPaystub, onEditStub, onChange, 
 
   const pick = (p: (typeof ADD)[number]['pick']) => {
     setAdding(false);
-    if (p === 'paystub') onUploadPaystub();
+    if (p === 'paystub') onUploadPaystub?.();
     else if (p === 'amounts') onEditAmounts();
     else onChange(p);
   };
@@ -75,7 +76,7 @@ export function PayPanel({ inc, onClose, onUploadPaystub, onEditStub, onChange, 
           </button>
           {adding && (
             <div className="pay-add-menu" role="menu">
-              {ADD.map((a) => (
+              {ADD.filter((a) => a.pick !== 'paystub' || onUploadPaystub).map((a) => (
                 <button key={a.pick} type="button" role="menuitem" className="pay-add-item" onClick={() => pick(a.pick)}>
                   <span>{a.label}</span>
                   <small>{a.hint}</small>
@@ -146,7 +147,7 @@ function Entry({ e, onUploadPaystub, onEditStub, onChange, onUndo, onEditAmounts
       </span>
       <span className="pay-entry-actions">
         {e.kind === 'stub' && e.stub && <button type="button" className="pay-link" onClick={() => onEditStub(e.stub!)} title="Add the role, or when the job started">Edit</button>}
-        {e.kind === 'stub' && <button type="button" className="pay-link" onClick={onUploadPaystub} title="Upload it again, or a newer one">Replace</button>}
+        {e.kind === 'stub' && onUploadPaystub && <button type="button" className="pay-link" onClick={onUploadPaystub} title="Upload it again, or a newer one">Replace</button>}
         {e.kind === 'typed' && <button type="button" className="pay-link" onClick={onEditAmounts}>Edit</button>}
         {e.change && (
           <>

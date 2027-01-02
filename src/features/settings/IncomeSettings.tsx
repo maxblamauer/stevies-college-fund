@@ -17,6 +17,7 @@ import { SectionHead } from '../../components/ui/SectionHead';
 import { IncomeChangeModal } from './IncomeChangeModal';
 import { PayPanel } from './PayPanel';
 import { PaystubUpload } from './PaystubUpload';
+import { useClaudeAccess } from '../../lib/claudeAccess';
 import { type SettingsProps } from './shared';
 
 /** The month before a 'YYYY-MM' month */
@@ -48,6 +49,7 @@ function monthName(key: string): string {
 
 /** Settings › Income: each person's take-home pay, paystubs and pay history. */
 export function IncomeSettings({ householdId }: SettingsProps) {
+  const claude = useClaudeAccess(householdId);
   const dialogs = useDialogs();
   // A saved paystub's role and job start, edited without uploading it again
   const [stubEdit, setStubEdit] = useState<{ sourceId: string; stub: Paystub; role: string; jobStart: string; error: string } | null>(null);
@@ -253,12 +255,16 @@ export function IncomeSettings({ householdId }: SettingsProps) {
           {/* Income Section */}
           <SectionHead
             title="Income"
-            hint="Take-home income per person, for the surplus on the dashboard. Upload a paystub to work it out cheque by cheque, with CPP and EI stopping once they're maxed out."
+            hint={claude
+              ? "Take-home income per person, for the surplus on the dashboard. Upload a paystub to work it out cheque by cheque, with CPP and EI stopping once they're maxed out."
+              : 'Take-home income per person, for the surplus on the dashboard.'}
             action={
               <div className="section-head-action income-head-actions">
-                <button type="button" className="btn btn-sm" onClick={() => setPaystubFor(null)}>
-                  Upload paystub
-                </button>
+                {claude && (
+                  <button type="button" className="btn btn-sm" onClick={() => setPaystubFor(null)}>
+                    Upload paystub
+                  </button>
+                )}
                 <button type="button" className="btn btn-sm" onClick={openAddIncome}>
                   Add income
                 </button>
@@ -308,7 +314,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
         onClose={closeIncomeModal}
         title={editingIncomeId ? `${incomePerson}’s income` : 'Add income'}
         description={incomeStart
-          ? `Pay before ${monthName(incomeStart)}, when the paystubs start. Have a paystub from that time? Upload it instead from Add.`
+          ? `Pay before ${monthName(incomeStart)}, when the paystubs start.${claude ? ' Have a paystub from that time? Upload it instead from Add.' : ''}`
           : 'Monthly take-home pay. If it changed, add when the new amount started.'}
       >
         <ModalBodyPanel>
@@ -488,7 +494,7 @@ export function IncomeSettings({ householdId }: SettingsProps) {
         <PayPanel
           inc={incomeSources.find((s) => s.id === panelFor)!}
           onClose={() => setPanelFor(null)}
-          onUploadPaystub={() => setPaystubFor(panelFor)}
+          onUploadPaystub={claude ? () => setPaystubFor(panelFor) : undefined}
           onEditStub={(shown) => {
             // The panel's copy has the job start moved to the employer's first paystub; edit the one as saved
             const inc = incomeSources.find((x) => x.id === panelFor)!;

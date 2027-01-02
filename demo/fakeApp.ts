@@ -16,8 +16,12 @@ const SCREENSHOT = {
   skipped: [{ date: '2026-12-29', description: 'SP * OLIPOP', amount: 41.96, reason: 'already recorded' }],
 };
 
+const DEMO_CLAUDE = true;
+
 export function httpsCallable(_functions: unknown, name: string) {
   return async () => {
+    // The demo household may use everything (set claude to false to see the app without Claude)
+    if (name === 'householdAccess') return { data: { canCreate: true, claude: DEMO_CLAUDE } };
     if (name === 'extractScreenshot') {
       await new Promise((r) => setTimeout(r, 600));
       return { data: SCREENSHOT };

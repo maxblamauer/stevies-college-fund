@@ -3,6 +3,8 @@ import { customCategories } from '../../lib/categoryGroups';
 import { useDropzone } from 'react-dropzone';
 import { collection, addDoc, writeBatch, doc, Timestamp, query, where, getDocs, getDoc, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
+import { cardName } from '../../lib/cardName';
+import { useClaudeAccess } from '../../lib/claudeAccess';
 import { db, functions, signOutAndForget } from '../../firebase';
 import { parseStatement, extractText } from '../../lib/parser';
 import { extractMerchantPattern } from '../../lib/categorize';
@@ -34,6 +36,11 @@ interface GenerateResult {
 
 export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
   const [step, setStep] = useState<Step>('cardtype');
+  // Card setup reads a statement with Claude. A household without it is told so, rather than led
+  // through steps that end in a refusal
+  const claude = useClaudeAccess(householdId);
+  const asking = step === 'cardtype' || step === 'label' || step === 'jointnames' || step === 'upload';
+  const blocked = !claude && asking;
   const [cardLabel, setCardLabel] = useState('');
   const [isJointCard, setIsJointCard] = useState(false);
   const [jointNames, setJointNames] = useState('');
@@ -134,7 +141,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
         : aiCardholders;
 
       const profile: Omit<CardProfile, 'id'> = {
-        cardLabel: cardLabel.trim(),
+        cardLabel: cardName(cardLabel, result.data.profile.bankName),
         bankName: result.data.profile.bankName || 'Unknown',
         cardholders: finalCardholders,
         cardholderPatterns: finalPatterns,
@@ -266,12 +273,9 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
   };
 
   const proceedFromLabel = async () => {
-    if (!cardLabel.trim()) {
-      setError('Give your card a name');
-      return;
-    }
+    // The name is optional: left blank, the card is named after its bank once the statement is read
     setError('');
-    await updateDoc(doc(db, 'households', householdId), { onboardingCardLabel: cardLabel.trim() });
+    if (cardLabel.trim()) await updateDoc(doc(db, 'households', householdId), { onboardingCardLabel: cardLabel.trim() });
     if (isJointCard) {
       setStep('jointnames');
     } else {
@@ -326,7 +330,19 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               </h1>
             </div>
 
-            {step === 'cardtype' && (
+            {blocked && (
+              <>
+                <p className="login-subtitle household-subtitle">
+                  Setting up a card reads one of its statements with Claude, which isn’t turned on for your
+                  household yet. Ask whoever runs the app to turn it on.
+                </p>
+                <div className="household-actions household-actions--single-primary">
+                  <button type="button" className="btn btn-save" onClick={onComplete}>Continue</button>
+                </div>
+              </>
+            )}
+
+            {!blocked && step === 'cardtype' && (
               <>
                 <p className="login-subtitle household-subtitle">
                   Is this card used by more than one person?
@@ -352,15 +368,15 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               </>
             )}
 
-            {step === 'label' && (
+            {!blocked && step === 'label' && (
               <>
                 <p className="login-subtitle household-subtitle">
-                  Add a name for your credit card
+                  Name your card, or leave it blank to name it after the bank
                 </p>
                 <input
                   type="text"
                   className="text-input"
-                  placeholder="e.g. BMO Mastercard"
+                  placeholder="e.g. Travel Visa (optional)"
                   value={cardLabel}
                   onChange={(e) => setCardLabel(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && proceedFromLabel()}
@@ -375,7 +391,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               </>
             )}
 
-            {step === 'jointnames' && (
+            {!blocked && step === 'jointnames' && (
               <>
                 <p className="login-subtitle household-subtitle">
                   Enter each cardholder&apos;s name exactly as it appears on the statement
@@ -399,7 +415,7 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               </>
             )}
 
-            {step === 'upload' && (
+            {!blocked && step === 'upload' && (
               <>
                 <p className="login-subtitle household-subtitle">
                   Upload a statement for{' '}
@@ -423,11 +439,6 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
                   </div>
                 </div>
                 {error && <p className="login-error household-inline-error">{error}</p>}
-                {/* Card setup reads the statement with Claude, which a new household may not have turned on yet */}
-                <div className="household-actions household-actions--single-primary">
-                  <button type="button" className="btn" onClick={onComplete}>Skip for now</button>
-                </div>
-                <p className="household-privacy">You can set up a card later in Settings › Cards.</p>
               </>
             )}
 
@@ -471,8 +482,11 @@ export function OnboardingMappingSetup({ householdId, onComplete }: Props) {
               )}
           </div>
 
-          {(step === 'cardtype' || step === 'label' || step === 'jointnames' || step === 'upload') && (
-            <div className="household-card-footer">
+          {asking && (
+            <div className="household-card-footer onboarding-footer">
+              {/* Any step can wait: a card can be set up later in Settings › Cards */}
+              {!blocked && <button type="button" className="btn" onClick={onComplete}>Skip for now</button>}
+              <span className="household-privacy">You can set up a card later in Settings › Cards.</span>
               <button type="button" className="household-setup-account-back" onClick={() => void switchGoogleAccount()}>
                 Use a different Google account
               </button>

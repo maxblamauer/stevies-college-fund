@@ -11,6 +11,7 @@ import { ChevronRight, CreditCard, House, Mail, Receipt, Tags, Users, Wallet } f
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { EmailSettings } from './EmailSettings';
 import { canSetUp } from '../../lib/roles';
+import { useClaudeAccess } from '../../lib/claudeAccess';
 
 /**
  * Settings is split into seven groups; the open one is kept in the address (#settings/household) so it can
@@ -45,7 +46,11 @@ interface Props extends SettingsProps {
  */
 export function SettingsPage(props: Props) {
   const phone = useMediaQuery('(max-width: 640px)');
-  const groups = canSetUp(props.role) ? SETTINGS_GROUPS : SETTINGS_GROUPS.filter((g) => !SETUP_GROUPS.includes(g.id));
+  // Emails are sent by the server only for households that may use it (the same list as Claude), so
+  // they're left out when this household can't
+  const claude = useClaudeAccess(props.householdId);
+  const groups = (canSetUp(props.role) ? SETTINGS_GROUPS : SETTINGS_GROUPS.filter((g) => !SETUP_GROUPS.includes(g.id)))
+    .filter((g) => claude || g.id !== 'emails');
   const [picked, setPicked] = useState<SettingsGroup | null>(() => groupFromHash(groups));
   // Wide screens always have a group open; phones may be on the list (null)
   const group = picked && groups.some((g) => g.id === picked) ? picked : (phone ? null : groups[0].id);

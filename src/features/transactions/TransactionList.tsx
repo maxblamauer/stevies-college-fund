@@ -17,7 +17,8 @@ import { statementOptions } from '../../lib/statementOptions';
 import { peopleOptions } from '../../lib/peopleOptions';
 import { Modal, ModalBodyPanel } from '../../components/ui/Modal';
 import { buildStatementYearMap, spendingYear, statementDropdownLabel, transactionYear, type MonthBasis } from '../../lib/spendingMonth';
-import { Check, Download, Lock, Plus, Search, Tag, X } from 'lucide-react';
+import { Check, Download, Lock, Plus, Receipt, Search, Tag, X } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { knownTags } from '../../lib/tags';
 import { TagTotalsWindow, TxnNoteEditor } from './TxnTags';
 import { PurchaseSheet } from './PurchaseSheet';
@@ -91,6 +92,8 @@ interface Props {
   reloadSignal?: number;
   /** Open the window for adding purchases by hand or from a screenshot */
   onAdd?: () => void;
+  /** Go to Statements, from the empty page before there are any purchases */
+  onOpenStatements?: () => void;
   /** Purchases to review across the household (the tab's count), which the review row opens */
   toReviewCount?: number;
   householdId: string;
@@ -147,6 +150,7 @@ export function TransactionList({
   initialUnconfirmed,
   onBack,
   phoneOnlyBack,
+  onOpenStatements,
   selectedYear,
   closedYears,
   availableYears,
@@ -604,6 +608,24 @@ export function TransactionList({
     primarySubtitleParts.length > 0 ? primarySubtitleParts.join(' · ') : undefined;
 
   const previousLabel = filter.statement ? (liveOpen ? 'Last statement, same point' : 'Previous statement') : 'Period compare';
+
+  // No purchases at all yet: filters and totals would have nothing to work on, so just say where they come from
+  if (!loading && allTransactions.length === 0) {
+    return (
+      <div className="transactions-page">
+        {onBack && <BackButton label="Dashboard" onClick={onBack} className={phoneOnlyBack ? 'phone-only' : ''} />}
+        <EmptyState
+          Icon={Receipt}
+          title="No purchases yet"
+          action={onOpenStatements ? { label: cardProfiles.length ? 'Upload a statement' : 'Go to Statements', onClick: onOpenStatements } : undefined}
+        >
+          {cardProfiles.length
+            ? 'Purchases come from your statements. Upload one, and its purchases show up here.'
+            : 'Purchases come from your card’s statements. Set up a card first, then upload a statement.'}
+        </EmptyState>
+      </div>
+    );
+  }
 
   return (
     <div className="transactions-page">

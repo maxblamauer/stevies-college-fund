@@ -577,6 +577,8 @@
     pointer-events: auto; display: inline-block; padding: 10px 0 10px 12px; margin: -10px 0;
   }
   .settings-page .data-table tbody td.empty-state { order: 1; flex-basis: 100%; position: static; transform: none; }
+  /* An empty table's row has no buttons, so no room is kept for them: its text sits in the middle */
+  .settings-page .data-table tbody tr:has(> td.empty-state) { padding-right: 16px; }
   /* Details read as one line: "BMO · Alex Morgan, Sam Lee", "Northwind · Controller" */
   .settings-page .data-table tbody td.meta-cell:not(.amount-cell):not(:empty) ~ td.meta2-cell:not(:empty):not(:has(.category-badge))::before,
   .settings-page .data-table tbody td.meta2-cell:not(:empty):not(:has(> .income-job-none:only-child)) ~ td.meta3-cell:not(:empty)::before { content: '·'; display: inline; margin-right: 8px; color: var(--text-muted); }

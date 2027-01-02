@@ -13,7 +13,9 @@ import type { CardProfile } from '../../types';
 import { spendingYear, type MonthBasis } from '../../lib/spendingMonth';
 import { deleteAll, transactionsOfStatements } from '../../lib/batchWrites';
 import { reconcile, type LivePurchase, type Reconciled } from '../../lib/reconcile';
-import { Lock } from 'lucide-react';
+import { FileText, Lock } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { CLAUDE_OFF, useClaudeAccess } from '../../lib/claudeAccess';
 import { RowActions } from '../../components/ui/RowActions';
 import { RecheckStatement } from './RecheckStatement';
 import { useDialogs } from '../../components/ui/dialogContext';
@@ -29,6 +31,8 @@ interface Props {
   selectedYear: string;
   /** Phones: back to the dashboard */
   onBack?: () => void;
+  /** Open Settings › Cards, when there's no card to upload to yet */
+  onSetUpCard?: () => void;
 }
 
 interface StatementInfo {
@@ -64,7 +68,8 @@ function fmtMoney(n: number): string {
 /** Purchases in an open statement that the uploaded statement replaces, keeping what was done to them */
 const LIVE_SOURCES = new Set(['alert', 'manual', 'screenshot']);
 
-export function StatementsPage({ onUploaded, householdId, closedYears, selectedYear, monthBasis, onBack }: Props) {
+export function StatementsPage({ onUploaded, householdId, closedYears, selectedYear, monthBasis, onBack, onSetUpCard }: Props) {
+  const claude = useClaudeAccess(householdId);
   const dialogs = useDialogs();
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -337,7 +342,14 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
       <h2 className="sr-only">Statements</h2>
 
       {cardProfiles.length === 0 ? (
-        <p className="empty-state">No cards set up yet. Add a card from the Settings tab to start uploading statements.</p>
+        <EmptyState
+          Icon={FileText}
+          title="No statements yet"
+          action={onSetUpCard && claude ? { label: 'Set up a card', onClick: onSetUpCard } : undefined}
+        >
+          Statements are filed by card. Set up a card first, then upload its statements here.
+          {!claude && <> Setting one up {CLAUDE_OFF.charAt(0).toLowerCase() + CLAUDE_OFF.slice(1)}</>}
+        </EmptyState>
       ) : (
         (() => {
           const byCard = new Map<string, StatementInfo[]>();
@@ -471,7 +483,9 @@ export function StatementsPage({ onUploaded, householdId, closedYears, selectedY
                           <tr><th>Date</th><th>Period</th><th>Balance</th><th>File</th><th></th></tr>
                         </thead>
                         <tbody>
-                          {renderYearGroups(stmts, profile.id!)}
+                          {stmts.length === 0 ? (
+                            <tr><td colSpan={5} className="empty-state">No statements yet. Upload one from {profile.cardLabel}.</td></tr>
+                          ) : renderYearGroups(stmts, profile.id!)}
                         </tbody>
                       </table>
                     )}

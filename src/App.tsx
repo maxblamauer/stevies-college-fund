@@ -596,6 +596,7 @@ function App() {
             onReview={(statementId) => setReviewing({ statementId })}
             reloadSignal={refreshKey}
             onAdd={() => setAdding(true)}
+            onOpenStatements={() => goToTab('upload')}
             toReviewCount={toReview.items.length}
             householdId={householdId}
             stevieStatHighlight={stevieStatHighlight}
@@ -607,6 +608,7 @@ function App() {
         <Suspense fallback={screenLoading}>
         {activeTab === 'upload' && (
           <StatementsPage
+            onSetUpCard={openCardSettings}
             onUploaded={async (newStatementId) => {
               refresh();
               if (newStatementId) {

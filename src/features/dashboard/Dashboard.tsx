@@ -26,6 +26,7 @@ import { daysBetween, todayIso } from '../../lib/cycle';
 import { MONTHS, MONTHS_LONG } from './views/data';
 import { fixedForMonth, incomeInMonth } from '../../lib/fixedExpenses';
 import { GettingStarted } from './GettingStarted';
+import { useClaudeAccess } from '../../lib/claudeAccess';
 // The extra views load when first picked; Classic is built in
 const TrendsView = lazyScreen(() => import('./views/TrendsView').then((m) => m.TrendsView));
 const CashFlowView = lazyScreen(() => import('./views/CashFlowView').then((m) => m.CashFlowView));
@@ -726,9 +727,13 @@ export function Dashboard({
     />
   );
 
+  // Nothing yet: no statement and no cycle open. Views and filters would have nothing to switch between
+  const claude = useClaudeAccess(householdId);
+  const nothingYet = !loading && !loadError && rawStatements.length === 0 && liveStatements.length === 0;
+
   return (
     <div className="dashboard">
-      <div className="dashboard-top-bar dashboard-top-bar--views">
+      {!nothingYet && <div className="dashboard-top-bar dashboard-top-bar--views">
         <div className="theme-seg view-switch" role="radiogroup" aria-label="Dashboard view">
           {THEMES.map((t) => (
             <button
@@ -745,7 +750,7 @@ export function Dashboard({
           ))}
         </div>
         {scopeBar}
-      </div>
+      </div>}
 
       {showSoFar && <div className="so-far-stack">{soFar.map(({ statement: s, txns, total }) => (
         <SoFarCard
@@ -810,6 +815,7 @@ export function Dashboard({
         <GettingStarted
           hasCard={cardProfiles.length > 0}
           hasPay={incomeSources.length > 0}
+          claude={claude}
           onSetUpCard={onSetUpCard}
           onUpload={onUploadStatement}
           onAddPay={onEditPlan}

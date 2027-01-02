@@ -310,14 +310,23 @@ export const monthlySummaries = onSchedule(
   },
 );
 
-/** Welcome screen: whether the signed-in person may create a household, so they know before they try */
+/**
+ * What the signed-in person's account may do, so the app shows only what will work: create a household
+ * (the welcome screen), and use Claude in their household (reading statements, paystubs and screenshots,
+ * email previews, purchase alerts). Answers for the caller only; the lists themselves stay private.
+ */
 export const householdAccess = onCall(
   { cors: true, maxInstances: 2 },
   async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in');
     startAdmin();
+    const db = getFirestore();
     const token = request.auth.token;
-    return { canCreate: await mayCreateHousehold(getFirestore(), token.email, token.email_verified === true) };
+    const [canCreate, claude] = await Promise.all([
+      mayCreateHousehold(db, token.email, token.email_verified === true),
+      requireApprovedMember(db, request.auth.uid).then(() => true, () => false),
+    ]);
+    return { canCreate, claude };
   },
 );
 

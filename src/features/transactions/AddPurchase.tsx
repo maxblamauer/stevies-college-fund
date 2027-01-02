@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Timestamp, addDoc, collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
+import { useClaudeAccess } from '../../lib/claudeAccess';
 import { ImageUp, Keyboard } from 'lucide-react';
 import { db, functions } from '../../firebase';
 import { Modal } from '../../components/ui/Modal';
@@ -55,6 +56,7 @@ function errorText(err: unknown): string {
  */
 export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }: Props) {
   const dialogs = useDialogs();
+  const claude = useClaudeAccess(householdId);
   const [mode, setMode] = useState<'type' | 'screenshot'>('type');
   const [cards, setCards] = useState<Card[]>([]);
   const [lastEnds, setLastEnds] = useState<Map<string, string>>(new Map());
@@ -224,14 +226,15 @@ export function AddPurchase({ open, onClose, householdId, initialCard, onAdded }
       panelClassName="add-purchase"
       closeOnBackdropClick={!busy}
     >
-      <div className="add-mode" role="tablist" aria-label="How to add">
+      {/* Screenshots are read by Claude: without it, typing is the only way, so no tabs */}
+      {claude && <div className="add-mode" role="tablist" aria-label="How to add">
         <button type="button" role="tab" aria-selected={mode === 'type'} className={mode === 'type' ? 'is-on' : ''} onClick={() => setMode('type')}>
           <Keyboard size={15} aria-hidden="true" /> Type it in
         </button>
         <button type="button" role="tab" aria-selected={mode === 'screenshot'} className={mode === 'screenshot' ? 'is-on' : ''} onClick={() => setMode('screenshot')}>
           <ImageUp size={15} aria-hidden="true" /> From a screenshot
         </button>
-      </div>
+      </div>}
 
       <div className="add-grid">
         {cards.length > 1 && (
